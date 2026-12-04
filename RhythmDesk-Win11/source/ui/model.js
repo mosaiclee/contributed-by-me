@@ -5,6 +5,9 @@ const TRACK_LIMIT = 100;
 const LOOP_TIMES_MAX = 999; // 1.63: most passes a loop can be preset to play
 const BPM_MIN = 20;
 const BPM_MAX = 360;
+const MIN_TEMPO_RATIO = BPM_MIN / BPM_MAX;
+const MAX_TEMPO_RATIO = BPM_MAX / BPM_MIN;
+const DECIMAL_TEMPO_VERSION = 11;
 // 0.22: 2520000 = 2^6·3^2·5^4·7, so a group of 3, 4, 5 or 7 cells with any cell split into 2, 3 or 4
 // is exact in ticks. (0.21 used 1680000, 0.20 and older 1200000; ticks are internal only and never saved.)
 const TICKS_PER_PULSE = 2520000;
@@ -208,7 +211,7 @@ function readMeasures(input, version) {
     if (!measure.beats.every((size, group) => (size?.steps
       ? version >= EXACT_TIMING_VERSION && validTimedGroup(size, groupTicks(measure.meter))
       : validGroup(groupMeter(measure, group), size)))) throw new Error(t('err.measures'));
-    if (measure.tempoRatios !== undefined && (!Array.isArray(measure.tempoRatios) || measure.tempoRatios.length !== measure.beats.length || !measure.tempoRatios.every(x => x === null || Number.isFinite(x) && x >= 1/18 && x <= 18))) throw new Error(t('err.measures'));
+    if (measure.tempoRatios !== undefined && (!Array.isArray(measure.tempoRatios) || measure.tempoRatios.length !== measure.beats.length || !measure.tempoRatios.every(x => x === null || inRange(x, MIN_TEMPO_RATIO, MAX_TEMPO_RATIO)))) throw new Error(t('err.measures'));
     return {meter: measure.meter, beats: structuredClone(measure.beats),
       ...(measure.tempoRatios ? {tempoRatios: measure.tempoRatios.slice()} : {}),
       ...(overrides?.some(Boolean) ? {groupMeters: overrides.slice()} : {})};
@@ -418,14 +421,14 @@ function demoProject() {
 function readProject(input) {
   if (!isRecord(input)) throw new Error(t('err.content'));
   if (input.format === undefined && Object.hasOwn(input, 'stepsPerBar')) return readLegacy(input);
-  if (input.format !== FORMAT || ![1, 2, 3, 4, 5, 6, 7, GROUP_METER_VERSION, EXACT_TIMING_VERSION, 10].includes(input.version)) throw new Error(t('err.version'));
+  if (input.format !== FORMAT || ![1, 2, 3, 4, 5, 6, 7, GROUP_METER_VERSION, EXACT_TIMING_VERSION, 10, DECIMAL_TEMPO_VERSION].includes(input.version)) throw new Error(t('err.version'));
   if (input.version === 5) input = migrateV5(input);
   const meter = input.version >= 3 ? input.meter : null;
   if ((input.version === 3 || meter !== null) && (typeof meter !== 'string' || !Object.hasOwn(TIME_SIGNATURES, meter))) {
     throw new Error(t('err.meter'));
   }
   const { title, bpm, subdivision, bars, tracks } = input;
-  if (typeof title !== 'string' || !Number.isInteger(bpm) || !inRange(bpm, BPM_MIN, BPM_MAX) ||
+  if (typeof title !== 'string' || !inRange(bpm, BPM_MIN, BPM_MAX) || !validTempoPrecision(bpm) ||
       ![3, 4].includes(subdivision) || !Number.isSafeInteger(bars) || bars < 1 ||
       !Array.isArray(tracks) || !inRange(tracks.length, 1, TRACK_LIMIT)) throw new Error(t('err.params'));
   // Check the declared size against the file before allocating the score.
@@ -473,7 +476,7 @@ function readProject(input) {
       part.bellFor = track.bellFor;
     }
     if (track.tempoRatio !== undefined) {
-      if (!Number.isFinite(track.tempoRatio) || track.tempoRatio < 1/18 || track.tempoRatio > 18) throw new Error(t('err.measures'));
+      if (!inRange(track.tempoRatio, MIN_TEMPO_RATIO, MAX_TEMPO_RATIO)) throw new Error(t('err.measures'));
       part.tempoRatio = track.tempoRatio;
     }
     if (measures) part.measures = measures;
@@ -919,7 +922,7 @@ function trackTiming(doc, track, useTempo = false) {
       const length = groupTicks(measure.meter);
       const steps = groupSteps(doc, layout, groupMeter(measure, group), length);
       groups.push({first: ticks.length, steps});
-      const ratio = useTempo ? doc.bpm / effectiveTempo(doc, track, measure, group) : 1;
+      const ratio = useTempo ? 1 / tempoRatioFor(track, measure, group) : 1;
       for (const step of steps) ticks.push(start + step.at * ratio);
       start += length * ratio;
     });
@@ -1028,6 +1031,7 @@ function usesSplitVersion(doc) {
 // Keeps doc.version at 6 exactly while the document uses fixed-cell meters or split cells, so older versions
 // report a clear "unknown version" for those files and still open every other file.
 function syncVersion(doc) {
+  if (!Number.isInteger(doc.bpm)) { doc.version = DECIMAL_TEMPO_VERSION; return; }
   if (doc.tracks.some(track => track.tempoRatio !== undefined || track.measures?.some(m => m.tempoRatios))) { doc.version = 10; return; }
   if (doc.tracks.some(track => track.measures?.some(measure => measure.beats.some(layout => layout.steps)))) {
     doc.version = EXACT_TIMING_VERSION;
@@ -1129,8 +1133,21 @@ function safeFileName(title) {
 }
 
 // Store ratios so the global tempo also scales local settings, within 20–360 BPM.
+// Only the editor and its labels round BPM. Playback and saved ratios keep their precision.
+function roundedTempo(bpm) {
+  return Number(bpm.toFixed(3));
+}
+
+function validTempoPrecision(bpm) {
+  return Number.isFinite(bpm) && roundedTempo(bpm) === bpm;
+}
+
+function tempoRatioFor(track, measure, group) {
+  return measure?.tempoRatios?.[group] ?? track?.tempoRatio ?? 1;
+}
+
 function effectiveTempo(doc, track, measure, group) {
-  return clamp(doc.bpm * (measure?.tempoRatios?.[group] ?? track?.tempoRatio ?? 1), BPM_MIN, BPM_MAX);
+  return doc.bpm * tempoRatioFor(track, measure, group);
 }
 function copyBoundaryEnd(from, boundary, side, bars) {
   const end = side === 'end' || boundary === bars ? boundary : boundary + 1;

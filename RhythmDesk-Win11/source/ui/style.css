@@ -370,3 +370,36 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: var(--blue); curs
 .barline, .slot, .group-meter, .group-tempo { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .beat-menu.clear-of-hold::after { display: none; }
 @media (max-width: 650px) { #score { padding-right: calc(14px + var(--loop-tail, 0px)); } }
+
+/* Compact the editor chrome only. Score coordinates and follow distances use the original notation grid. */
+@media (orientation: landscape) {
+  body { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  #editorNav .nav { min-height: clamp(34px, 6dvh, 40px); }
+  #editorNav .nav .icon { min-height: 32px; }
+  #editorNav .nav .icon svg { width: 22px; height: 22px; }
+  #editorNav .center-title h1 { font-size: 17px; line-height: 1.12; }
+  #editorNav .meter-bar { position: relative; flex-direction: row; gap: 0; padding: 2px max(48px, env(safe-area-inset-right)) 3px max(48px, env(safe-area-inset-left)); }
+  #editorNav .score-global-actions { position: absolute; inset: 0 max(5px, env(safe-area-inset-right)) 0 auto; width: auto; min-height: 0; padding: 0; pointer-events: none; }
+  #editorNav #scoreZoomValue { position: static; transform: none; }
+  #editorNav #meterLabel { display: none; }
+  #editorNav .meter-picker { width: min(100%, 440px); gap: 3px; padding: 0; }
+  #editorNav .meter-picker button { min-height: 26px; padding: 1px 2px; }
+  #editorNav .meter-label { font-size: 11px; }
+  #editorNav .meter-slash { width: 18px; }
+  #editorTransport .transport-inner { min-height: clamp(34px, 6dvh, 40px); }
+  #editorTransport .icon { min-height: 32px; }
+  #editorTransport .icon svg { width: 22px; height: 22px; }
+  #editorTransport #play svg, #editorTransport #stop svg { width: 26px; height: 26px; }
+  #editorTransport .loop-repeat { min-height: 26px; bottom: calc(100% + 2px); padding: 2px 9px; }
+  #keyboard .keyboard-inner { gap: 3px; padding: 3px 8px max(4px, env(safe-area-inset-bottom)); }
+  #keyboard .key { height: clamp(29px, 6dvh, 36px); font-size: 17px; border-radius: 5px; }
+  #keyboard .key.silence { font-size: 13px; }
+  #keyboard .key svg { width: 34px; height: 34px; }
+  #keyboard .key.aux svg, #keyboard .key.tap-entry svg { width: 21px; height: 21px; }
+  #selectionBar .selection-inner { gap: 3px; padding-block: 3px max(4px, env(safe-area-inset-bottom)); }
+  #selectionBar .selection-actions button, #selectionBar .selection-meters button, #selectionBar .selection-link { min-height: 30px; }
+}
+
+/* Exact BPM entry in the Swing panel and local tempo dialogs. */
+#swingBpmLabel { padding: 2px 8px; font-size: 22px; font-variant-numeric: tabular-nums; }
+.tempo-editor .tempo-controls input { width: 8ch; font-variant-numeric: tabular-nums; }

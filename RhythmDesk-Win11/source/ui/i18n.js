@@ -4,6 +4,7 @@ const LANG_KEY = 'rhythm-desk.lang';
 const LANGS = ['zh', 'en'];
 const I18N = {
   zh: {
+    'browse.offline': '离线使用',
     'tempo.measure': '本小节速度',
     'bulk.measure': '统一拆分本小节小拍子',
     'bulk.track': '统一拆分本轨道小拍子',
@@ -13,6 +14,7 @@ const I18N = {
     'tempo.track': '本轨道速度',
     'tempo.group': '本横线组速度',
     'tempo.score': '整谱速度',
+    'tempo.mixed': '多种速度',
 
     'app.name': '鼓谱工作台',
     'doc.browse': '浏览 · 鼓谱工作台',
@@ -26,7 +28,7 @@ const I18N = {
     'help.guide': '软件使用说明',
     'help.about': '关于本软件',
     'help.aboutName': 'Rhythm Desk · 鼓谱工作台',
-    'help.aboutPlayback': '支持 50%–500% 缩放、20–360 BPM 速度与分段循环，播放时连续跟随所选轨道。',
+    'help.aboutPlayback': '支持 50%–500% 缩放、20–360 BPM 整谱速度与分段循环，播放时连续跟随所选轨道。',
     'help.aboutUpdate': '本版：音符键盘的「休止」键加长；「点按输入」键缩短一半，文字改为手指点按图标（先点它再点音符键即可点按输入，再点该音符或此键取消）。',
     'help.aboutSamples': '部分内置音色取自 TimGM6mb 声音字体（GPL-2.0-only）；来源和许可文件随安装包提供。可导入 WAV 替换鼓音。',
     'more.followDiagnostics': '导出跟随诊断记录',
@@ -421,6 +423,7 @@ const I18N = {
     'err.wavLength': '单个采样须为 0.05–1.50 秒。'
   },
   en: {
+    'browse.offline': 'Offline access',
     'tempo.measure': 'Measure tempo',
     'bulk.measure': 'Split subdivisions in this measure',
     'bulk.track': 'Split subdivisions in this track',
@@ -430,6 +433,7 @@ const I18N = {
     'tempo.track': 'Track tempo',
     'tempo.group': 'Group tempo',
     'tempo.score': 'Score tempo',
+    'tempo.mixed': 'Mixed',
 
     'app.name': 'Rhythm Desk',
     'doc.browse': 'Browse · Rhythm Desk',
@@ -442,7 +446,7 @@ const I18N = {
     'help.guide': 'User Guide',
     'help.about': 'About Rhythm Desk',
     'help.aboutName': 'Rhythm Desk',
-    'help.aboutPlayback': 'Supports zoom from 50% to 500%, tempo from 20 to 360 BPM and section loops, with continuous playback following of the selected track.',
+    'help.aboutPlayback': 'Supports zoom from 50% to 500%, score tempo from 20 to 360 BPM and section loops, with continuous playback following of the selected track.',
     'help.aboutUpdate': 'This release widens the Rest key again and makes the Tap entry key half as wide, showing a tapping-finger icon instead of words (press it, then a note key, to enter that note by tapping stems; press either again to stop).',
     'help.aboutSamples': 'Some built-in sounds derive from the TimGM6mb soundfont (GPL-2.0-only). Source and license files are included in the app package. Import WAV files to replace individual strokes.',
     'more.followDiagnostics': 'Export Follow Diagnostics',

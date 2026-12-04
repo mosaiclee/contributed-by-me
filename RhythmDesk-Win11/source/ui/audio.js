@@ -499,7 +499,6 @@ class Transport {
     if (!this.running) return;
     const previous = this.tempos.at(-1);
     if (previous.bpm === bpm) return;
-    for (const lane of this.lanes) lane.ticks = trackTiming(this.doc, lane.track, true).ticks;
     // Change every lane together after the events already handed to the audio device.
     const time = Math.max(this.context.currentTime, this.scheduledUntil, previous.time);
     if (time === previous.time) {

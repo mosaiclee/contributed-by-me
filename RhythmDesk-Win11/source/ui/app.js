@@ -431,10 +431,10 @@ function refreshControls() {
 function syncTempo() {
   engine.setTempo(doc.bpm);
   if (el.swingBpm.valueAsNumber !== doc.bpm) el.swingBpm.value = doc.bpm;
-  el.swingBpmLabel.value = doc.bpm + ' BPM';
+  el.swingBpmLabel.textContent = doc.bpm + ' BPM';
   for (const {entries, grid} of rows.values()) for (const entry of entries) {
     const label = entry.box.querySelector('.group-tempo');
-    if (label) label.textContent = Math.round(effectiveTempo(doc, entry.track, grid.measures[entry.bar], entry.group)) + ' ♩';
+    if (label) label.textContent = roundedTempo(effectiveTempo(doc, entry.track, grid.measures[entry.bar], entry.group)) + ' ♩';
   }
 }
 
@@ -459,37 +459,13 @@ function noteLabel(stroke, type) {
   return t('stroke.' + stroke);
 }
 
-function head(stroke, type) {
-  if (stroke === 'B') {
-    return '<path fill="currentColor" fill-rule="evenodd" d="M-12 0C-12-7-2-9 4-6S8 4 1 6-12 7-12 0ZM-7-1Q-7-5-1-5Q2-4-1-1ZM-7 1Q-8 5-3 4Q1 3-1 0Z"/>';
-  }
-  if (stroke === 'X' && type === 'shekere') {
-    return '<g fill="currentColor">' + [0, 60, 120, 180, 240, 300].map(angle =>
-      '<ellipse cx="-3" cy="-4.4" rx="1.65" ry="3" transform="rotate(' + angle + ' -3 0)"/>').join('') + '</g>';
-  }
-  if (stroke === 'K') {
-    return '<path d="M-7 0l5-5 5 5-5 5z" fill="none" stroke="currentColor" stroke-width="2"/>';
-  }
-  if (stroke === 'H') {
-    return '<path d="M-7-3.5 1 3.5m0-7-8 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
-  }
-  if (stroke === 'P') {
-    return '<circle cx="-3" cy="0" r="2.6" fill="currentColor"/>';
-  }
-  if (['S', 'G', 'M', 'X'].includes(stroke)) {
-    return '<path d="M-10-6 3 6m0-12-13 12' + (['G', 'M'].includes(stroke) ? 'm0 4h12' : '') +
-      '" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round"/>';
-  }
-  return '<ellipse cx="-3.7" cy="0" rx="8.1" ry="5.35" transform="rotate(-26 -3.7 0)" fill="currentColor"/>';
-}
-
 function noteAt(stroke, type, x, y, scaleX = 1) {
   const ornament = stroke.length > 1
     ? '<g transform="translate(-13 6) scale(.58)">' + head(stroke[0], type) +
-      '</g><path d="M-12 12q5 1 8-4" fill="none" stroke="currentColor" stroke-width=".85"/>'
+      '</g><path d="M-12 12q5 1 8-4" fill="none" stroke="currentColor" stroke-width="1.15"/>'
     : '';
   const scale = scaleX < 1 ? ' scale(' + scaleX + ' 1)' : '';
-  return '<g transform="translate(' + x + ' ' + y + ')' + scale + '">' + ornament + head(stroke.at(-1), type) + '</g>';
+  return '<g shape-rendering="geometricPrecision" transform="translate(' + x + ' ' + y + ')' + scale + '">' + ornament + head(stroke.at(-1), type) + '</g>';
 }
 
 function staffGlyph(entry) {
@@ -774,7 +750,7 @@ function renderScore(updatedTrack) {
       meterButton.title = t('meter.groupButton', {bar: bar + 1, group: group + 1, meter: meter ?? '–'});
       meterButton.setAttribute('aria-label', meterButton.title);
       meterButton.setAttribute('aria-haspopup', 'true');
-      const tempoButton = button(Math.round(effectiveTempo(doc, track, measure, group)) + ' ♩',
+      const tempoButton = button(roundedTempo(effectiveTempo(doc, track, measure, group)) + ' ♩',
         event => { if (quickDoubleTap(event)) { markMenuTap(event); openTempoEditor(track, bar, group); } }, 'group-tempo');
       bindMenuHold(tempoButton, () => { if (!blockOtherTrack(track.id)) openTempoEditor(track, bar, group); });
       tempoButton.title = t('tempo.group');
@@ -1198,13 +1174,13 @@ async function exportFollowDiagnostics() {
   const pause = engine.running && !engine.paused ? togglePlayback() : Promise.resolve();
   logFollow('export');
   const data = {
-    version: '1.68', userAgent: navigator.userAgent,
+    version: '1.70', userAgent: navigator.userAgent,
     viewport: {width: el.paper.clientWidth, height: el.paper.clientHeight},
     events: followEvents.slice()
   };
   const file = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
   try {
-    const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.68.json')]);
+    const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.70.json')]);
     if (name) notify(t('msg.download', {name}));
   } catch (error) {
     if (error.name !== 'AbortError') notify(t('scoreExport.failed'));
@@ -2168,7 +2144,7 @@ async function togglePlayback() {
   }
 }
 
-function bindRange(input, apply) {
+function bindRange(input, apply, onCommit) {
   let previous;
   input.addEventListener('input', () => {
     previous ??= structuredClone(doc);
@@ -2178,6 +2154,7 @@ function bindRange(input, apply) {
     if (!previous) return;
     record(previous);
     previous = undefined;
+    onCommit?.();
     persist();
   });
 }
@@ -3314,6 +3291,15 @@ function showGuideLanguage(language) {
   el.guidePanel.querySelector('.guide-body').scrollTop = 0;
 }
 
+el.offlineLink?.addEventListener('click', event => {
+  if (el.offlineLink.getAttribute('href') !== '#guide-home') return;
+  event.preventDefault();
+  const panel = document.getElementById('offline-access');
+  if (panel) { panel.open = true; panel.querySelector('summary')?.focus(); return; }
+  el.guidePanel.showModal();
+  showGuideLanguage(lang);
+  el.guidePanel.querySelector(lang === 'en' ? '#guide-home-en' : '#guide-home').scrollIntoView({block: 'start'});
+});
 el.guideLanguage.addEventListener('click', () =>
   showGuideLanguage(el.guideEnglish.hidden ? 'en' : 'zh'));
 
@@ -3338,7 +3324,8 @@ el.newRhythmForm.addEventListener('submit', event => {
   openNewScore(project, t('msg.created', {title}));
 });
 meterButtons.forEach(button => button.addEventListener('click', () => chooseMeter(button.dataset.meter)));
-el.meterLabel.addEventListener('click', () => el.clearScorePanel.showModal());
+function requestScoreClear() { el.clearScorePanel.showModal(); }
+el.meterLabel.addEventListener('click', requestScoreClear);
 el.confirmClearScore.addEventListener('click', () => {
   el.clearScorePanel.close();
   clearScoreNotes();
@@ -3346,6 +3333,7 @@ el.confirmClearScore.addEventListener('click', () => {
 el.addTrack.addEventListener('click', () => openAddTrackMenu(el.addTrack));
 el.more.addEventListener('click', () => popup(el.more, [
   [t('more.save'), saveScore],
+  ...(window.matchMedia('(orientation: landscape)').matches ? [[t('meter.clearButton'), requestScoreClear]] : []),
   [t('more.scoreExport'), openScoreExport], [t('more.export'), openExport],
   [t('share.menu'), () => shareScore(doc)], [t('more.download'), downloadScore],
   [t('more.addInstrument'), () => openAddTrackMenu(el.more, false, false), doc.tracks.length >= TRACK_LIMIT],
@@ -3418,7 +3406,6 @@ el.restartPlayback.addEventListener('click', () => {
   el.paper.scrollTo({left: 0, top, behavior: 'instant'});
 });
 
-bindRange(el.swingBpm, value => { doc.bpm = value; syncTempo(); });
 el.mixer.addEventListener('click', showMixer);
 el.volTab.addEventListener('click', () => { mixKey = 'volume'; drawMixer(); });
 el.panTab.addEventListener('click', () => { mixKey = 'pan'; drawMixer(); });
@@ -3950,56 +3937,6 @@ function openBulkSplit(anchor, tracks, fromBar = 0, toBar = null) {
     } catch (error) { notify(error.message); }
   }]));
 }
-function openTempoEditor(track = null, bar = null, group = null) {
-  closePopups();
-  const measure = bar === null ? null : trackGrid(doc, track).measures[bar];
-  const panel = document.createElement('dialog'); panel.className = 'tempo-editor';
-  const form = document.createElement('form'); form.className = 'tempo-form';
-  const title = document.createElement('h3'); title.textContent = t(track ? (bar === null ? 'tempo.track' : group === null ? 'tempo.measure' : 'tempo.group') : 'tempo.score');
-  const controls = document.createElement('div'); controls.className = 'tempo-controls';
-  const input = document.createElement('input'); input.type = 'number'; input.min = BPM_MIN; input.max = BPM_MAX; input.step = 1; input.required = true; input.inputMode = 'numeric';
-  input.value = Math.round(effectiveTempo(doc, track, measure, group)); input.setAttribute('aria-label', 'BPM');
-  const bump = n => { input.value = clamp(Math.round(Number(input.value) || BPM_MIN) + n, BPM_MIN, BPM_MAX); };
-  controls.append(button('−', () => bump(-1)), input, button('+', () => bump(1)));
-  const apply = () => {
-    const bpm = Number(input.value);
-    if (!Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX) { input.reportValidity(); return; }
-    change(() => {
-      if (!track) doc.bpm = bpm;
-      else if (bar === null) track.tempoRatio = bpm / doc.bpm;
-      else {
-        track.measures = structuredClone(trackGrid(doc, track).measures);
-        const target = track.measures[bar];
-        target.tempoRatios ??= Array(target.beats.length).fill(null);
-        if (group === null) target.tempoRatios.fill(bpm / doc.bpm);
-        else target.tempoRatios[group] = bpm / doc.bpm;
-      }
-    }, true);
-    syncTempo(); panel.close();
-  };
-  const actions = document.createElement('div'); actions.className = 'tempo-actions';
-  const cancel = button(t('dialog.cancel'), () => panel.close(), 'tempo-cancel');
-  const confirm = document.createElement('button'); confirm.type = 'submit'; confirm.className = 'tempo-confirm';
-  confirm.textContent = t('dialog.done');
-  actions.append(cancel, confirm);
-  form.append(title, controls, actions);
-  form.addEventListener('submit', event => { event.preventDefault(); apply(); });
-  panel.append(form);
-  panel.addEventListener('close', () => panel.remove(), {once:true});
-  document.body.append(panel); panel.showModal();
-  // Opened by a hold or a double-tap: keep the dialog's buttons away from that point.
-  const frame = panel.getBoundingClientRect();
-  const placed = {left: frame.left, top: frame.top, width: frame.width, height: frame.height};
-  const box = clearOfMenuHold(placed, {left: 8, top: 8, right: innerWidth - 8, bottom: innerHeight - 8});
-  if (box !== placed) Object.assign(panel.style, {position: 'fixed', inset: 'auto', margin: '0', left: box.left + 'px', top: box.top + 'px'});
-}
-
-for (const [id, delta] of [['tempoMinus', -1], ['tempoPlus', 1]]) {
-  el[id].addEventListener('click', () => {
-    record(); doc.bpm = clamp(doc.bpm + delta, BPM_MIN, BPM_MAX); syncTempo(); persist();
-  });
-}
-
 function scoreExtensionLength(name) {
   const rhythm = '.rhythm.json';
   if (name.length > rhythm.length && name.slice(-rhythm.length).toLowerCase() === rhythm) return rhythm.length;

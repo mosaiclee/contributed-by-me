@@ -30,7 +30,7 @@
     <symbol id="i-tap-entry" viewBox="0 0 24 24"><path d="M10.5 13V7.6a1.5 1.5 0 0 1 3 0V12l4.2.8a2 2 0 0 1 1.6 2.3L18.6 20h-7.2l-3.6-4.3a1.5 1.5 0 0 1 2.3-1.9l.4.5"/><path d="M8.6 7.6a3.4 3.4 0 0 1 6.8 0M6.2 7.6a5.8 5.8 0 0 1 11.6 0"/></symbol>
   </svg>
   <main id="rhythmBrowser" class="rhythm-browser" aria-labelledby="browserTitle">
-    <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.68 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-11-22">2026-11-22</time></p>
+    <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.70 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
     <div class="browser-top">
       <h1 id="browserTitle" class="browser-pill" data-i18n="browse.title">浏览</h1>
       <div class="browser-pill browser-tools">
@@ -39,7 +39,7 @@
         <button type="button" id="browserMore" class="icon" data-i18n-title="browse.options" data-i18n-aria="browse.options" title="浏览选项" aria-label="浏览选项"><svg aria-hidden="true"><use href="#i-more"/></svg></button>
       </div>
     </div>
-    <a href="./offline/" style="display:inline-block;margin:0 0 12px">离线使用</a>
+    <a id="offlineLink" data-i18n="browse.offline" href="#guide-home" style="display:inline-block;margin:0 0 12px">离线使用</a>
     <label class="browser-search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
       <input id="rhythmSearch" type="search" data-i18n-placeholder="browse.search" data-i18n-aria="browse.searchLabel" placeholder="搜索" aria-label="按名称搜索节奏" autocomplete="off">
@@ -172,8 +172,8 @@
       </div>
       <div class="section-label" data-i18n="swing.tempo">速度</div>
       <div class="swing-tempo">
-        <div class="tempo-controls"><button type="button" id="tempoMinus" aria-label="−1 BPM">−</button><output id="swingBpmLabel"></output><button type="button" id="tempoPlus" aria-label="+1 BPM">+</button></div>
-        <input type="range" min="20" max="360" id="swingBpm" aria-label="速度 BPM" data-i18n-aria="tempo.range">
+        <div class="tempo-controls"><button type="button" id="tempoMinus" aria-label="−1 BPM">−</button><button type="button" id="swingBpmLabel" aria-haspopup="dialog" data-i18n-title="tempo.score" title="整谱速度"></button><button type="button" id="tempoPlus" aria-label="+1 BPM">+</button></div>
+        <input type="range" min="20" max="360" step="0.001" id="swingBpm" aria-label="速度 BPM" data-i18n-aria="tempo.range">
         
       </div>
     </div>
