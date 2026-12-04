@@ -1,11 +1,11 @@
-"""Generate the RhythmDesk developer handoff document (1.59 -> 1.60 -> … -> 1.68, 1.70 -> 1.71).
+"""Generate the RhythmDesk developer handoff document (1.59 -> 1.60 -> … -> 1.68, 1.70 -> 1.71 -> 1.72).
 
-Usage: python3 make_handoff.py V159_DIR … V168_DIR V170_DIR V171_DIR OUT.txt  (twelve version folders, oldest first)
+Usage: python3 make_handoff.py V159_DIR … V168_DIR V170_DIR V171_DIR V172_DIR OUT.txt  (thirteen version folders, oldest first)
   each Vxxx_DIR holds RhythmDesk-Win11/ (the Win11 package) and index.html (the Android page).
   1.69 and 1.70 were made by another developer; V170_DIR is the package and APK page the user supplied.
 
 Every before/after code block is taken from the real files: the edit lists of patch160.py and
-patch161.py … patch168.py, patch171.py give the changed passages; their line numbers are looked up in the version before and
+patch161.py … patch168.py, patch171.py, patch172.py give the changed passages; their line numbers are looked up in the version before and
 after the round. Changes outside the patch lists (version strings, readmes, tests, iPhone files)
 are listed from a line diff.
 """
@@ -26,8 +26,9 @@ import patch166  # noqa: E402
 import patch167  # noqa: E402
 import patch168  # noqa: E402
 import patch171  # noqa: E402
+import patch172  # noqa: E402
 
-V159, V160, V161, V162, V163, V164, V165, V166, V167, V168, V170, V171, OUT = (Path(arg) for arg in sys.argv[1:14])
+V159, V160, V161, V162, V163, V164, V165, V166, V167, V168, V170, V171, V172, OUT = (Path(arg) for arg in sys.argv[1:15])
 RULE = '-' * 78
 HEAVY = '=' * 78
 UI = 'RhythmDesk-Win11/source/ui/'
@@ -343,6 +344,33 @@ SUMMARY_10 = {
     'common': """说明书「整谱拍号与分组拍号」「整谱与局部速度」两条（中英文）和关于页「本版更新」（help.aboutUpdate）同步本轮改动。""",
 }
 
+PROMPT_11 = '安卓版有一个小调整，在小节速度调节界面，点击速度值直接写入速度时，输入键盘弹出后盖住了速度调节界面，将输入界面自动上移不要和键盘界面重叠'
+
+SUMMARY_11 = {
+    'keyboard': """在手机或平板上点速度弹窗的 BPM 输入框时，弹窗移到屏幕上方并保持在输入键盘之上，直到弹窗关闭。
+  · 原因：安卓外壳（classes.dex，本项目无法重新编译）的 AndroidManifest.xml 没有设置 windowSoftInputMode，内容是 LinearLayout 里的
+    标题栏 + WebView。键盘弹出时窗口不缩小，WebView 的页面大小和可见区域都不变，页面也收不到键盘高度；居中显示的弹窗（约 281 px 高）
+    下半部分（精调行、「取消／完成」）就落在键盘下面。所以只能在页面里处理，改动放在共享模块 tempo-editor.js，三个平台一起生效。
+  · tempo-editor.js 新增 keepAboveKeyboard(panel, input, keep)，openTempoEditor() 最后调用 keepAboveKeyboard(panel, input, controls)，
+    整谱、轨道、小节、横线组四种速度弹窗都适用：
+    - 触发：输入框 pointerdown 记下是否触摸（pointerType 不是 mouse）；focus 时若是触摸或粗指针设备（matchMedia('(pointer: coarse)')），
+      用 setTimeout 在这次点按的 mouseup／click 之后再移动，保证点按仍落在输入框上；输入框已有焦点时再点一次（键盘被收起后再唤出），
+      由 click 触发。鼠标点击不移动，电脑上的行为不变。
+    - 位置：position: fixed，顶部距可见区域上边 8 px，水平居中。
+    - 高度：浏览器报告可见区域变小（iPhone Safari、安卓 Chrome 的 visualViewport，或页面本身变矮）时，弹窗放进可见区域；
+      高度低于打开时整页高度的 85% 即视为已报告。没有报告（安卓 App）时按常见键盘高度估计：竖屏占页面 45%、横屏占 60%，
+      弹窗 max-height 取键盘上方剩余高度减去上下各 8 px（最小 96 px）。竖屏手机弹窗完整显示；横屏时弹窗变短并可滚动，
+      每次高度变化后滚动到让 BPM 一行（−、输入框、+）完整可见，输入后按键盘上的回车即保存。
+    - 跟随：visualViewport 的 resize／scroll 和窗口 resize 时重新计算；窗口宽度变化（转屏）时以新的整页高度为准。
+    - 弹窗关闭前一直留在上方，收起键盘也不移回原位：否则用户点「完成」时，输入框失去焦点、键盘收起、弹窗下移，手指下可能换成别的按钮。
+      关闭时移除全部监听。
+  · 测试：editor172.e2e.cjs（附录 I）在 Win11 页面、APK 页面和 iPhone 离线单文件上检查：鼠标点击不移动；竖屏触摸后弹窗移到顶部、
+    居中、完整高度、在估计的键盘之上，点按仍使输入框获得焦点；页面变矮（报告键盘）后放进可见区域并保持 BPM 行可见；键盘收起不移回；
+    再次点按仍在顶部；「完成」保存；关闭后新弹窗回到原位；整谱速度弹窗同样上移；横屏与竖转横时变短且 BPM 行可见、回车保存；
+    页面放大（visualViewport 变小）时放进可见区域。同一测试在 1.71 页面上失败（弹窗仍在 289 px 处），说明它能发现原问题。""",
+    'common': """说明书「整谱与局部速度」一条（中英文）补充手机上弹窗自动上移的说明，关于页「本版更新」（help.aboutUpdate）改为 1.72 的内容并保留 1.71 的摘要。""",
+}
+
 
 def foreign_round(before_dir, after_dir):
     """File-level summary of 1.68 -> 1.70, which another developer made outside these patch lists."""
@@ -518,8 +546,8 @@ def appendix_files(files):
 def main():
     out = [
         'RhythmDesk（鼓谱工作台）开发交接文档',
-        f'覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）',
-        '编写日期：2026-11-22，2026-12-04 续写 1.71',
+        f'覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）',
+        '编写日期：2026-11-22，2026-12-04 续写 1.71、1.72',
         '',
         HEAVY, '一、项目结构与两个平台的关系', HEAVY, """
 1. Windows 11 版（RhythmDesk-Win11/）
@@ -529,18 +557,18 @@ def main():
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71、1.72 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
    · 外壳 classes.dex（WebView）未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
      另含安卓专用代码（rhythmDeskAndroid 标志、系统保存窗口桥接、androidFollow* 跟随实现、内嵌音色数据、安卓版说明书文字）。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py），
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py、tools/patch172.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
      versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。
    · 签名：tools/SignApk.java 调用 com.android.tools.build:apksig:2.3.0（Maven Central）以 APK Signature Scheme v2 签名
@@ -550,20 +578,20 @@ def main():
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
 3. 构建命令
-   python3 tools/patch171.py RhythmDesk-Win11 android/index.html      （在 1.70 包和 1.70 APK 页面上应用 1.71 修改，已应用过的不要重复执行）
+   python3 tools/patch172.py RhythmDesk-Win11 android/index.html      （在 1.71 包和 1.71 APK 页面上应用 1.72 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.70.apk android/index.html unsigned.apk 1.71
+   python3 tools/repack_apk.py RhythmDesk-Android-1.71.apk android/index.html unsigned.apk 1.72
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \\
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.71.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.71.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.72.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
 
 4. 测试（RhythmDesk-Win11/source/tests）
-   node interaction171.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback171.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo171.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline171.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+   node interaction172.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback172.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo172.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline172.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -572,7 +600,8 @@ def main():
    node editor167.e2e.cjs 页面...                            （需 Playwright + Chromium）1.67：双击 0.5 秒内、0.3 秒长按、「点按输入」键的功能
    node editor168.e2e.cjs 页面...                            （需 Playwright + Chromium）1.68：休止键与点按输入键的宽度、手指点按图标
    node editor171.e2e.cjs 页面...                            （需 Playwright + Chromium）1.71：比例锁定、±0.001 按钮与长按、小数滑轨、整数主滑轨、8/8 与 12/8、拍号一行（14 种尺寸）
-   1.71 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline171 用 iPhone 离线包目录）；未在安卓真机、iPhone 和 Windows Edge 上实测。
+   node editor172.e2e.cjs 页面...                            （需 Playwright + Chromium）1.72：触摸 BPM 输入框后速度弹窗移到键盘上方（竖屏、横屏、转屏、页面变矮、放大），鼠标不移动
+   1.72 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline172 用 iPhone 离线包目录）；未在安卓真机、iPhone 和 Windows Edge 上实测。
 
 5. 版本记录
    1.59  接手版本（2026-11-17）。安卓 versionCode 159。
@@ -588,6 +617,7 @@ def main():
    1.69  （其他开发者）横屏缩窄谱名栏、拍号、播放控制和音符键盘；各类符头改为矢量轮廓（note-head.js）。
    1.70  2026-12-04（其他开发者）：局部速度按与整谱的原始比例保存并同步，可超过 360；BPM 可输入三位小数（tempo-editor.js）；文件格式 10／11。versionCode 170。
    1.71  2026-12-04：手动调整才锁定比例（不改数值点「完成」不再写入）；「小数点后三位」精调按钮与滑轨；8/8、12/8 拍号（文件格式 12）；拍号按钮缩小排成一行。versionCode 171。
+   1.72  2026-12-04：手机／平板上点速度弹窗的 BPM 输入框时，弹窗移到屏幕上方、不被输入键盘遮住。versionCode 172。
 """.strip('\n'),
         '', HEAVY, '二、提示词汇总', HEAVY,
         '第 1 段提示词（初次接手，产出 1.60）：', PROMPT_1, '',
@@ -640,7 +670,10 @@ def main():
         '  需求 2：可以精确调到小数点后三位，增加专门调节小数点后三位的按钮和滑轨。',
         '  需求 3：增加 8/8、12/8 两个拍号。',
         '  需求 4：拍号按钮放不下一行时整体缩小，直到全部排在一行。',
-        '  （按惯例同步说明书并延续本交接文档；安卓版以补充上传的 1.70 APK 为基础同步修改。）',
+        '  （按惯例同步说明书并延续本交接文档；安卓版以补充上传的 1.70 APK 为基础同步修改。）', '',
+        '第 11 段提示词（产出 1.72，并延续本文档）：', PROMPT_11, '',
+        '  需求 1：小节速度弹窗中点速度值直接输入时，弹出的输入键盘不要盖住速度弹窗，弹窗自动上移到键盘上方。',
+        '  （提示词针对安卓版；弹窗代码是三个平台共用的 tempo-editor.js，因此一起同步。按惯例同步说明书并延续本交接文档。）',
         '',
         HEAVY, '三、第 1 段提示词的程序修改（1.59 → 1.60）', HEAVY,
         '说明：「修改前」取自 1.59 原文件，「修改后」取自 1.60 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/。',
@@ -877,12 +910,44 @@ def main():
             '  · 拍号按钮的缩放用 CSS 容器查询单位（Chrome／Edge／安卓 WebView 105 起，Safari 16 起）。更旧的内核忽略这些规则，按钮仍在一行，数字保持原字号。',
             '  · 新增的精调控件全部在共享模块 tempo-editor.js 中；安卓 app.js 只改了诊断文件里的两处版本号。']
 
-    out += ['', HEAVY, '十四、后续开发建议', HEAVY, """
+    out += ['', HEAVY, '十四、第 11 段提示词的程序修改（1.71 → 1.72）', HEAVY,
+            '说明：「修改前」取自 1.71 文件，「修改后」取自 1.72 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/。',
+            f'本轮补丁清单：tools/patch172.py（{len(patch172.EDITS)} 处修改）。']
+    out += edits_section(patch172, '1.71', '1.72', V171, V172, SUMMARY_11)
+    files_11 = ['RhythmDesk-Win11/Readme.txt', 'RhythmDesk-Win11/source/Readme-Win11.txt', 'RhythmDesk-Win11/source/build_web.py',
+                'RhythmDesk-Win11/source/tests/interaction172.cjs', 'RhythmDesk-Win11/source/tests/playback172.cjs',
+                'RhythmDesk-Win11/source/tests/offline172.cjs', 'RhythmDesk-Win11/source/tests/tempo172.cjs',
+                'RhythmDesk-Win11/source/iphone-offline/sw.js', 'RhythmDesk-Win11/source/iphone-offline/install.html',
+                'RhythmDesk-Win11/source/iphone-offline/local-fallback.html', 'RhythmDesk-Win11/source/iphone-offline/Readme.txt']
+    renamed_11 = {f'RhythmDesk-Win11/source/tests/{n}172.cjs': f'RhythmDesk-Win11/source/tests/{n}171.cjs'
+                  for n in ('interaction', 'playback', 'offline', 'tempo')}
+    out += other_changes(patch172, '1.71', '1.72', V171, V172, files_11, renamed_11)
+    out += android_page_extra('1.71', '1.72', V171, V172, patch172)
+    out += ['', '■ 安卓 AndroidManifest.xml（二进制）', RULE,
+            '修改前 1.71：versionCode = 171，versionName = "1.71"',
+            '修改后 1.72：versionCode = 172，versionName = "1.72"（package org.rhythmdesk.app 不变）', RULE,
+            '', '■ 新增文件（修改前不存在）',
+            '  RhythmDesk-Win11/source/tests/editor172.e2e.cjs  —— 1.72 的 Playwright 测试，全文见附录 I。',
+            '  tools/patch172.py。',
+            '  playback171.cjs、tempo171.cjs 改名为 playback172.cjs、tempo172.cjs，内容未变（因此上面没有列出）。发布日期仍为 2026-12-04，日期字符串未改。',
+            '  android/source/app.js 只改了诊断文件里的两处版本号（与上面安卓页面的版本号差异相同）。',
+            '',
+            '■ 本轮开发中的注意点',
+            '  · 键盘高度在安卓 App 里拿不到：外壳没有 windowSoftInputMode，WebView 不缩小，visualViewport 也不变，所以按竖屏 45%、横屏 60% 估计。',
+            '    以后若改外壳，可在 AndroidManifest.xml 的 activity 上加 android:windowSoftInputMode="adjustResize"（只改二进制清单、不用重新编译 DEX，',
+            '    但要在真机上确认 WebView 随之变矮）；届时页面变矮，keepAboveKeyboard() 自动按「已报告」处理，页面代码不用改。',
+            '  · 只有速度弹窗做了上移。循环次数、重命名、新建鼓谱、曲目介绍、导出时长等其他带输入框的弹窗若也被键盘遮住，',
+            '    可同样调用 keepAboveKeyboard(弹窗, 输入框)（它在 tempo-editor.js 中，app.js 之后加载，调用时已定义）。',
+            '  · 弹窗上移后不再移回：这是有意的，避免收起键盘时按钮在手指下移动造成误点。']
+
+    out += ['', HEAVY, '十五、后续开发建议', HEAVY, """
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
   · 安卓专用代码在 android/source/（app.js、说明书条目、保存桥接）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理；
     改动安卓 app.js 时同步更新 android/source/app.js。
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
+  · 1.72 需在安卓真机上验收：竖屏和横屏各点一次速度弹窗的 BPM 输入框，确认弹窗在键盘上方；键盘特别高（大字号键盘、平板悬浮键盘）时，
+    如仍有遮挡，可调大 tempo-editor.js 中 KEYBOARD_SHARE 的估计比例。
   · 1.71 需人工验收：精调按钮按住连续调整的手感、320 px 宽手机上拍号按钮（约 8.5 px 字号）是否清楚好按、比例锁定在实际使用中的表现。
   · 建议在安卓真机和 Windows 11 Edge 上补做人工验收：长按 0.3 秒与双击 0.5 秒的手感（连续点同一符杆是否被当成双击、滑动时是否误开菜单）、「点按输入」键（手指图标）是否易懂好按、单击／双击／长按菜单的避让位置、预设循环次数与再循环计数、锁定输入。
 """.strip('\n')]
@@ -893,7 +958,8 @@ def main():
                            (str(V168 / 'RhythmDesk-Win11/source/tests/editor165.e2e.cjs'), '附录 E：测试 editor165.e2e.cjs（1.65 新增，1.66／1.67 改写后的全文）'),
                            (str(V168 / 'RhythmDesk-Win11/source/tests/editor167.e2e.cjs'), '附录 F：测试 editor167.e2e.cjs（1.67 新增，1.68 更新后的全文）'),
                            (str(V168 / 'RhythmDesk-Win11/source/tests/editor168.e2e.cjs'), '附录 G：新增测试 editor168.e2e.cjs（1.68）'),
-                           (str(V171 / 'RhythmDesk-Win11/source/tests/editor171.e2e.cjs'), '附录 H：新增测试 editor171.e2e.cjs（1.71）')])
+                           (str(V171 / 'RhythmDesk-Win11/source/tests/editor171.e2e.cjs'), '附录 H：新增测试 editor171.e2e.cjs（1.71）'),
+                           (str(V172 / 'RhythmDesk-Win11/source/tests/editor172.e2e.cjs'), '附录 I：新增测试 editor172.e2e.cjs（1.72）')])
     text = '\n'.join(out).replace('\n', '\r\n') + '\r\n'
     OUT.write_bytes(b'\xef\xbb\xbf' + text.encode('utf-8'))
     print(f'Wrote {OUT} ({len(out)} blocks, {text.count(chr(10))} lines)')

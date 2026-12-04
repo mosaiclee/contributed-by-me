@@ -77,6 +77,56 @@ function openTempoEditor(track = null, bar = null, group = null) {
   const placed = {left: frame.left, top: frame.top, width: frame.width, height: frame.height};
   const box = clearOfMenuHold(placed, {left: 8, top: 8, right: innerWidth - 8, bottom: innerHeight - 8});
   if (box !== placed) Object.assign(panel.style, {position: 'fixed', inset: 'auto', margin: '0', left: box.left + 'px', top: box.top + 'px'});
+  keepAboveKeyboard(panel, input, controls);
+}
+
+// 1.72: touching the BPM box brings up the on-screen keyboard over the lower part of the screen, and the
+// Android app's window is not made smaller for it. So the dialog moves to the top of the screen and keeps
+// itself above the keyboard: inside the visible area when the browser reports a smaller one (iPhone,
+// Chrome), otherwise above a keyboard of usual size. It stays up until it closes; moving back when the
+// keyboard hides could put another button under a finger that is tapping Done. Mouse clicks change nothing.
+const KEYBOARD_GAP = 8;                                  // px kept free above the dialog and above the keyboard
+const KEYBOARD_SHARE = {portrait: 0.45, landscape: 0.6}; // page height taken by a keyboard nobody reports
+const KEYBOARD_REPORTED = 0.85;                          // a visible height below this share of the page is a keyboard
+const KEYBOARD_MIN_ROOM = 96;                            // the dialog never gets shorter than this (px)
+
+function keepAboveKeyboard(panel, input, keep = input) {
+  const view = window.visualViewport;
+  let fullWidth = innerWidth, fullHeight = innerHeight, lifted = false, room = null, touch = false;
+  const fit = () => {
+    // Turning the screen gives a new full page height.
+    if (innerWidth !== fullWidth) { fullWidth = innerWidth; fullHeight = innerHeight; }
+    if (!lifted || !panel.open) return;
+    const top = view?.offsetTop ?? 0;
+    const seen = Math.min(innerHeight - top, view?.height ?? innerHeight);
+    const share = innerHeight > innerWidth ? KEYBOARD_SHARE.portrait : KEYBOARD_SHARE.landscape;
+    const bottom = seen < fullHeight * KEYBOARD_REPORTED ? top + seen : Math.min(top + seen, fullHeight * (1 - share));
+    const next = Math.max(KEYBOARD_MIN_ROOM, Math.floor(bottom - top - 2 * KEYBOARD_GAP));
+    const left = (view?.offsetLeft ?? 0) + ((view?.width ?? innerWidth) - panel.offsetWidth) / 2;
+    Object.assign(panel.style, {position: 'fixed', inset: 'auto', margin: '0', maxHeight: next + 'px',
+      left: Math.max(KEYBOARD_GAP, Math.round(left)) + 'px', top: Math.round(top + KEYBOARD_GAP) + 'px'});
+    if (next === room) return;
+    room = next;
+    // A shortened dialog scrolls so the BPM box and its −/+ buttons stay in sight.
+    const frame = panel.getBoundingClientRect(), row = keep.getBoundingClientRect();
+    const shown = frame.top + panel.clientHeight;
+    if (row.bottom > shown) panel.scrollTop += row.bottom - shown;
+    else if (row.top < frame.top) panel.scrollTop -= frame.top - row.top;
+  };
+  const lift = () => { lifted = true; fit(); };
+  input.addEventListener('pointerdown', event => { touch = event.pointerType !== 'mouse'; });
+  // After the tap's own mouseup and click, so they still land on the box.
+  input.addEventListener('focus', () => { if (touch || matchMedia('(pointer: coarse)').matches) setTimeout(lift); });
+  // Touching the box again after the keyboard was put away brings the keyboard back without a new focus.
+  input.addEventListener('click', () => { if (touch) lift(); });
+  view?.addEventListener('resize', fit);
+  view?.addEventListener('scroll', fit);
+  addEventListener('resize', fit);
+  panel.addEventListener('close', () => {
+    view?.removeEventListener('resize', fit);
+    view?.removeEventListener('scroll', fit);
+    removeEventListener('resize', fit);
+  }, {once: true});
 }
 
 function setScoreTempo(bpm) {

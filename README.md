@@ -2,11 +2,18 @@
 
 - `RhythmDesk-Win11/` — Windows 11 edition: `RhythmDesk.exe` opens `RhythmDesk.html` in Edge. Readable sources in `RhythmDesk-Win11/source/ui`; `source/build_ui.py` rebuilds the page and `source/build_web.py` the iPhone web, offline and home-screen packages.
 - `android/` — Android edition: the signed APK and `index.html`, the editor page packed as `assets/index.html` in the APK. `android/source/` holds its Android-only parts (app module, six help entries, storage bridge); `tools/build_android_page.py` assembles the page from them and the shared sources.
-- `tools/` — the per-release patch lists (`patch160.py` … `patch168.py`, `patch171.py`), Android page build, APK repack, signing, verification and handoff-document scripts.
-- `docs/RhythmDesk-交接文档-1.59至1.71.txt` — developer handoff (Chinese): every request so far, what changed for each, and before/after code for every changed passage.
-- `docs/RhythmDesk-handoff-1.71.md` — continuation record in the format of the 1.70 record (how tempo works, file formats, deliverables, retests), with the 1.70 record appended.
+- `tools/` — the per-release patch lists (`patch160.py` … `patch168.py`, `patch171.py`, `patch172.py`), Android page build, APK repack, signing, verification and handoff-document scripts.
+- `docs/RhythmDesk-交接文档-1.59至1.72.txt` — developer handoff (Chinese): every request so far, what changed for each, and before/after code for every changed passage.
+- `docs/RhythmDesk-handoff-1.72.md` — continuation record in the format of the 1.70 record (what changed, deliverables, retests), with the 1.71 and 1.70 records appended.
 
 The Android signing key is kept outside this repository (`*.pem` is ignored).
+
+## 1.72
+
+**Tempo dialog above the on-screen keyboard.** Touching the BPM box of a tempo dialog (score, track, measure or group) moves the dialog to the top of the screen, centred, so the keyboard no longer covers it. The Android shell sets no `windowSoftInputMode`, so its WebView is neither resized nor told the keyboard height; the page therefore handles it in the shared `tempo-editor.js` (`keepAboveKeyboard`):
+
+- Where the browser reports a smaller visible area (iPhone Safari, Android Chrome, or a page that gets shorter), the dialog fits inside it; otherwise it fits above a keyboard of usual size (45 % of the page upright, 60 % on its side). A short dialog scrolls to keep the BPM row in sight; Enter saves.
+- The move happens after the tap completes, so the tap still lands on the box. The dialog stays up until it closes, so closing the keyboard never moves a button under the finger. Mouse clicks move nothing.
 
 ## 1.71
 
@@ -77,23 +84,23 @@ python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/inde
 python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist web --downloads downloads
 
 # Android: replace the page and version in the previous APK, then sign with the release key (APK Signature Scheme v2)
-python3 tools/repack_apk.py RhythmDesk-Android-1.70.apk android/index.html unsigned.apk 1.71
+python3 tools/repack_apk.py RhythmDesk-Android-1.71.apk android/index.html unsigned.apk 1.72
 java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
      --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java \
-     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.71.apk
-python3 tools/verify_v2.py RhythmDesk-Android-1.71.apk
+     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.72.apk
+python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
 ```
 
-`tools/patch160.py` (1.59 → 1.60), `patch161.py` (→ 1.61), `patch162.py` (→ 1.62), `patch163.py` (→ 1.63), `patch164.py` (→ 1.64), `patch165.py` (→ 1.65), `patch166.py` (→ 1.66), `patch167.py` (→ 1.67), `patch168.py` (→ 1.68) and `patch171.py` (1.70 → 1.71) are the exact edit sets applied to the Win11 sources and the Android page; every edit had to match in both, so both editions received identical changes. For 1.71 the patched APK page is also byte-identical to the page `build_android_page.py` assembles from the 1.71 sources (and that script rebuilds the 1.70 APK page byte for byte from the 1.70 sources). `tools/make_handoff.py` builds the handoff document from them. `apksig-2.3.0.jar` is `com.android.tools.build:apksig:2.3.0` from Maven Central.
+`tools/patch160.py` (1.59 → 1.60), `patch161.py` (→ 1.61), `patch162.py` (→ 1.62), `patch163.py` (→ 1.63), `patch164.py` (→ 1.64), `patch165.py` (→ 1.65), `patch166.py` (→ 1.66), `patch167.py` (→ 1.67), `patch168.py` (→ 1.68), `patch171.py` (1.70 → 1.71) and `patch172.py` (→ 1.72) are the exact edit sets applied to the Win11 sources and the Android page; every edit had to match in both, so both editions received identical changes. For 1.71 and 1.72 the patched APK page is also byte-identical to the page `build_android_page.py` assembles from that release's sources (and that script rebuilds the 1.70 APK page byte for byte from the 1.70 sources). `tools/make_handoff.py` builds the handoff document from them. `apksig-2.3.0.jar` is `com.android.tools.build:apksig:2.3.0` from Maven Central.
 
 ## Tests
 
 ```sh
 cd RhythmDesk-Win11/source/tests
-node interaction171.cjs
-node playback171.cjs ../../../android/index.html ../../RhythmDesk.html
-node tempo171.cjs ../../RhythmDesk.html ../../../android/index.html          # tempo ratios, locked ratios, 8/8 and 12/8 (file version 12)
-node offline171.cjs WEB_DIST/offline                                         # after build_web.py
+node interaction172.cjs
+node playback172.cjs ../../../android/index.html ../../RhythmDesk.html
+node tempo172.cjs ../../RhythmDesk.html ../../../android/index.html          # tempo ratios, locked ratios, 8/8 and 12/8 (file version 12)
+node offline172.cjs WEB_DIST/offline                                         # after build_web.py
 node editor160.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.60 features; needs Playwright + Chromium
 node editor161.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.61/1.62 features
 node editor163.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.63 features
@@ -102,4 +109,5 @@ node editor165.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # hol
 node editor167.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.67: double-tap window, Tap entry key
 node editor168.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.68: key widths and icon
 node editor171.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.71: ratio lock, ±0.001 controls, 8/8 and 12/8, one-row meters
+node editor172.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.72: tempo dialog above the on-screen keyboard
 ```

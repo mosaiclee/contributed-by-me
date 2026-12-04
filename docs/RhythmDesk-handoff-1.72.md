@@ -1,14 +1,150 @@
-# Rhythm Desk 鼓谱工作台 1.71 开发接续记录
+# Rhythm Desk 鼓谱工作台 1.72 开发接续记录
+
+2026 年 12 月 4 日。1.72 在 1.71 上修改，Win11、安卓和 iPhone 三个版本改动相同。
+
+内容：在手机或平板上点速度弹窗的 BPM 数字输入时，弹窗移到屏幕上方，不再被输入键盘遮住。
+
+1.71 和 1.70 的接续记录附在本文末尾。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.72.txt》第十四节。
+
+## 问题和原因
+
+在安卓版的小节速度弹窗里点 BPM 数字输入时，输入键盘从屏幕下方弹出，盖住了弹窗的下半部分（精调行和「取消／完成」）。
+
+**原因**：安卓外壳的 AndroidManifest.xml 没有设置 `windowSoftInputMode`，界面是标题栏加一个 WebView。键盘弹出时：
+
+- 窗口不缩小，WebView 的页面大小不变；
+- 页面的可见区域（`visualViewport`）也不变，页面拿不到键盘高度；
+- 弹窗仍在屏幕中间，约 281 px 高，下半部分落在键盘下面。
+
+外壳的 `classes.dex` 在这里无法重新编译，所以改在页面里处理。弹窗代码在三个平台共用的 `tempo-editor.js` 中，iPhone 和 Win11 触屏设备也一起受益。
+
+## 现在的行为
+
+**适用范围**：整谱、轨道、小节、横线组四种速度弹窗。
+
+**什么时候上移**：
+
+- 用手指（或触控笔）点 BPM 输入框时上移。
+- 手机、平板等触屏设备上，输入框获得焦点时也上移。
+- 鼠标点击不移动，电脑上的行为与 1.71 相同。
+- 移动在这次点按结束后才进行，点按仍然落在输入框上，键盘照常弹出。
+
+**移到哪里**：屏幕顶部（距上边 8 px），水平居中。
+
+**能放下多高**：
+
+| 情况 | 弹窗可用高度 |
+| --- | --- |
+| 浏览器报告了键盘（iPhone Safari、安卓 Chrome：可见区域变小） | 可见区域高度减去上下各 8 px |
+| 没有报告（安卓 App） | 按常见键盘估计：竖屏键盘占页面 45%，横屏占 60%，弹窗用键盘上方剩下的高度 |
+
+- **竖屏手机**：弹窗完整显示在键盘上方。
+- **横屏手机**：弹窗变短，可上下滑动，并自动滚到 BPM 一行（−、输入框、+）完整可见的位置。输入后按键盘上的回车即可保存。
+- **转屏、键盘高度变化**：自动重新计算。
+
+**什么时候回去**：弹窗关闭前一直留在上方，收起键盘也不移回。这是有意的：用户点「完成」时，输入框失去焦点、键盘收起，如果弹窗此时移回中间，手指下的按钮可能变成别的按钮，造成误点。
+
+## 涉及的源码
+
+- **`source/ui/tempo-editor.js`**（各平台共用）：
+  - 新增 `keepAboveKeyboard(panel, input, keep)` 和四个常量：`KEYBOARD_GAP`（8 px）、`KEYBOARD_SHARE`（竖屏 0.45／横屏 0.6）、`KEYBOARD_REPORTED`（0.85）、`KEYBOARD_MIN_ROOM`（96 px）。
+  - `openTempoEditor()` 最后调用 `keepAboveKeyboard(panel, input, controls)`。
+  - 监听 `visualViewport` 的 resize／scroll 和窗口 resize，弹窗关闭时全部移除。
+- **说明书**（中英文）「整谱与局部速度」一条，以及关于页「本版更新」。
+- **安卓 `app.js`**：只改了诊断文件里的两处版本号。
+- 安卓页面仍有两条生成路径：用 `tools/patch172.py` 直接修改 1.71 APK 页面，以及用 `tools/build_android_page.py` 从 1.72 源码重建。两者逐字节相同。
+
+**以后如果能改安卓外壳**：可在清单的 activity 上加 `android:windowSoftInputMode="adjustResize"`。只改二进制清单，不用重新编译 DEX，但要在真机上确认 WebView 随之变矮。之后页面会变矮，`keepAboveKeyboard()` 自动按「已报告」处理，页面代码不用改。
+
+**其他输入弹窗**：循环次数、重命名、新建鼓谱、曲目介绍、导出时长这些弹窗本轮没有改。如果它们也被键盘挡住，可以同样调用 `keepAboveKeyboard(弹窗, 输入框)`。
+
+## 交付与签名
+
+| 平台 | 交付文件 |
+| --- | --- |
+| Android | `RhythmDesk-Android-1.72.apk`，包名 `org.rhythmdesk.app`，versionCode 172，versionName 1.72 |
+| Windows 11 | `RhythmDesk-Win11-1.72.zip`，保留目录结构解压，从 RhythmDesk.exe 启动 |
+| iPhone／电脑在线版 | `RhythmDesk-iPhone-Web-1.72.zip`，需上传到原托管站点（地址见 1.70 记录） |
+| iPhone／电脑离线单文件 | `RhythmDesk-iPhone-Offline-1.72.html`，已内嵌编辑器和音色 |
+| iPhone 主屏幕离线版 | `RhythmDesk-iPhone-Offline-PWA-1.72.zip`，从站点的「离线使用」进入，联网看到 1.72 离线校验完成后即可离线重开 |
+
+**托管站点**：这次没有部署。
+
+### 安卓包的生成与签名
+
+- **生成**：以 1.71 APK 为基础，只替换 `assets/index.html`，并把二进制清单中的 versionCode／versionName 改为 172／1.72。其余 18 个条目与 1.71 APK 逐字节相同。
+- **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
+- **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与之前各版相同，可直接覆盖安装。
+- **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
+
+### SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| RhythmDesk-Android-1.72.apk | `45fc819e24525748f5a947a32a31f9569c5c6dc80ef5501b633a662e1e5de769` |
+| RhythmDesk-Win11-1.72.zip | `7fcda649dcb3cb06165b71be6dce9563127e949ab81103e48d4f64403f955b36` |
+| RhythmDesk-iPhone-Web-1.72.zip | `a71081cf299250b9e6638da23ee1b9f91178193c3c18ca8bae5b153db3247554` |
+| RhythmDesk-iPhone-Offline-1.72.html | `b06fd4b54c0dda115cf13ef0856e4624819af65a1d1eabae71d3a02dbb619e79` |
+| RhythmDesk-iPhone-Offline-PWA-1.72.zip | `01e5ce4fc51f73a9663ec3164e3beb1010b187d16bbcbcb5c44627251aca81c9` |
+
+## 复测记录
+
+| 实际操作或检查 | 结果 |
+| --- | --- |
+| Chromium 模拟手机竖屏（412×860，触摸）：打开小节速度弹窗 | 弹窗在 290–570 px，下半部分落在估计的键盘区域（473 px 以下）里，与问题一致 |
+| 同上，点 BPM 输入框 | 输入框获得焦点；弹窗移到 8–289 px，水平居中，高度不变，在键盘上方 |
+| 页面变矮到 430 px 和 200 px（模拟报告了键盘） | 弹窗留在顶部；200 px 时缩短为 184 px，BPM 一行仍完整可见 |
+| 页面恢复原高（键盘收起），再点一次输入框，输入 180.125 后点「完成」 | 弹窗不移回；保存为 180.125÷120 的比例 |
+| 关闭后再打开整谱速度弹窗 | 新弹窗在原来的位置；点输入框后同样上移 |
+| 横屏（860×360）、以及竖屏上移后转为横屏 | 弹窗缩短到 128 px，BPM 一行完整可见；输入 96 后按回车保存 |
+| 页面放大一倍（可见区域变为 430 px） | 弹窗放进可见区域，可用高度 414 px |
+| 电脑（1280×800，鼠标）点输入框 | 弹窗不移动；回车保存 |
+| 同一测试在 1.71 页面上运行 | 失败（弹窗仍在 289 px 处），说明测试能发现原问题 |
+| Win11 页面、APK 内页面、iPhone 离线单文件上跑 `editor172.e2e.cjs`，以及 1.60–1.71 全部回归 | 全部通过 |
+| 安卓页面与浏览器页面的播放跟随轨迹和循环规则（`playback172.cjs`） | 一致 |
+| iPhone 离线包 service worker：安装、坏缓存拒绝、升级、离线启动、1.72 校验（`offline172.cjs`） | 通过 |
+
+**未实测**：这次没有在安卓手机、iPhone Safari 和 Windows 本机上实测。安卓 App 里键盘高度是估计值，建议在真机上竖屏、横屏各试一次。如果大字号键盘或平板悬浮键盘仍有遮挡，可以调大 `KEYBOARD_SHARE`。
+
+## 从备份接续
+
+用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在收到的文件里，本轮没有改动它们。
+
+**同步到备份**：
+
+1. 把 `RhythmDesk-Win11/source`（含 `ui`、`tests`、`iphone-offline`、`build_web.py`）覆盖到备份中的对应位置。
+2. 把安卓 `android/source/app.js` 覆盖到备份的 `Android/app.js`。
+3. 把五个 1.72 成品放入 `releases`。
+4. 运行 `python -B verify.py --rebuild` 和 `python -B backup.py`。
+
+**在代码仓库中重建**：
+
+```sh
+python3 RhythmDesk-Win11/source/build_ui.py                                          # Win11 页面
+python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html # 安卓页面
+python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist web --downloads downloads   # iPhone 三件
+python3 tools/repack_apk.py RhythmDesk-Android-1.71.apk android/index.html unsigned.apk 1.72
+java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
+     --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java \
+     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.72.apk
+python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
+```
+
+测试命令见 README 的 Tests 一节。
+
+---
+
+## 附：1.71 接续记录
 
 2026 年 12 月 4 日。1.71 在用户提供的 1.70 Win11 包和 1.70 安卓 APK 上修改，两个平台改动相同。
 
 内容：速度比例只在手动调整时锁定；新增「小数点后三位」精调；新增 8/8、12/8 拍号；拍号按钮缩小后排成一行。
 
-1.70 的原始接续记录附在本文末尾。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.71.txt》第十三节。
+1.70 的原始接续记录附在本文末尾（下一个附录）。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.72.txt》第十三节。
 
-## 这一版怎样调速
+### 这一版怎样调速
 
-### 律动（Swing）面板
+#### 律动（Swing）面板
 
 整谱仍为 20–360 BPM，各控件作用如下：
 
@@ -20,11 +156,11 @@
 - **BPM 数字**：点它仍可输入最多三位小数。
 - **两侧 −／＋**：仍然每次改变 1 BPM。
 
-### 局部速度弹窗
+#### 局部速度弹窗
 
 轨道、小节和横线组的速度弹窗也有同样的「小数点后三位」一行。这一行只改输入框，点「完成」才保存。
 
-### 比例锁定规则
+#### 比例锁定规则
 
 **锁定**：手动调整某个小节（或轨道、横线组）的速度并点「完成」时，立即锁定它与当时整谱速度的比例。
 
@@ -43,7 +179,7 @@
 - 1.70 中，这样做会把继承来的比例写成这个小节自己的比例。之后轨道调速时，它就不再跟随。
 - 1.71 去掉了这个行为。
 
-## 新拍号
+### 新拍号
 
 顶栏新增两个拍号：
 
@@ -60,9 +196,9 @@
 | 320 px 宽手机 | 约 8.5 px |
 | 平板和横屏 | 不缩小 |
 
-## 计时、精度和文件格式
+### 计时、精度和文件格式
 
-### 涉及的源码
+#### 涉及的源码
 
 - **`source/ui/tempo-editor.js`**（各平台共用）：
   - `apply()` 在数值未改时直接关闭。
@@ -79,7 +215,7 @@
   - 更旧的内核会忽略这些规则，按钮仍在一行，数字保持原字号。
 - **安卓 `app.js`**：只改了诊断文件里的两处版本号。
 
-### 安卓页面的拆分源码
+#### 安卓页面的拆分源码
 
 APK 内的 `assets/index.html` 由以下部分组成：
 
@@ -94,7 +230,7 @@ APK 内的 `assets/index.html` 由以下部分组成：
 - 它能从 1.70 源码逐字节重建 1.70 APK 中的页面。
 - 1.71 页面有两条生成路径：用补丁直接修改 APK 页面，以及从 1.71 源码重建。两者逐字节相同。
 
-## 交付与签名
+### 交付与签名
 
 | 平台 | 交付文件 |
 | --- | --- |
@@ -106,14 +242,14 @@ APK 内的 `assets/index.html` 由以下部分组成：
 
 **托管站点**：这次没有部署。在线版需要上传到原站点，地址见 1.70 记录。
 
-### 安卓包的生成与签名
+#### 安卓包的生成与签名
 
 - **生成**：以 1.70 APK 为基础，只替换 `assets/index.html`，并把二进制清单中的 versionCode／versionName 改为 171／1.71。其余 18 个条目与 1.70 APK 逐字节相同。
 - **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
 - **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与 1.70 相同，可直接覆盖安装。
 - **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
 
-### SHA-256
+#### SHA-256
 
 | 文件 | SHA-256 |
 | --- | --- |
@@ -123,7 +259,7 @@ APK 内的 `assets/index.html` 由以下部分组成：
 | RhythmDesk-iPhone-Offline-1.71.html | `8f8a7daee99fe7cd55fc5a1fda604960cabbb1446e82e69700fc28e4ee7409d5` |
 | RhythmDesk-iPhone-Offline-PWA-1.71.zip | `a53e0140dc448a7bd51aff2fd9b96dea0e3a7f29dbbe50c50743496351219011` |
 
-## 复测记录
+### 复测记录
 
 | 实际操作或检查 | 结果 |
 | --- | --- |
@@ -140,7 +276,7 @@ APK 内的 `assets/index.html` 由以下部分组成：
 
 **未实测**：这次没有在安卓手机、iPhone Safari 和 Windows 本机上实测。精调按钮按住连续调整的手感，以及 320 px 宽手机上拍号按钮的可读性，建议在真机上看一下。
 
-## 从备份接续
+### 从备份接续
 
 用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在这次收到的文件里，本轮没有改动它们。
 

@@ -1,6 +1,6 @@
 ﻿RhythmDesk（鼓谱工作台）开发交接文档
-覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）
-编写日期：2026-11-22，2026-12-04 续写 1.71
+覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）
+编写日期：2026-11-22，2026-12-04 续写 1.71、1.72
 
 ==============================================================================
 一、项目结构与两个平台的关系
@@ -12,18 +12,18 @@
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71、1.72 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
    · 外壳 classes.dex（WebView）未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
      另含安卓专用代码（rhythmDeskAndroid 标志、系统保存窗口桥接、androidFollow* 跟随实现、内嵌音色数据、安卓版说明书文字）。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py），
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py、tools/patch172.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
      versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。
    · 签名：tools/SignApk.java 调用 com.android.tools.build:apksig:2.3.0（Maven Central）以 APK Signature Scheme v2 签名
@@ -33,20 +33,20 @@
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
 3. 构建命令
-   python3 tools/patch171.py RhythmDesk-Win11 android/index.html      （在 1.70 包和 1.70 APK 页面上应用 1.71 修改，已应用过的不要重复执行）
+   python3 tools/patch172.py RhythmDesk-Win11 android/index.html      （在 1.71 包和 1.71 APK 页面上应用 1.72 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.70.apk android/index.html unsigned.apk 1.71
+   python3 tools/repack_apk.py RhythmDesk-Android-1.71.apk android/index.html unsigned.apk 1.72
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.71.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.71.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.72.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
 
 4. 测试（RhythmDesk-Win11/source/tests）
-   node interaction171.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback171.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo171.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline171.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+   node interaction172.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback172.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo172.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline172.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -55,7 +55,8 @@
    node editor167.e2e.cjs 页面...                            （需 Playwright + Chromium）1.67：双击 0.5 秒内、0.3 秒长按、「点按输入」键的功能
    node editor168.e2e.cjs 页面...                            （需 Playwright + Chromium）1.68：休止键与点按输入键的宽度、手指点按图标
    node editor171.e2e.cjs 页面...                            （需 Playwright + Chromium）1.71：比例锁定、±0.001 按钮与长按、小数滑轨、整数主滑轨、8/8 与 12/8、拍号一行（14 种尺寸）
-   1.71 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline171 用 iPhone 离线包目录）；未在安卓真机、iPhone 和 Windows Edge 上实测。
+   node editor172.e2e.cjs 页面...                            （需 Playwright + Chromium）1.72：触摸 BPM 输入框后速度弹窗移到键盘上方（竖屏、横屏、转屏、页面变矮、放大），鼠标不移动
+   1.72 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline172 用 iPhone 离线包目录）；未在安卓真机、iPhone 和 Windows Edge 上实测。
 
 5. 版本记录
    1.59  接手版本（2026-11-17）。安卓 versionCode 159。
@@ -71,6 +72,7 @@
    1.69  （其他开发者）横屏缩窄谱名栏、拍号、播放控制和音符键盘；各类符头改为矢量轮廓（note-head.js）。
    1.70  2026-12-04（其他开发者）：局部速度按与整谱的原始比例保存并同步，可超过 360；BPM 可输入三位小数（tempo-editor.js）；文件格式 10／11。versionCode 170。
    1.71  2026-12-04：手动调整才锁定比例（不改数值点「完成」不再写入）；「小数点后三位」精调按钮与滑轨；8/8、12/8 拍号（文件格式 12）；拍号按钮缩小排成一行。versionCode 171。
+   1.72  2026-12-04：手机／平板上点速度弹窗的 BPM 输入框时，弹窗移到屏幕上方、不被输入键盘遮住。versionCode 172。
 
 ==============================================================================
 二、提示词汇总
@@ -157,6 +159,12 @@
   需求 3：增加 8/8、12/8 两个拍号。
   需求 4：拍号按钮放不下一行时整体缩小，直到全部排在一行。
   （按惯例同步说明书并延续本交接文档；安卓版以补充上传的 1.70 APK 为基础同步修改。）
+
+第 11 段提示词（产出 1.72，并延续本文档）：
+安卓版有一个小调整，在小节速度调节界面，点击速度值直接写入速度时，输入键盘弹出后盖住了速度调节界面，将输入界面自动上移不要和键盘界面重叠
+
+  需求 1：小节速度弹窗中点速度值直接输入时，弹出的输入键盘不要盖住速度弹窗，弹窗自动上移到键盘上方。
+  （提示词针对安卓版；弹窗代码是三个平台共用的 tempo-editor.js，因此一起同步。按惯例同步说明书并延续本交接文档。）
 
 ==============================================================================
 三、第 1 段提示词的程序修改（1.59 → 1.60）
@@ -9475,13 +9483,487 @@ assets/index.html
   · 新增的精调控件全部在共享模块 tempo-editor.js 中；安卓 app.js 只改了诊断文件里的两处版本号。
 
 ==============================================================================
-十四、后续开发建议
+十四、第 11 段提示词的程序修改（1.71 → 1.72）
+==============================================================================
+说明：「修改前」取自 1.71 文件，「修改后」取自 1.72 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/。
+本轮补丁清单：tools/patch172.py（5 处修改）。
+
+==============================================================================
+需求：点击小节速度弹窗的速度值输入时，弹出的输入键盘不再盖住速度弹窗，弹窗自动上移到键盘上方（1.71 → 1.72）
+==============================================================================
+
+修改说明：
+  在手机或平板上点速度弹窗的 BPM 输入框时，弹窗移到屏幕上方并保持在输入键盘之上，直到弹窗关闭。
+  · 原因：安卓外壳（classes.dex，本项目无法重新编译）的 AndroidManifest.xml 没有设置 windowSoftInputMode，内容是 LinearLayout 里的
+    标题栏 + WebView。键盘弹出时窗口不缩小，WebView 的页面大小和可见区域都不变，页面也收不到键盘高度；居中显示的弹窗（约 281 px 高）
+    下半部分（精调行、「取消／完成」）就落在键盘下面。所以只能在页面里处理，改动放在共享模块 tempo-editor.js，三个平台一起生效。
+  · tempo-editor.js 新增 keepAboveKeyboard(panel, input, keep)，openTempoEditor() 最后调用 keepAboveKeyboard(panel, input, controls)，
+    整谱、轨道、小节、横线组四种速度弹窗都适用：
+    - 触发：输入框 pointerdown 记下是否触摸（pointerType 不是 mouse）；focus 时若是触摸或粗指针设备（matchMedia('(pointer: coarse)')），
+      用 setTimeout 在这次点按的 mouseup／click 之后再移动，保证点按仍落在输入框上；输入框已有焦点时再点一次（键盘被收起后再唤出），
+      由 click 触发。鼠标点击不移动，电脑上的行为不变。
+    - 位置：position: fixed，顶部距可见区域上边 8 px，水平居中。
+    - 高度：浏览器报告可见区域变小（iPhone Safari、安卓 Chrome 的 visualViewport，或页面本身变矮）时，弹窗放进可见区域；
+      高度低于打开时整页高度的 85% 即视为已报告。没有报告（安卓 App）时按常见键盘高度估计：竖屏占页面 45%、横屏占 60%，
+      弹窗 max-height 取键盘上方剩余高度减去上下各 8 px（最小 96 px）。竖屏手机弹窗完整显示；横屏时弹窗变短并可滚动，
+      每次高度变化后滚动到让 BPM 一行（−、输入框、+）完整可见，输入后按键盘上的回车即保存。
+    - 跟随：visualViewport 的 resize／scroll 和窗口 resize 时重新计算；窗口宽度变化（转屏）时以新的整页高度为准。
+    - 弹窗关闭前一直留在上方，收起键盘也不移回原位：否则用户点「完成」时，输入框失去焦点、键盘收起、弹窗下移，手指下可能换成别的按钮。
+      关闭时移除全部监听。
+  · 测试：editor172.e2e.cjs（附录 I）在 Win11 页面、APK 页面和 iPhone 离线单文件上检查：鼠标点击不移动；竖屏触摸后弹窗移到顶部、
+    居中、完整高度、在估计的键盘之上，点按仍使输入框获得焦点；页面变矮（报告键盘）后放进可见区域并保持 BPM 行可见；键盘收起不移回；
+    再次点按仍在顶部；「完成」保存；关闭后新弹窗回到原位；整谱速度弹窗同样上移；横屏与竖转横时变短且 BPM 行可见、回车保存；
+    页面放大（visualViewport 变小）时放进可见区域。同一测试在 1.71 页面上失败（弹窗仍在 289 px 处），说明它能发现原问题。
+
+本需求共 1 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 1：source/ui/tempo-editor.js
+  安卓 assets/index.html：修改前 第 8525–8528 行；修改后 第 8525–8578 行
+【修改前 1.71】第 79–82 行
+------------------------------------------------------------------------------
+79 |   if (box !== placed) Object.assign(panel.style, {position: 'fixed', inset: 'auto', margin: '0', left: box.left + 'px', top: box.top + 'px'});
+80 | }
+81 | 
+82 | function setScoreTempo(bpm) {
+------------------------------------------------------------------------------
+【修改后 1.72】第 79–132 行
+------------------------------------------------------------------------------
+ 79 |   if (box !== placed) Object.assign(panel.style, {position: 'fixed', inset: 'auto', margin: '0', left: box.left + 'px', top: box.top + 'px'});
+ 80 |   keepAboveKeyboard(panel, input, controls);
+ 81 | }
+ 82 | 
+ 83 | // 1.72: touching the BPM box brings up the on-screen keyboard over the lower part of the screen, and the
+ 84 | // Android app's window is not made smaller for it. So the dialog moves to the top of the screen and keeps
+ 85 | // itself above the keyboard: inside the visible area when the browser reports a smaller one (iPhone,
+ 86 | // Chrome), otherwise above a keyboard of usual size. It stays up until it closes; moving back when the
+ 87 | // keyboard hides could put another button under a finger that is tapping Done. Mouse clicks change nothing.
+ 88 | const KEYBOARD_GAP = 8;                                  // px kept free above the dialog and above the keyboard
+ 89 | const KEYBOARD_SHARE = {portrait: 0.45, landscape: 0.6}; // page height taken by a keyboard nobody reports
+ 90 | const KEYBOARD_REPORTED = 0.85;                          // a visible height below this share of the page is a keyboard
+ 91 | const KEYBOARD_MIN_ROOM = 96;                            // the dialog never gets shorter than this (px)
+ 92 | 
+ 93 | function keepAboveKeyboard(panel, input, keep = input) {
+ 94 |   const view = window.visualViewport;
+ 95 |   let fullWidth = innerWidth, fullHeight = innerHeight, lifted = false, room = null, touch = false;
+ 96 |   const fit = () => {
+ 97 |     // Turning the screen gives a new full page height.
+ 98 |     if (innerWidth !== fullWidth) { fullWidth = innerWidth; fullHeight = innerHeight; }
+ 99 |     if (!lifted || !panel.open) return;
+100 |     const top = view?.offsetTop ?? 0;
+101 |     const seen = Math.min(innerHeight - top, view?.height ?? innerHeight);
+102 |     const share = innerHeight > innerWidth ? KEYBOARD_SHARE.portrait : KEYBOARD_SHARE.landscape;
+103 |     const bottom = seen < fullHeight * KEYBOARD_REPORTED ? top + seen : Math.min(top + seen, fullHeight * (1 - share));
+104 |     const next = Math.max(KEYBOARD_MIN_ROOM, Math.floor(bottom - top - 2 * KEYBOARD_GAP));
+105 |     const left = (view?.offsetLeft ?? 0) + ((view?.width ?? innerWidth) - panel.offsetWidth) / 2;
+106 |     Object.assign(panel.style, {position: 'fixed', inset: 'auto', margin: '0', maxHeight: next + 'px',
+107 |       left: Math.max(KEYBOARD_GAP, Math.round(left)) + 'px', top: Math.round(top + KEYBOARD_GAP) + 'px'});
+108 |     if (next === room) return;
+109 |     room = next;
+110 |     // A shortened dialog scrolls so the BPM box and its −/+ buttons stay in sight.
+111 |     const frame = panel.getBoundingClientRect(), row = keep.getBoundingClientRect();
+112 |     const shown = frame.top + panel.clientHeight;
+113 |     if (row.bottom > shown) panel.scrollTop += row.bottom - shown;
+114 |     else if (row.top < frame.top) panel.scrollTop -= frame.top - row.top;
+115 |   };
+116 |   const lift = () => { lifted = true; fit(); };
+117 |   input.addEventListener('pointerdown', event => { touch = event.pointerType !== 'mouse'; });
+118 |   // After the tap's own mouseup and click, so they still land on the box.
+119 |   input.addEventListener('focus', () => { if (touch || matchMedia('(pointer: coarse)').matches) setTimeout(lift); });
+120 |   // Touching the box again after the keyboard was put away brings the keyboard back without a new focus.
+121 |   input.addEventListener('click', () => { if (touch) lift(); });
+122 |   view?.addEventListener('resize', fit);
+123 |   view?.addEventListener('scroll', fit);
+124 |   addEventListener('resize', fit);
+125 |   panel.addEventListener('close', () => {
+126 |     view?.removeEventListener('resize', fit);
+127 |     view?.removeEventListener('scroll', fit);
+128 |     removeEventListener('resize', fit);
+129 |   }, {once: true});
+130 | }
+131 | 
+132 | function setScoreTempo(bpm) {
+------------------------------------------------------------------------------
+
+==============================================================================
+说明书与关于页同步（1.71 → 1.72）
+==============================================================================
+
+修改说明：
+  说明书「整谱与局部速度」一条（中英文）补充手机上弹窗自动上移的说明，关于页「本版更新」（help.aboutUpdate）改为 1.72 的内容并保留 1.71 的摘要。
+
+本需求共 4 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 2：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 888 行；修改后 第 888 行
+【修改前 1.71】第 85 行
+------------------------------------------------------------------------------
+85 |         <dt>整谱与局部速度</dt><dd>在底部「律动」面板调节整谱速度（20–360 BPM）。滑轨按整数 BPM 调整并保留小数部分；下方「小数点后三位」一行专门调整小数：−0.001／+0.001 按钮每次调整 0.001 BPM，按住连续调整，中间滑轨直接选择 .000–.999。点 BPM 数字可输入最多三位小数，−／＋ 每次调整 1 BPM。轨道和小节菜单可设置相应速度，双击或长按 0.3 秒横线组拍号旁的速度可单独调整该组，这些速度弹窗同样带「小数点后三位」精调。手动调整某个小节（或轨道、横线组）的速度时，即按当时的整谱速度锁定它与整谱的比例；之后调整整谱或其他小节，它都按这一比例同步变化，直到再次手动调整它才重新锁定。比例按原值保存、不经四舍五入，反复调整不会累积误差；打开弹窗后不改数值直接点「完成」不会重新锁定。例如整谱 120、小节 180，整谱升到 360 时该小节为 540 BPM，调回 120 时仍为 180 BPM。一个小节内若有多种速度，弹窗显示「多种速度」，输入新值后会应用到整小节。点「完成」或按回车保存，点「取消」放弃修改。</dd>
+------------------------------------------------------------------------------
+【修改后 1.72】第 85 行
+------------------------------------------------------------------------------
+85 |         <dt>整谱与局部速度</dt><dd>在底部「律动」面板调节整谱速度（20–360 BPM）。滑轨按整数 BPM 调整并保留小数部分；下方「小数点后三位」一行专门调整小数：−0.001／+0.001 按钮每次调整 0.001 BPM，按住连续调整，中间滑轨直接选择 .000–.999。点 BPM 数字可输入最多三位小数，−／＋ 每次调整 1 BPM。轨道和小节菜单可设置相应速度，双击或长按 0.3 秒横线组拍号旁的速度可单独调整该组，这些速度弹窗同样带「小数点后三位」精调。手动调整某个小节（或轨道、横线组）的速度时，即按当时的整谱速度锁定它与整谱的比例；之后调整整谱或其他小节，它都按这一比例同步变化，直到再次手动调整它才重新锁定。比例按原值保存、不经四舍五入，反复调整不会累积误差；打开弹窗后不改数值直接点「完成」不会重新锁定。例如整谱 120、小节 180，整谱升到 360 时该小节为 540 BPM，调回 120 时仍为 180 BPM。一个小节内若有多种速度，弹窗显示「多种速度」，输入新值后会应用到整小节。点「完成」或按回车保存，点「取消」放弃修改。在手机或平板上点 BPM 数字输入时，速度弹窗会自动移到屏幕上方，不被弹出的输入键盘遮住；屏幕太矮放不下时弹窗变短，可上下滑动，BPM 数字一行始终可见。</dd>
+------------------------------------------------------------------------------
+
+修改 3：source/ui/help/guide.en.html
+  安卓 assets/index.html：修改前 第 992 行；修改后 第 992 行
+【修改前 1.71】第 78 行
+------------------------------------------------------------------------------
+78 |     <dt>Score and local tempo</dt><dd>Set the score tempo (20–360 BPM) in the Swing panel. Its slider moves whole BPM and keeps the decimals. The Thousandths row below sets the decimals alone: −0.001 and +0.001 change the tempo by 0.001 BPM (hold to repeat), and its slider picks .000–.999. Tap the BPM number to enter up to three decimal places. The −/+ buttons change it by 1 BPM. Track and measure menus set local tempos. Double-tap or hold the BPM beside a group meter for 0.3 seconds to set that group. These tempo dialogs have the same Thousandths row. Adjusting a measure (or a track or group) by hand locks its ratio to the score tempo of that moment. Later changes to the score or to other measures move it by that ratio until you adjust it by hand again. The ratio is stored exactly, so repeated changes never add rounding error. Choosing Done without changing the value does not lock a new ratio. A measure at 180 BPM with a score tempo of 120 reaches 540 BPM when the score reaches 360, and is 180 BPM again at 120. A measure with different group tempos shows “Mixed”. Entering a value sets every group in that measure. Choose Done or press Enter to save, or Cancel to discard.</dd>
+------------------------------------------------------------------------------
+【修改后 1.72】第 78 行
+------------------------------------------------------------------------------
+78 |     <dt>Score and local tempo</dt><dd>Set the score tempo (20–360 BPM) in the Swing panel. Its slider moves whole BPM and keeps the decimals. The Thousandths row below sets the decimals alone: −0.001 and +0.001 change the tempo by 0.001 BPM (hold to repeat), and its slider picks .000–.999. Tap the BPM number to enter up to three decimal places. The −/+ buttons change it by 1 BPM. Track and measure menus set local tempos. Double-tap or hold the BPM beside a group meter for 0.3 seconds to set that group. These tempo dialogs have the same Thousandths row. Adjusting a measure (or a track or group) by hand locks its ratio to the score tempo of that moment. Later changes to the score or to other measures move it by that ratio until you adjust it by hand again. The ratio is stored exactly, so repeated changes never add rounding error. Choosing Done without changing the value does not lock a new ratio. A measure at 180 BPM with a score tempo of 120 reaches 540 BPM when the score reaches 360, and is 180 BPM again at 120. A measure with different group tempos shows “Mixed”. Entering a value sets every group in that measure. Choose Done or press Enter to save, or Cancel to discard. On a phone or tablet, touching the BPM number moves the tempo dialog to the top of the screen, clear of the on-screen keyboard. If the screen is too short, the dialog gets shorter and scrolls, keeping the BPM row in sight.</dd>
+------------------------------------------------------------------------------
+
+修改 4：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1068 行；修改后 第 1068 行
+【修改前 1.71】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：手动调整小节、轨道或横线组速度时锁定它与整谱速度的比例，之后调整整谱或其他小节都按此比例同步，反复调整不累积误差；律动面板与各速度弹窗新增「小数点后三位」精调（±0.001 按钮与滑轨）；新增 8/8、12/8 拍号，拍号按钮整体缩小排成一行。',
+------------------------------------------------------------------------------
+【修改后 1.72】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：在手机或平板上点速度弹窗的 BPM 数字输入时，弹窗自动移到屏幕上方，不再被输入键盘遮住。上一版（1.71）：手动调整的小节、轨道或横线组速度锁定与整谱的比例；新增「小数点后三位」精调；新增 8/8、12/8 拍号。',
+------------------------------------------------------------------------------
+
+修改 5：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1490 行；修改后 第 1490 行
+【修改前 1.71】第 454 行
+------------------------------------------------------------------------------
+454 |     'help.aboutUpdate': 'This release locks the ratio of a measure, track or group tempo to the score tempo when you adjust it, so later score or measure changes follow that ratio without rounding drift; adds a Thousandths row (±0.001 buttons and a slider) to the Swing panel and every tempo dialog; and adds the 8/8 and 12/8 meters, with all meter buttons shrunk to fit one row.',
+------------------------------------------------------------------------------
+【修改后 1.72】第 454 行
+------------------------------------------------------------------------------
+454 |     'help.aboutUpdate': 'This release moves a tempo dialog to the top of the screen when you touch its BPM number on a phone or tablet, so the on-screen keyboard no longer covers it. 1.71 locked the ratio of a tempo you adjust to the score tempo, added the Thousandths row, and added the 8/8 and 12/8 meters.',
+------------------------------------------------------------------------------
+
+==============================================================================
+版本号、说明文件、测试与其他文件（1.71 → 1.72）
+==============================================================================
+以下改动不属于上面的功能修改清单，按文件逐段列出修改前／修改后。
+
+■ source/ui/app.js：版本号与日期（功能修改之外的差异）
+
+app.js
+【修改前 1.71】第 1177 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1177 |     version: '1.71', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+【修改后 1.72】第 1177 行
+------------------------------------------------------------------------------
+1177 |     version: '1.72', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+
+app.js
+【修改前 1.71】第 1183 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.71.json')]);
+------------------------------------------------------------------------------
+【修改后 1.72】第 1183 行
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.72.json')]);
+------------------------------------------------------------------------------
+
+■ source/ui/index.html：版本号与日期（功能修改之外的差异）
+
+index.html
+【修改前 1.71】第 33 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.71 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.72】第 33 行
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.72 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.html：版本号与日期（功能修改之外的差异）
+
+help/guide.html
+【修改前 1.71】第 16 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.71 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.72】第 16 行
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.72 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+
+help/guide.html
+【修改前 1.71】第 120 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.71 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.72】第 120 行
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.72 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.en.html：版本号与日期（功能修改之外的差异）
+
+help/guide.en.html
+【修改前 1.71】第 6 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.71 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.72】第 6 行
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.72 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+
+■ Readme.txt
+
+Readme.txt
+【修改前 1.71】第 1 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.71 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.72】第 1–2 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.72 · 鼓谱工作台 · Windows 11 x64
+2 | 1.72 更新：在手机或平板上点速度弹窗（整谱、轨道、小节、横线组）的 BPM 数字输入时，弹窗自动移到屏幕上方，不再被弹出的输入键盘遮住；屏幕太矮放不下时弹窗变短、可上下滑动，BPM 数字一行始终可见。弹窗关闭前保持在上方，收起键盘时不会移动，避免误点。电脑上用鼠标操作时不变。
+------------------------------------------------------------------------------
+
+■ source/Readme-Win11.txt
+
+Readme-Win11.txt
+【修改前 1.71】第 1 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.71 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.72】第 1–2 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.72 · 鼓谱工作台 · Windows 11 x64
+2 | 1.72 更新：在手机或平板上点速度弹窗（整谱、轨道、小节、横线组）的 BPM 数字输入时，弹窗自动移到屏幕上方，不再被弹出的输入键盘遮住；屏幕太矮放不下时弹窗变短、可上下滑动，BPM 数字一行始终可见。弹窗关闭前保持在上方，收起键盘时不会移动，避免误点。电脑上用鼠标操作时不变。
+------------------------------------------------------------------------------
+
+■ source/build_web.py
+
+build_web.py
+【修改前 1.71】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.71'
+------------------------------------------------------------------------------
+【修改后 1.72】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.72'
+------------------------------------------------------------------------------
+
+■ source/tests/interaction172.cjs（由 interaction171.cjs 改名）
+
+interaction172.cjs
+【修改前 1.71】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.71');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+【修改后 1.72】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.72');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+
+■ source/tests/offline172.cjs（由 offline171.cjs 改名）
+
+offline172.cjs
+【修改前 1.71】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.71',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.71 integrity check.');
+------------------------------------------------------------------------------
+【修改后 1.72】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.72',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.72 integrity check.');
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/sw.js
+
+sw.js
+【修改前 1.71】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.71', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+【修改后 1.72】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.72', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/install.html
+
+install.html
+【修改前 1.71】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.71 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.71 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+【修改后 1.72】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.72 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.72 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.71】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.71 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.71 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+【修改后 1.72】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.72 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.72 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.71】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.71' && result.ready === true;
+------------------------------------------------------------------------------
+【修改后 1.72】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.72' && result.ready === true;
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/local-fallback.html
+
+local-fallback.html
+【修改前 1.71】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.71 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.71 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.71 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+【修改后 1.72】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.72 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.72 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.72 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/Readme.txt
+
+Readme.txt
+【修改前 1.71】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.71 · iPhone 离线版
+------------------------------------------------------------------------------
+【修改后 1.72】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.72 · iPhone 离线版
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.71】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.71 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.72】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.72 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.71】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.71 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.72】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.72 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.71】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.71 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+【修改后 1.72】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.72 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+
+■ 安卓 assets/index.html：版本号与日期（功能修改之外的差异）
+
+assets/index.html
+【修改前 1.71】第 458 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.71 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.72】第 458 行
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.72 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.71】第 819 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+819 |       <p><small>适用版本 1.71 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.72】第 819 行
+------------------------------------------------------------------------------
+819 |       <p><small>适用版本 1.72 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.71】第 920 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+920 |       <p><small>For version 1.71 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.72】第 920 行
+------------------------------------------------------------------------------
+920 |       <p><small>For version 1.72 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.71】第 1025 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1025 |     <p><span data-i18n="browse.release">版本</span> 1.71 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.72】第 1025 行
+------------------------------------------------------------------------------
+1025 |     <p><span data-i18n="browse.release">版本</span> 1.72 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.71】第 5495–5496 行（1.72 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+5495 |   const data={version:'1.71',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5496 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.71.json');
+------------------------------------------------------------------------------
+【修改后 1.72】第 5495–5496 行
+------------------------------------------------------------------------------
+5495 |   const data={version:'1.72',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5496 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.72.json');
+------------------------------------------------------------------------------
+
+■ 安卓 AndroidManifest.xml（二进制）
+------------------------------------------------------------------------------
+修改前 1.71：versionCode = 171，versionName = "1.71"
+修改后 1.72：versionCode = 172，versionName = "1.72"（package org.rhythmdesk.app 不变）
+------------------------------------------------------------------------------
+
+■ 新增文件（修改前不存在）
+  RhythmDesk-Win11/source/tests/editor172.e2e.cjs  —— 1.72 的 Playwright 测试，全文见附录 I。
+  tools/patch172.py。
+  playback171.cjs、tempo171.cjs 改名为 playback172.cjs、tempo172.cjs，内容未变（因此上面没有列出）。发布日期仍为 2026-12-04，日期字符串未改。
+  android/source/app.js 只改了诊断文件里的两处版本号（与上面安卓页面的版本号差异相同）。
+
+■ 本轮开发中的注意点
+  · 键盘高度在安卓 App 里拿不到：外壳没有 windowSoftInputMode，WebView 不缩小，visualViewport 也不变，所以按竖屏 45%、横屏 60% 估计。
+    以后若改外壳，可在 AndroidManifest.xml 的 activity 上加 android:windowSoftInputMode="adjustResize"（只改二进制清单、不用重新编译 DEX，
+    但要在真机上确认 WebView 随之变矮）；届时页面变矮，keepAboveKeyboard() 自动按「已报告」处理，页面代码不用改。
+  · 只有速度弹窗做了上移。循环次数、重命名、新建鼓谱、曲目介绍、导出时长等其他带输入框的弹窗若也被键盘遮住，
+    可同样调用 keepAboveKeyboard(弹窗, 输入框)（它在 tempo-editor.js 中，app.js 之后加载，调用时已定义）。
+  · 弹窗上移后不再移回：这是有意的，避免收起键盘时按钮在手指下移动造成误点。
+
+==============================================================================
+十五、后续开发建议
 ==============================================================================
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
   · 安卓专用代码在 android/source/（app.js、说明书条目、保存桥接）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理；
     改动安卓 app.js 时同步更新 android/source/app.js。
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
+  · 1.72 需在安卓真机上验收：竖屏和横屏各点一次速度弹窗的 BPM 输入框，确认弹窗在键盘上方；键盘特别高（大字号键盘、平板悬浮键盘）时，
+    如仍有遮挡，可调大 tempo-editor.js 中 KEYBOARD_SHARE 的估计比例。
   · 1.71 需人工验收：精调按钮按住连续调整的手感、320 px 宽手机上拍号按钮（约 8.5 px 字号）是否清楚好按、比例锁定在实际使用中的表现。
   · 建议在安卓真机和 Windows 11 Edge 上补做人工验收：长按 0.3 秒与双击 0.5 秒的手感（连续点同一符杆是否被当成双击、滑动时是否误开菜单）、「点按输入」键（手指图标）是否易懂好按、单击／双击／长按菜单的避让位置、预设循环次数与再循环计数、锁定输入。
 
@@ -10967,4 +11449,194 @@ assets/index.html
 241 |   } finally { await browser.close(); }
 242 |   console.log('PASS 1.71 editor checks on ' + pages.length + ' page(s).');
 243 | })().catch(error => { console.error(error); process.exitCode = 1; });
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 I：新增测试 editor172.e2e.cjs（1.72）
+==============================================================================
+文件：RhythmDesk-Win11/source/tests/editor172.e2e.cjs
+------------------------------------------------------------------------------
+  1 | // 1.72 editor checks in a real Chromium page (Playwright): the tempo dialog keeps above the on-screen keyboard.
+  2 | // - Touching the BPM box on a phone moves the dialog to the top of the screen (the tap still focuses the box);
+  3 | //   it fits above a keyboard of usual size, or inside the visible area when the browser reports a smaller one
+  4 | //   (a shorter page or a zoomed view), scrolls to keep the BPM row in sight when the room is short, follows
+  5 | //   a turn of the screen, and stays up when the keyboard goes away. Done and Enter still save.
+  6 | // - With a mouse nothing moves.
+  7 | // Run once per built page:
+  8 | //   node editor172.e2e.cjs ../../RhythmDesk.html [ANDROID_ASSETS/index.html]
+  9 | const assert = require('node:assert/strict');
+ 10 | const path = require('node:path');
+ 11 | const {chromium} = require('playwright');
+ 12 | 
+ 13 | const GAP = 8, PORTRAIT = 0.45, LANDSCAPE = 0.6;
+ 14 | 
+ 15 | async function open(browser, file, options) {
+ 16 |   const context = await browser.newContext({...options, locale: 'zh-CN'});
+ 17 |   const page = await context.newPage();
+ 18 |   const errors = [];
+ 19 |   page.on('pageerror', error => errors.push(error.message));
+ 20 |   await page.goto('file://' + path.resolve(file));
+ 21 |   await page.waitForSelector('#rhythmGrid');
+ 22 |   await page.evaluate(() => { const score = demoProject(); score.bpm = 120; openNewScore(score, ''); });
+ 23 |   await page.waitForSelector('.staff');
+ 24 |   return {context, page, errors};
+ 25 | }
+ 26 | 
+ 27 | // Dialog box, its BPM row, what the dialog shows of that row, and where the focus is.
+ 28 | const geometry = page => page.evaluate(() => {
+ 29 |   const dialog = document.querySelector('dialog.tempo-editor');
+ 30 |   if (!dialog) return null;
+ 31 |   const box = dialog.getBoundingClientRect(), row = dialog.querySelector('.tempo-controls').getBoundingClientRect();
+ 32 |   return {top: box.top, bottom: box.bottom, left: box.left, width: box.width, height: box.height,
+ 33 |     shownBottom: box.top + dialog.clientHeight, rowTop: row.top, rowBottom: row.bottom,
+ 34 |     maxHeight: dialog.style.maxHeight, position: dialog.style.position,
+ 35 |     focused: document.activeElement === dialog.querySelector('input[type=number]')};
+ 36 | });
+ 37 | const near = (a, b, label) => assert(Math.abs(a - b) <= 1, `${label}: ${a} vs ${b}`);
+ 38 | const rowInSight = (box, label) => {
+ 39 |   assert(box.rowTop >= box.top - 0.5, `${label}: BPM row top inside the dialog (${box.rowTop} < ${box.top})`);
+ 40 |   assert(box.rowBottom <= box.shownBottom + 0.5, `${label}: BPM row bottom inside the dialog (${box.rowBottom} > ${box.shownBottom})`);
+ 41 | };
+ 42 | const measureRatio = page => page.evaluate(() => doc.tracks[0].measures?.[0]?.tempoRatios ?? null);
+ 43 | 
+ 44 | async function checks(browser, file) {
+ 45 |   // Mouse: the dialog stays where it opened.
+ 46 |   {
+ 47 |     const {context, page, errors} = await open(browser, file, {viewport: {width: 1280, height: 800}});
+ 48 |     await page.evaluate(() => openTempoEditor(doc.tracks[0], 0));
+ 49 |     const before = await geometry(page);
+ 50 |     const input = page.locator('dialog.tempo-editor input[type=number]');
+ 51 |     await input.click();
+ 52 |     await page.waitForTimeout(100);
+ 53 |     const after = await geometry(page);
+ 54 |     assert(after.focused, 'mouse: the box is focused');
+ 55 |     assert.equal(after.position, '', 'mouse: the dialog is not moved');
+ 56 |     near(after.top, before.top, 'mouse: top unchanged');
+ 57 |     await input.fill('150');
+ 58 |     await input.press('Enter');
+ 59 |     assert.equal(await geometry(page), null, 'mouse: Enter closes the dialog');
+ 60 |     assert.deepEqual(await measureRatio(page), [1.25, 1.25, 1.25, 1.25], 'mouse: Enter saves');
+ 61 |     assert.deepEqual(errors, []);
+ 62 |     await context.close();
+ 63 |   }
+ 64 | 
+ 65 |   // Phone held upright: the opened dialog reaches into the keyboard's part of the screen; a touch lifts it.
+ 66 |   {
+ 67 |     const width = 412, height = 860;
+ 68 |     const {context, page, errors} = await open(browser, file, {viewport: {width, height}, hasTouch: true, isMobile: true});
+ 69 |     await page.evaluate(() => openTempoEditor(doc.tracks[0], 0));
+ 70 |     const before = await geometry(page);
+ 71 |     const keyboardTop = height * (1 - PORTRAIT);
+ 72 |     assert(before.bottom > keyboardTop, `portrait: the centred dialog reaches under a keyboard (${before.bottom} ≤ ${keyboardTop})`);
+ 73 |     const input = page.locator('dialog.tempo-editor input[type=number]');
+ 74 |     await input.tap();
+ 75 |     await page.waitForTimeout(100);
+ 76 |     let box = await geometry(page);
+ 77 |     assert(box.focused, 'portrait: the tap still focuses the box');
+ 78 |     near(box.top, GAP, 'portrait: lifted to the top');
+ 79 |     near(box.left, (width - box.width) / 2, 'portrait: centred');
+ 80 |     near(box.height, before.height, 'portrait: full height kept');
+ 81 |     assert(box.bottom <= keyboardTop - GAP + 0.5, `portrait: clear of the keyboard (${box.bottom})`);
+ 82 |     assert.equal(box.maxHeight, Math.floor(keyboardTop - 2 * GAP) + 'px');
+ 83 |     // A keyboard the page is told about: the page gets shorter, the dialog fits what is left.
+ 84 |     await page.setViewportSize({width, height: 430});
+ 85 |     await page.waitForTimeout(100);
+ 86 |     box = await geometry(page);
+ 87 |     near(box.top, GAP, 'shorter page: still at the top');
+ 88 |     assert(box.bottom <= 430 - GAP + 0.5, 'shorter page: inside the visible part');
+ 89 |     await page.setViewportSize({width, height: 200});
+ 90 |     await page.waitForTimeout(100);
+ 91 |     box = await geometry(page);
+ 92 |     assert.equal(box.maxHeight, 200 - 2 * GAP + 'px', 'short page: dialog shortened');
+ 93 |     assert(box.bottom <= 200 - GAP + 0.5, 'short page: inside the visible part');
+ 94 |     rowInSight(box, 'short page');
+ 95 |     // The keyboard goes away: the dialog does not move back under the finger.
+ 96 |     await page.setViewportSize({width, height});
+ 97 |     await page.waitForTimeout(100);
+ 98 |     box = await geometry(page);
+ 99 |     near(box.top, GAP, 'keyboard closed: the dialog stays at the top');
+100 |     // Touching the box again keeps it up; Done saves.
+101 |     await input.tap();
+102 |     await page.waitForTimeout(100);
+103 |     near((await geometry(page)).top, GAP, 'second touch: still at the top');
+104 |     await input.fill('180.125');
+105 |     await page.locator('dialog.tempo-editor .tempo-confirm').tap();
+106 |     assert.equal(await geometry(page), null, 'portrait: Done closes the dialog');
+107 |     const ratios = await measureRatio(page);
+108 |     assert(ratios.every(value => value === 180.125 / 120), 'portrait: Done saves the typed tempo');
+109 |     // After closing, page changes reach no stale dialog; a new dialog opens centred again.
+110 |     await page.setViewportSize({width, height: 700});
+111 |     await page.evaluate(() => openTempoEditor());
+112 |     box = await geometry(page);
+113 |     assert.equal(box.position, '', 'a new dialog opens in its usual place');
+114 |     // The score tempo dialog lifts the same way.
+115 |     await page.locator('dialog.tempo-editor input[type=number]').tap();
+116 |     await page.waitForTimeout(100);
+117 |     near((await geometry(page)).top, GAP, 'score tempo dialog: lifted');
+118 |     await page.locator('dialog.tempo-editor .tempo-cancel').tap();
+119 |     assert.deepEqual(errors, []);
+120 |     await context.close();
+121 |   }
+122 | 
+123 |   // Phone on its side: a short dialog that scrolls with the BPM row in sight; a turn while lifted refits it.
+124 |   for (const turn of [false, true]) {
+125 |     const width = 860, height = 360;
+126 |     const options = turn ? {viewport: {width: height + 52, height: width}} : {viewport: {width, height}};
+127 |     const {context, page, errors} = await open(browser, file, {...options, hasTouch: true, isMobile: true});
+128 |     await page.evaluate(() => openTempoEditor(doc.tracks[0], 0));
+129 |     const input = page.locator('dialog.tempo-editor input[type=number]');
+130 |     await input.tap();
+131 |     await page.waitForTimeout(100);
+132 |     if (turn) {
+133 |       await page.setViewportSize({width, height});
+134 |       await page.waitForTimeout(100);
+135 |     }
+136 |     const box = await geometry(page);
+137 |     const label = turn ? 'turned' : 'landscape';
+138 |     const room = Math.floor(height * (1 - LANDSCAPE) - 2 * GAP);
+139 |     assert.equal(box.maxHeight, room + 'px', `${label}: shortened to the room above the keyboard`);
+140 |     near(box.top, GAP, `${label}: at the top`);
+141 |     near(box.left, (width - box.width) / 2, `${label}: centred`);
+142 |     assert(box.bottom <= height * (1 - LANDSCAPE) - GAP + 0.5, `${label}: clear of the keyboard`);
+143 |     rowInSight(box, label);
+144 |     assert(box.focused, `${label}: the box keeps the focus`);
+145 |     await input.fill('96');
+146 |     await input.press('Enter');
+147 |     assert.equal(await geometry(page), null, `${label}: Enter closes the dialog`);
+148 |     assert.deepEqual(await measureRatio(page), [0.8, 0.8, 0.8, 0.8], `${label}: Enter saves`);
+149 |     assert.deepEqual(errors, []);
+150 |     await context.close();
+151 |   }
+152 | 
+153 |   // A view the browser reports as smaller (here: zoomed in): the dialog fits inside it.
+154 |   {
+155 |     const {context, page, errors} = await open(browser, file, {viewport: {width: 412, height: 860}, hasTouch: true, isMobile: true});
+156 |     await page.evaluate(() => openTempoEditor(doc.tracks[0], 0));
+157 |     await page.locator('dialog.tempo-editor input[type=number]').tap();
+158 |     await page.waitForTimeout(100);
+159 |     const cdp = await context.newCDPSession(page);
+160 |     await cdp.send('Emulation.setPageScaleFactor', {pageScaleFactor: 2});
+161 |     await page.waitForTimeout(300);
+162 |     const view = await page.evaluate(() => ({top: visualViewport.offsetTop, height: visualViewport.height}));
+163 |     assert(view.height < 860 * 0.85, 'zoomed: the visible part is smaller');
+164 |     const box = await geometry(page);
+165 |     assert.equal(box.maxHeight, Math.floor(view.height - 2 * GAP) + 'px', 'zoomed: fits the visible part');
+166 |     near(box.top, view.top + GAP, 'zoomed: at the top of the visible part');
+167 |     assert.deepEqual(errors, []);
+168 |     await context.close();
+169 |   }
+170 | }
+171 | 
+172 | (async () => {
+173 |   const pages = process.argv.slice(2);
+174 |   if (!pages.length) throw new Error('usage: node editor172.e2e.cjs PAGE.html [PAGE.html …]');
+175 |   const browser = await chromium.launch();
+176 |   try {
+177 |     for (const file of pages) {
+178 |       await checks(browser, file);
+179 |       console.log('  PASS keyboard: tempo dialog lifted above the keyboard on touch, unchanged with a mouse — ' + path.resolve(file));
+180 |     }
+181 |   } finally { await browser.close(); }
+182 |   console.log('PASS 1.72 editor checks on ' + pages.length + ' page(s).');
+183 | })().catch(error => { console.error(error); process.exitCode = 1; });
 ------------------------------------------------------------------------------
