@@ -8,6 +8,10 @@ const BPM_MAX = 360;
 const MIN_TEMPO_RATIO = BPM_MIN / BPM_MAX;
 const MAX_TEMPO_RATIO = BPM_MAX / BPM_MIN;
 const DECIMAL_TEMPO_VERSION = 11;
+// 1.71: scores that use 8/8 or 12/8 anywhere are saved as version 12, so older versions report an unknown
+// version instead of an unknown meter.
+const LATE_METER_VERSION = 12;
+const LATE_METERS = ['8/8', '12/8'];
 // 0.22: 2520000 = 2^6·3^2·5^4·7, so a group of 3, 4, 5 or 7 cells with any cell split into 2, 3 or 4
 // is exact in ticks. (0.21 used 1680000, 0.20 and older 1200000; ticks are internal only and never saved.)
 const TICKS_PER_PULSE = 2520000;
@@ -24,8 +28,10 @@ const TIME_SIGNATURES = {
   '5/8': { groups: 2, subdivision: 3, plain: 5 },
   '6/8': { groups: 2, subdivision: 3 },
   '7/8': { groups: 2, subdivision: 3, plain: 7 },
+  '8/8': { groups: 2, subdivision: 3, plain: 8 }, // 1.71: groups of 8 equal cells, like 7/8
   '9/8': { groups: 3, subdivision: 3 },
   '11/8': { groups: 2, subdivision: 3, plain: 11 },
+  '12/8': { groups: 4, subdivision: 3 }, // 1.71: four groups of 3, like 6/8 and 9/8
   '13/8': { groups: 2, subdivision: 3, plain: 13 },
   '17/8': { groups: 2, subdivision: 3, plain: 17 },
   '19/8': { groups: 2, subdivision: 3, plain: 19 },
@@ -421,7 +427,7 @@ function demoProject() {
 function readProject(input) {
   if (!isRecord(input)) throw new Error(t('err.content'));
   if (input.format === undefined && Object.hasOwn(input, 'stepsPerBar')) return readLegacy(input);
-  if (input.format !== FORMAT || ![1, 2, 3, 4, 5, 6, 7, GROUP_METER_VERSION, EXACT_TIMING_VERSION, 10, DECIMAL_TEMPO_VERSION].includes(input.version)) throw new Error(t('err.version'));
+  if (input.format !== FORMAT || ![1, 2, 3, 4, 5, 6, 7, GROUP_METER_VERSION, EXACT_TIMING_VERSION, 10, DECIMAL_TEMPO_VERSION, LATE_METER_VERSION].includes(input.version)) throw new Error(t('err.version'));
   if (input.version === 5) input = migrateV5(input);
   const meter = input.version >= 3 ? input.meter : null;
   if ((input.version === 3 || meter !== null) && (typeof meter !== 'string' || !Object.hasOwn(TIME_SIGNATURES, meter))) {
@@ -1030,7 +1036,18 @@ function usesSplitVersion(doc) {
 
 // Keeps doc.version at 6 exactly while the document uses fixed-cell meters or split cells, so older versions
 // report a clear "unknown version" for those files and still open every other file.
+// Whether a score uses 8/8 or 12/8 (score meter, measure meters, group meters or timed groups).
+function usesLateMeter(doc) {
+  const meters = [doc.meter];
+  for (const track of doc.tracks) for (const measure of track.measures ?? []) {
+    meters.push(measure.meter, ...(measure.groupMeters ?? []));
+    for (const layout of measure.beats) if (layout?.steps) meters.push(...layout.steps.map(step => step.meter));
+  }
+  return meters.some(meter => LATE_METERS.includes(meter));
+}
+
 function syncVersion(doc) {
+  if (usesLateMeter(doc)) { doc.version = LATE_METER_VERSION; return; }
   if (!Number.isInteger(doc.bpm)) { doc.version = DECIMAL_TEMPO_VERSION; return; }
   if (doc.tracks.some(track => track.tempoRatio !== undefined || track.measures?.some(m => m.tempoRatios))) { doc.version = 10; return; }
   if (doc.tracks.some(track => track.measures?.some(measure => measure.beats.some(layout => layout.steps)))) {

@@ -1,6 +1,6 @@
 ﻿RhythmDesk（鼓谱工作台）开发交接文档
-覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.67 → 1.68（共 9 次修改）
-编写日期：2026-11-22
+覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）
+编写日期：2026-11-22，2026-12-04 续写 1.71
 
 ==============================================================================
 一、项目结构与两个平台的关系
@@ -8,17 +8,22 @@
 1. Windows 11 版（RhythmDesk-Win11/）
    · RhythmDesk.exe：启动器，用 Edge 打开同目录的 RhythmDesk.html（exe 本身未改动，不含版本号）。
    · RhythmDesk.html：单文件离线编辑器，由 source/build_ui.py 把 source/ui 下的
-     index.html + style.css + i18n.js + model.js + presets.js + user-recordings.js + audio.js + score-export.js + app.js
-     和 help/ 说明书（图片转 base64）拼装生成。修改代码只改 source/ui，再运行 python3 source/build_ui.py。
-   · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本（本次只同步了版本号，未生成 iPhone 包，
-     因为它需要的 RhythmDesk-iPhone-Web 网页包不在接手的压缩包中）。
+     index.html + style.css + i18n.js + model.js + presets.js + user-recordings.js + audio.js + score-export.js + note-head.js + app.js
+     + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
+     修改代码只改 source/ui，再运行 python3 source/build_ui.py。
+   · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
    · 外壳 classes.dex（WebView）未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
      另含安卓专用代码（rhythmDeskAndroid 标志、系统保存窗口桥接、androidFollow* 跟随实现、内嵌音色数据、安卓版说明书文字）。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py），
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
+   · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
+     bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
+     安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
      versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。
    · 签名：tools/SignApk.java 调用 com.android.tools.build:apksig:2.3.0（Maven Central）以 APK Signature Scheme v2 签名
@@ -28,17 +33,20 @@
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
 3. 构建命令
+   python3 tools/patch171.py RhythmDesk-Win11 android/index.html      （在 1.70 包和 1.70 APK 页面上应用 1.71 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
-   python3 tools/patch168.py RhythmDesk-Win11/source/ui android/index.html      （在 1.67 源码上应用 1.68 修改，已应用过的不要重复执行）
-   python3 tools/repack_apk.py 上一版.apk android/index.html unsigned.apk 1.68
+   python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
+   python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
+   python3 tools/repack_apk.py RhythmDesk-Android-1.70.apk android/index.html unsigned.apk 1.71
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.68.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.68.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.71.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.71.apk
 
 4. 测试（RhythmDesk-Win11/source/tests）
-   node interaction168.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback168.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node offline168.cjs 解压后的iPhone离线包目录                 iPhone 离线版 service worker（需要先生成 iPhone 包）
+   node interaction171.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback171.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo171.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline171.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -46,7 +54,8 @@
    node editor165.e2e.cjs 页面...                            （需 Playwright + Chromium）长按时长（1.65 新增，1.67 起全部 0.3 秒）：菜单、首页卡片、音符锁定，以及点按仍能选中和输入
    node editor167.e2e.cjs 页面...                            （需 Playwright + Chromium）1.67：双击 0.5 秒内、0.3 秒长按、「点按输入」键的功能
    node editor168.e2e.cjs 页面...                            （需 Playwright + Chromium）1.68：休止键与点按输入键的宽度、手指点按图标
-   1.68 发布前上述测试（offline 除外）在 Win11 页面和从已签名 APK 中取出的页面上全部通过；未在安卓真机和 Windows Edge 上实测。
+   node editor171.e2e.cjs 页面...                            （需 Playwright + Chromium）1.71：比例锁定、±0.001 按钮与长按、小数滑轨、整数主滑轨、8/8 与 12/8、拍号一行（14 种尺寸）
+   1.71 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline171 用 iPhone 离线包目录）；未在安卓真机、iPhone 和 Windows Edge 上实测。
 
 5. 版本记录
    1.59  接手版本（2026-11-17）。安卓 versionCode 159。
@@ -59,6 +68,9 @@
    1.66  2026-11-22：所有长按菜单与音符锁定都改为 0.1 秒。versionCode 166。
    1.67  2026-11-22：长按菜单与音符锁定改为 0.3 秒；双击间隔 0.5 秒内；休止键缩短、新增「点按输入」键。versionCode 167。
    1.68  2026-11-22：休止键加长；「点按输入」键缩短一半并改为手指点按图标。versionCode 168。
+   1.69  （其他开发者）横屏缩窄谱名栏、拍号、播放控制和音符键盘；各类符头改为矢量轮廓（note-head.js）。
+   1.70  2026-12-04（其他开发者）：局部速度按与整谱的原始比例保存并同步，可超过 360；BPM 可输入三位小数（tempo-editor.js）；文件格式 10／11。versionCode 170。
+   1.71  2026-12-04：手动调整才锁定比例（不改数值点「完成」不再写入）；「小数点后三位」精调按钮与滑轨；8/8、12/8 拍号（文件格式 12）；拍号按钮缩小排成一行。versionCode 171。
 
 ==============================================================================
 二、提示词汇总
@@ -131,6 +143,20 @@
   需求 1：「休止」键缩得太短，加长；「点按输入」键缩短一半。
   需求 2：「点按输入」的文字改为一个能表达此功能的符号。
   （按惯例同步说明书并延续本交接文档。）
+
+（1.69、1.70 由其他开发者完成，不属于本文档的提示词；见第十二节。）
+
+第 10 段提示词（产出 1.71，并延续本文档）：
+我对软件的速度功能做了调整，关于速度功能，有一个小的改动，当小节内的速度单独调整时，已知的功能是可以保持该小节与总速度之间比例不变的情况下同步调节，但因为速度值有上限，所以当该小节速度大于总速度时，总速度调到最高时该小节速度同步提高却卡在了最高速度值，现在将它改为始终让各个小节独立速度值与总速度值比列保持同步，总速度值范围保持不变，只有该小节速度大于总速度时才触发该小节超出总速度值的速度调整功能，速度调整值可以加入小数点后3位的精细调整能力,现在希望再调整一下速度变化时总速度与各个小节速度的调控逻辑，主要是为了防止反复调节速度导致误差变大，逻辑是这样，当某个小节速度单独调节第一次时，即判定为该小节刷新了与总速度当前值间的速度比例值，此后如果再调节其他小节速度值或者总速度值，该小节与总速度值的速度比例始终以第一次调节的比例为准进行同步变动，直到再次手动调节该小节速度时，将再次重置该小节与总速度当前值的比例值并锁定，以此类推，其他小节变动速度值时也依照此规则，所以每个小节的速度与总速度值的变动比例不会因为出现除不开四舍五入的情况逐渐增大误差，同时也可以精准将速度值调节到小数点后三位，所以要增加一个专门调节小数点后三位的调节按钮和滑轨，另外请再增加8/8，12/8两个拍号，增加拍号后如果按钮太大不能排在一行就将所有按钮整体缩小至可以让所有拍号按钮排在一行为止
+（随提示词上传：RhythmDesk-Win11-1.70.zip、RhythmDesk-handoff.md；补充消息上传 RhythmDesk-Android-1.70.apk，原文：「安卓版本在这」）
+
+  提示词前半段（到「精细调整能力」为止）描述的是用户在 1.70 中已经完成的速度调整，作为背景；本轮要求是后半段：
+  需求 1：某个小节的速度第一次单独调整时，锁定它与整谱当前速度的比例；之后调整其他小节或整谱，它始终按这一比例同步，
+          直到再次手动调整它才重新锁定；每个小节都如此，避免四舍五入累积误差。
+  需求 2：可以精确调到小数点后三位，增加专门调节小数点后三位的按钮和滑轨。
+  需求 3：增加 8/8、12/8 两个拍号。
+  需求 4：拍号按钮放不下一行时整体缩小，直到全部排在一行。
+  （按惯例同步说明书并延续本交接文档；安卓版以补充上传的 1.70 APK 为基础同步修改。）
 
 ==============================================================================
 三、第 1 段提示词的程序修改（1.59 → 1.60）
@@ -8438,12 +8464,1025 @@ assets/index.html
   tools/patch168.py。发布日期与 1.67 同为 2026-11-22，因此日期字符串未改。
 
 ==============================================================================
-十二、后续开发建议
+十二、1.69 与 1.70（其他开发者完成，非本文档的补丁流程）
+==============================================================================
+用户在第 10 段提示词时提供了 1.70 的 Win11 包和交接记录（RhythmDesk-handoff.md），随后提供了 1.70 APK。
+这两版不是本文档作者所改，下面只列出 1.68 → 1.70 的文件级差异，供定位；具体说明见用户的交接记录（docs/RhythmDesk-handoff-1.71.md 保留并续写了它）。
+1.71 的修改以这两个 1.70 文件为基础。
+
+  修改  Readme.txt（删 1 行、增 3 行）
+  修改  RhythmDesk.html（删 108 行、增 212 行）
+  修改  source/Readme-Win11.txt（删 1 行、增 3 行）
+  修改  source/build_ui.py（删 22 行、增 41 行）
+  新增  source/build_web.py（58 行）
+  修改  source/iphone-offline/Readme.txt（删 4 行、增 4 行）
+  修改  source/iphone-offline/build.py（删 1 行、增 1 行）
+  修改  source/iphone-offline/install.html（删 5 行、增 5 行）
+  修改  source/iphone-offline/local-fallback.html（删 3 行、增 3 行）
+  修改  source/iphone-offline/sw.js（删 1 行、增 1 行）
+  删除  source/tests/interaction168.cjs
+  新增  source/tests/interaction170.cjs（71 行）
+  删除  source/tests/offline168.cjs
+  新增  source/tests/offline170.cjs（34 行）
+  删除  source/tests/playback168.cjs
+  新增  source/tests/playback170.cjs（182 行）
+  新增  source/tests/tempo170.cjs（135 行）
+  修改  source/ui/app.js（删 84 行、增 21 行）
+  修改  source/ui/audio.js（删 1 行、增 0 行）
+  修改  source/ui/help/guide.en.html（删 4 行、增 4 行）
+  修改  source/ui/help/guide.html（删 7 行、增 7 行）
+  修改  source/ui/i18n.js（删 2 行、增 6 行）
+  修改  source/ui/index.html（删 4 行、增 4 行）
+  修改  source/ui/model.js（删 6 行、增 23 行）
+  新增  source/ui/note-head.js（25 行）
+  修改  source/ui/style.css（删 0 行、增 33 行）
+  新增  source/ui/tempo-editor.js（89 行）
+  安卓：1.70 APK 与 1.68 APK 相比，除 assets/index.html、AndroidManifest.xml 外 classes.dex 也不同（安卓外壳在 1.69 有改动；用户记录称 1.69 与 1.70 的 DEX 相同）。
+  1.71 APK 以 1.70 APK 为基础，除 assets/index.html 与 AndroidManifest.xml 外与 1.70 APK 逐字节相同。
+
+==============================================================================
+十三、第 10 段提示词的程序修改（1.70 → 1.71）
+==============================================================================
+说明：「修改前」取自用户提供的 1.70 文件，「修改后」取自 1.71 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/。
+本轮补丁清单：tools/patch171.py（25 处修改）。
+
+==============================================================================
+需求 1：小节（及轨道、横线组）速度在手动调节时锁定与整谱速度的比例，此后调整整谱或其他小节都按该比例同步，直到再次手动调节它（防止反复调节累积误差）（1.70 → 1.71）
+==============================================================================
+
+修改说明：
+  手动调整小节（或轨道、横线组）的速度时，以当时的整谱速度锁定它与整谱的比例；之后调整整谱或其他小节，它都按这一比例同步，
+  直到再次手动调整它才重新锁定。
+  · 1.70（其他开发者）已把局部速度存为原始比例：track.tempoRatio、measure.tempoRatios[组] = 输入 BPM ÷ 当时整谱 BPM，不取整，
+    只在速度弹窗点「完成」时写入；调整整谱只改 doc.bpm、不改任何比例，显示时才 roundedTempo(doc.bpm × 比例) 取三位小数。
+    所以比例本来就锁定，四舍五入只发生在显示上，不会累积。
+  · 1.71 修正剩下的一处：打开某个小节／横线组／轨道的速度弹窗、不改数值直接点「完成」时，1.70 会把它当前继承来的比例写成它自己的比例
+    （例如继承轨道速度的小节因此被单独锁定，之后轨道调速它不再跟随），这不是用户的手动调整。
+    tempo-editor.js 的 apply()：数值等于打开时显示的值（!mixed && bpm === initial）就直接关闭，不写入、不产生撤销步骤；
+    只有改了数值才按 clamp(bpm ÷ doc.bpm, 1/18, 18) 锁定新比例。原来「确认显示值时保留完整比例」的分支因此删去。
+  · 测试：tempo171.cjs 在 5000 次随机整谱变化（每次都重新调整另一个小节并存取文件）后，锁定小节的比例逐位不变、显示值回到输入值；
+    editor171.e2e.cjs 在真实页面里经过 −/+、精调按钮、长按、两条滑轨、撤销后核对同一结论，并验证「不改数值点完成」什么都不写。
+
+本需求共 1 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 1：source/ui/tempo-editor.js
+  安卓 assets/index.html：修改前 第 8432–8438 行；修改后 第 8485–8494 行
+【修改前 1.70】第 32–38 行
+------------------------------------------------------------------------------
+32 |     if (!input.reportValidity() || !validTempoPrecision(bpm) || !inRange(bpm, min, max)) return;
+33 |     if (!track) {
+34 |       setScoreTempo(bpm);
+35 |     } else {
+36 |       // Keep the exact stored ratio when a rounded readout was simply confirmed.
+37 |       const editedRatio = !mixed && bpm === initial ? ratio :
+38 |         clamp(bpm / doc.bpm, MIN_TEMPO_RATIO, MAX_TEMPO_RATIO);
+------------------------------------------------------------------------------
+【修改后 1.71】第 39–48 行
+------------------------------------------------------------------------------
+39 |     if (!input.reportValidity() || !validTempoPrecision(bpm) || !inRange(bpm, min, max)) return;
+40 |     // 1.71: confirming the value shown is not an adjustment. A measure, group or track that follows another
+41 |     // tempo keeps following it, and a locked ratio is never re-derived from its rounded readout.
+42 |     if (!mixed && bpm === initial) { panel.close(); return; }
+43 |     if (!track) {
+44 |       setScoreTempo(bpm);
+45 |     } else {
+46 |       // A manual edit locks a fresh ratio to the score tempo of this moment. Later score or other local edits
+47 |       // never change it, so the local BPM always follows that first ratio and rounding never accumulates.
+48 |       const editedRatio = clamp(bpm / doc.bpm, MIN_TEMPO_RATIO, MAX_TEMPO_RATIO);
+------------------------------------------------------------------------------
+
+==============================================================================
+需求 2：增加专门调节小数点后三位的 ±0.001 按钮（按住连续调整）和滑轨（1.70 → 1.71）
+==============================================================================
+
+修改说明：
+  律动面板和每个速度弹窗新增「小数点后三位」一行：−0.001／+0.001 按钮（按住 0.4 秒后每 60 ms 连续调整）和 .000–.999 小数滑轨。
+  · tempo-editor.js 新增 fineTempoControls({read, write, min, max, start, end}) 与 fineStepButton(...)：
+    滑轨值 = 小数部分 × 1000，拖动时整数部分不变；按钮 pointerdown 起步，pointerup／pointercancel／pointerleave 停止，
+    键盘 Enter／空格（click.detail = 0）每次一步；显示「小数点后三位 .457」。结果都经 roundedTempo() 取三位并限制在范围内。
+  · 速度弹窗里：精调只改输入框（与 −／＋ 相同），点「完成」才保存；在输入框打字时精调行同步。
+  · 律动面板里：精调直接改整谱速度；一次按住或一次拖动只记一个撤销步骤（start 时 structuredClone，end 时 record + syncVersion + persist）。
+  · 律动面板主滑轨 #swingBpm 改为 step="1"：只调整整数 BPM 并保留小数（一次拖动中越过 360 再拖回，小数也保留）。
+    app.js 的 syncTempo() 每次都会改写 BPM 文字；安卓版有自己的 app.js，为了不改它，tempo-editor.js 用 MutationObserver 监听 #swingBpmLabel，
+    把主滑轨设为 Math.floor(doc.bpm)（range 控件自己会把 120.6 四舍五入成 121）并刷新精调行。
+  · i18n 新增 tempo.fine／tempo.fineRange／tempo.fineMinus／tempo.finePlus，tempo.range 改为「速度 BPM（整数部分）」；style.css 新增 .tempo-fine 等样式。
+
+本需求共 7 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 2：source/ui/tempo-editor.js
+  安卓 assets/index.html：修改前 第 8422–8427 行；修改后 第 8468–8480 行
+【修改前 1.70】第 22–27 行
+------------------------------------------------------------------------------
+22 |   if (mixed) input.placeholder = t('tempo.mixed');
+23 |   else input.value = initial;
+24 |   const bump = delta => {
+25 |     const value = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : initial;
+26 |     input.value = roundedTempo(clamp(value + delta, min, max));
+27 |   };
+------------------------------------------------------------------------------
+【修改后 1.71】第 22–34 行
+------------------------------------------------------------------------------
+22 |   if (mixed) input.placeholder = t('tempo.mixed');
+23 |   else input.value = initial;
+24 |   // 1.71: ±0.001 buttons and a slider for the three decimals; they edit the box, Done saves.
+25 |   const fine = fineTempoControls({
+26 |     read: () => Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : initial,
+27 |     write: value => { input.value = value; }, min, max
+28 |   });
+29 |   input.addEventListener('input', fine.sync);
+30 |   const bump = delta => {
+31 |     const value = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : initial;
+32 |     input.value = roundedTempo(clamp(value + delta, min, max));
+33 |     fine.sync();
+34 |   };
+------------------------------------------------------------------------------
+
+修改 3：source/ui/tempo-editor.js
+  安卓 assets/index.html：修改前 第 8460 行；修改后 第 8516 行
+【修改前 1.70】第 60 行
+------------------------------------------------------------------------------
+60 |   form.append(title, controls, actions);
+------------------------------------------------------------------------------
+【修改后 1.71】第 70 行
+------------------------------------------------------------------------------
+70 |   form.append(title, controls, fine.node, actions);
+------------------------------------------------------------------------------
+
+修改 4：source/ui/tempo-editor.js
+  安卓 assets/index.html：修改前 第 8478–8481 行；修改后 第 8534–8655 行
+【修改前 1.70】第 78–81 行
+------------------------------------------------------------------------------
+78 | bindRange(el.swingBpm, value => {
+79 |   doc.bpm = value;
+80 |   syncTempo();
+81 | }, () => syncVersion(doc));
+------------------------------------------------------------------------------
+【修改后 1.71】第 88–209 行
+------------------------------------------------------------------------------
+ 88 | // 1.71: fine tempo controls. Two ±0.001 BPM buttons (hold to repeat) around a slider for the three decimals
+ 89 | // (0–999 thousandths); the whole BPM stays. Used in the Swing panel and in every tempo dialog.
+ 90 | const FINE_TEMPO_DELAY_MS = 400;
+ 91 | const FINE_TEMPO_REPEAT_MS = 60;
+ 92 | const tempoThousandths = value => Math.round((value - Math.floor(value)) * 1000) % 1000;
+ 93 | 
+ 94 | function fineStepButton(text, labelKey, step, start, end) {
+ 95 |   const node = document.createElement('button');
+ 96 |   node.type = 'button';
+ 97 |   node.className = 'tempo-fine-step';
+ 98 |   node.textContent = text;
+ 99 |   node.title = t(labelKey);
+100 |   node.dataset.i18nTitle = labelKey;
+101 |   node.setAttribute('aria-label', t(labelKey));
+102 |   node.dataset.i18nAria = labelKey;
+103 |   let delay, repeat;
+104 |   const stop = () => {
+105 |     if (delay === undefined) return;
+106 |     clearTimeout(delay);
+107 |     clearInterval(repeat);
+108 |     delay = repeat = undefined;
+109 |     end();
+110 |   };
+111 |   node.addEventListener('pointerdown', event => {
+112 |     if (event.button !== 0 || delay !== undefined) return;
+113 |     start();
+114 |     step();
+115 |     delay = setTimeout(() => { repeat = setInterval(step, FINE_TEMPO_REPEAT_MS); }, FINE_TEMPO_DELAY_MS);
+116 |   });
+117 |   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(type, stop);
+118 |   // Enter, Space and assistive technology click without a pointer: one step each.
+119 |   node.addEventListener('click', event => {
+120 |     if (event.detail !== 0) return;
+121 |     start();
+122 |     step();
+123 |     end();
+124 |   });
+125 |   node.addEventListener('contextmenu', event => event.preventDefault());
+126 |   return node;
+127 | }
+128 | 
+129 | function fineTempoControls({read, write, min, max, start = () => {}, end = () => {}}) {
+130 |   const node = document.createElement('div');
+131 |   node.className = 'tempo-fine';
+132 |   const label = document.createElement('div');
+133 |   label.className = 'tempo-fine-label';
+134 |   const name = document.createElement('span');
+135 |   name.dataset.i18n = 'tempo.fine';
+136 |   name.textContent = t('tempo.fine');
+137 |   const shown = document.createElement('output');
+138 |   label.append(name, ' ', shown);
+139 |   const range = document.createElement('input');
+140 |   range.type = 'range';
+141 |   range.className = 'tempo-fine-range';
+142 |   range.min = '0';
+143 |   range.max = '999';
+144 |   range.step = '1';
+145 |   range.dataset.i18nAria = 'tempo.fineRange';
+146 |   range.setAttribute('aria-label', t('tempo.fineRange'));
+147 |   const sync = () => {
+148 |     const part = tempoThousandths(read());
+149 |     if (range.valueAsNumber !== part) range.value = part;
+150 |     shown.textContent = '.' + String(part).padStart(3, '0');
+151 |   };
+152 |   const set = value => {
+153 |     const next = roundedTempo(clamp(value, min, max));
+154 |     if (next !== read()) write(next);
+155 |     sync();
+156 |   };
+157 |   const step = delta => () => set(read() + delta);
+158 |   range.addEventListener('input', () => {
+159 |     start();
+160 |     set(Math.floor(read()) + range.valueAsNumber / 1000);
+161 |   });
+162 |   range.addEventListener('change', end);
+163 |   const row = document.createElement('div');
+164 |   row.className = 'tempo-fine-row';
+165 |   row.append(fineStepButton('−0.001', 'tempo.fineMinus', step(-.001), start, end), range,
+166 |     fineStepButton('+0.001', 'tempo.finePlus', step(.001), start, end));
+167 |   node.append(label, row);
+168 |   sync();
+169 |   return {node, sync};
+170 | }
+171 | 
+172 | // 1.71: the Swing panel slider moves whole BPM and keeps the decimals (within one drag, also past 360 and back).
+173 | let swingDrag;
+174 | bindRange(el.swingBpm, value => {
+175 |   if (swingDrag?.bpm !== doc.bpm) swingDrag = {fraction: roundedTempo(doc.bpm - Math.floor(doc.bpm))};
+176 |   doc.bpm = swingDrag.bpm = roundedTempo(clamp(value + swingDrag.fraction, BPM_MIN, BPM_MAX));
+177 |   syncTempo();
+178 | }, () => {
+179 |   swingDrag = undefined;
+180 |   syncVersion(doc);
+181 | });
+182 | 
+183 | // The fine row below it: a hold or a slider drag is one undo step.
+184 | let fineTempoBefore;
+185 | const scoreFineTempo = fineTempoControls({
+186 |   read: () => doc.bpm,
+187 |   write: value => { doc.bpm = value; syncTempo(); },
+188 |   min: BPM_MIN, max: BPM_MAX,
+189 |   start: () => { fineTempoBefore ??= structuredClone(doc); },
+190 |   end: () => {
+191 |     const previous = fineTempoBefore;
+192 |     fineTempoBefore = undefined;
+193 |     if (!previous || previous.bpm === doc.bpm) return;
+194 |     record(previous);
+195 |     syncVersion(doc);
+196 |     persist();
+197 |   }
+198 | });
+199 | el.swingBpm.after(scoreFineTempo.node);
+200 | // syncTempo() (in app.js, which each platform has its own copy of) rewrites the BPM readout whenever the
+201 | // score tempo changes: dragging, −/+, the dialog, undo, opening a score. Follow it here: the slider shows
+202 | // the whole BPM (a range input would round 120.6 up to 121) and the fine row shows the decimals.
+203 | const showScoreTempoParts = () => {
+204 |   const whole = Math.floor(doc.bpm);
+205 |   if (el.swingBpm.valueAsNumber !== whole) el.swingBpm.value = whole;
+206 |   scoreFineTempo.sync();
+207 | };
+208 | new MutationObserver(showScoreTempoParts).observe(el.swingBpmLabel, {childList: true, characterData: true, subtree: true});
+209 | showScoreTempoParts();
+------------------------------------------------------------------------------
+
+修改 5：source/ui/index.html
+  安卓 assets/index.html：修改前 第 582 行；修改后 第 603 行
+【修改前 1.70】第 176 行
+------------------------------------------------------------------------------
+176 |         <input type="range" min="20" max="360" step="0.001" id="swingBpm" aria-label="速度 BPM" data-i18n-aria="tempo.range">
+------------------------------------------------------------------------------
+【修改后 1.71】第 178 行
+------------------------------------------------------------------------------
+178 |         <input type="range" min="20" max="360" step="1" id="swingBpm" aria-label="速度 BPM（整数部分）" data-i18n-aria="tempo.range">
+------------------------------------------------------------------------------
+
+修改 6：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1112 行；修改后 第 1133–1137 行
+【修改前 1.70】第 97 行
+------------------------------------------------------------------------------
+97 |     'tempo.range': '速度 BPM',
+------------------------------------------------------------------------------
+【修改后 1.71】第 97–101 行
+------------------------------------------------------------------------------
+ 97 |     'tempo.range': '速度 BPM（整数部分）',
+ 98 |     'tempo.fine': '小数点后三位',
+ 99 |     'tempo.fineRange': '速度小数点后三位（0–999，单位 0.001 BPM）',
+100 |     'tempo.fineMinus': '减少 0.001 BPM（按住连续调整）',
+101 |     'tempo.finePlus': '增加 0.001 BPM（按住连续调整）',
+------------------------------------------------------------------------------
+
+修改 7：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1529 行；修改后 第 1554–1558 行
+【修改前 1.70】第 514 行
+------------------------------------------------------------------------------
+514 |     'tempo.range': 'Tempo BPM',
+------------------------------------------------------------------------------
+【修改后 1.71】第 518–522 行
+------------------------------------------------------------------------------
+518 |     'tempo.range': 'Tempo BPM (whole number)',
+519 |     'tempo.fine': 'Thousandths',
+520 |     'tempo.fineRange': 'Tempo decimals (0–999 thousandths of a BPM)',
+521 |     'tempo.fineMinus': '−0.001 BPM (hold to repeat)',
+522 |     'tempo.finePlus': '+0.001 BPM (hold to repeat)',
+------------------------------------------------------------------------------
+
+修改 8：source/ui/style.css
+  安卓 assets/index.html：修改前 第 415 行；修改后 第 425–434 行
+【修改前 1.70】第 405 行
+------------------------------------------------------------------------------
+405 | .tempo-editor .tempo-controls input { width: 8ch; font-variant-numeric: tabular-nums; }
+------------------------------------------------------------------------------
+【修改后 1.71】第 415–424 行
+------------------------------------------------------------------------------
+415 | .tempo-editor .tempo-controls input { width: 8ch; font-variant-numeric: tabular-nums; }
+416 | 
+417 | /* 1.71: fine tempo row: −0.001 / +0.001 buttons (hold to repeat) around a slider for the three decimals. */
+418 | .tempo-fine { display: grid; gap: 6px; margin-top: 4px; }
+419 | .swing-tempo .tempo-fine { margin-top: 14px; }
+420 | .tempo-fine-label { color: #53575f; font-size: 13px; text-align: center; }
+421 | .tempo-fine-label output { display: inline; margin: 0; font-size: 13px; font-weight: 650; color: #162433; font-variant-numeric: tabular-nums; }
+422 | .tempo-fine-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+423 | .tempo-fine-step { min-width: 58px; min-height: 36px; padding: 4px 6px; border: 1px solid #cddaea; border-radius: 8px; background: #f2f6fc; color: var(--blue); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+424 | .tempo-fine-step:active { background: #e4efff; }
+------------------------------------------------------------------------------
+
+==============================================================================
+需求 3：新增 8/8、12/8 两个拍号（1.70 → 1.71）
+==============================================================================
+
+修改说明：
+  新增 8/8（每组 8 个等长格，与 7/8 同类）和 12/8（每小节 4 组、每组 3 格，与 6/8、9/8 同类）。
+  · model.js TIME_SIGNATURES 加入两项；对象的插入顺序就是所有拍号列表的顺序（顶栏、组拍号菜单、小节菜单、多选拍号）。
+  · 只要在整谱、小节、横线组拍号或定时组 steps 中用到这两个拍号，鼓谱就保存为文件格式 12（LATE_METER_VERSION，syncVersion() 最先判断），
+    readProject() 接受 12。旧版本打开这种文件时提示版本不支持，而不是拍号错误。
+  · index.html 顶栏加两个按钮；「6/8 和 9/8 也使用 Swing 时值」改为「6/8、9/8 和 12/8 …」（12/8 的 3 格组同样可用 Swing）。
+
+本需求共 9 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 9：source/ui/model.js
+  安卓 assets/index.html：修改前 第 1878 行；修改后 第 1907–1911 行
+【修改前 1.70】第 10 行
+------------------------------------------------------------------------------
+10 | const DECIMAL_TEMPO_VERSION = 11;
+------------------------------------------------------------------------------
+【修改后 1.71】第 10–14 行
+------------------------------------------------------------------------------
+10 | const DECIMAL_TEMPO_VERSION = 11;
+11 | // 1.71: scores that use 8/8 or 12/8 anywhere are saved as version 12, so older versions report an unknown
+12 | // version instead of an unknown meter.
+13 | const LATE_METER_VERSION = 12;
+14 | const LATE_METERS = ['8/8', '12/8'];
+------------------------------------------------------------------------------
+
+修改 10：source/ui/model.js
+  安卓 assets/index.html：修改前 第 1894–1896 行；修改后 第 1927–1931 行
+【修改前 1.70】第 26–28 行
+------------------------------------------------------------------------------
+26 |   '7/8': { groups: 2, subdivision: 3, plain: 7 },
+27 |   '9/8': { groups: 3, subdivision: 3 },
+28 |   '11/8': { groups: 2, subdivision: 3, plain: 11 },
+------------------------------------------------------------------------------
+【修改后 1.71】第 30–34 行
+------------------------------------------------------------------------------
+30 |   '7/8': { groups: 2, subdivision: 3, plain: 7 },
+31 |   '8/8': { groups: 2, subdivision: 3, plain: 8 }, // 1.71: groups of 8 equal cells, like 7/8
+32 |   '9/8': { groups: 3, subdivision: 3 },
+33 |   '11/8': { groups: 2, subdivision: 3, plain: 11 },
+34 |   '12/8': { groups: 4, subdivision: 3 }, // 1.71: four groups of 3, like 6/8 and 9/8
+------------------------------------------------------------------------------
+
+修改 11：source/ui/model.js
+  安卓 assets/index.html：修改前 第 2292 行；修改后 第 2327 行
+【修改前 1.70】第 424 行
+------------------------------------------------------------------------------
+424 |   if (input.format !== FORMAT || ![1, 2, 3, 4, 5, 6, 7, GROUP_METER_VERSION, EXACT_TIMING_VERSION, 10, DECIMAL_TEMPO_VERSION].includes(input.version)) throw new Error(t('err.version'));
+------------------------------------------------------------------------------
+【修改后 1.71】第 430 行
+------------------------------------------------------------------------------
+430 |   if (input.format !== FORMAT || ![1, 2, 3, 4, 5, 6, 7, GROUP_METER_VERSION, EXACT_TIMING_VERSION, 10, DECIMAL_TEMPO_VERSION, LATE_METER_VERSION].includes(input.version)) throw new Error(t('err.version'));
+------------------------------------------------------------------------------
+
+修改 12：source/ui/model.js
+  安卓 assets/index.html：修改前 第 2901–2902 行；修改后 第 2936–2948 行
+【修改前 1.70】第 1033–1034 行
+------------------------------------------------------------------------------
+1033 | function syncVersion(doc) {
+1034 |   if (!Number.isInteger(doc.bpm)) { doc.version = DECIMAL_TEMPO_VERSION; return; }
+------------------------------------------------------------------------------
+【修改后 1.71】第 1039–1051 行
+------------------------------------------------------------------------------
+1039 | // Whether a score uses 8/8 or 12/8 (score meter, measure meters, group meters or timed groups).
+1040 | function usesLateMeter(doc) {
+1041 |   const meters = [doc.meter];
+1042 |   for (const track of doc.tracks) for (const measure of track.measures ?? []) {
+1043 |     meters.push(measure.meter, ...(measure.groupMeters ?? []));
+1044 |     for (const layout of measure.beats) if (layout?.steps) meters.push(...layout.steps.map(step => step.meter));
+1045 |   }
+1046 |   return meters.some(meter => LATE_METERS.includes(meter));
+1047 | }
+1048 | 
+1049 | function syncVersion(doc) {
+1050 |   if (usesLateMeter(doc)) { doc.version = LATE_METER_VERSION; return; }
+1051 |   if (!Number.isInteger(doc.bpm)) { doc.version = DECIMAL_TEMPO_VERSION; return; }
+------------------------------------------------------------------------------
+
+修改 13：source/ui/index.html
+  安卓 assets/index.html：修改前 第 481 行；修改后 第 500–501 行
+【修改前 1.70】第 75 行
+------------------------------------------------------------------------------
+75 |         <button type="button" data-meter="7/8" aria-label="7/8 拍，重置整谱" aria-pressed="false" title="重置为 7/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator">7</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
+------------------------------------------------------------------------------
+【修改后 1.71】第 75–76 行
+------------------------------------------------------------------------------
+75 |         <button type="button" data-meter="7/8" aria-label="7/8 拍，重置整谱" aria-pressed="false" title="重置为 7/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator">7</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
+76 |         <button type="button" data-meter="8/8" aria-label="8/8 拍，重置整谱" aria-pressed="false" title="重置为 8/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator">8</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
+------------------------------------------------------------------------------
+
+修改 14：source/ui/index.html
+  安卓 assets/index.html：修改前 第 483 行；修改后 第 503–504 行
+【修改前 1.70】第 77 行
+------------------------------------------------------------------------------
+77 |         <button type="button" data-meter="11/8" aria-label="11/8 拍，重置整谱" aria-pressed="false" title="重置为 11/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator meter-numerator-wide">11</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
+------------------------------------------------------------------------------
+【修改后 1.71】第 78–79 行
+------------------------------------------------------------------------------
+78 |         <button type="button" data-meter="11/8" aria-label="11/8 拍，重置整谱" aria-pressed="false" title="重置为 11/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator meter-numerator-wide">11</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
+79 |         <button type="button" data-meter="12/8" aria-label="12/8 拍，重置整谱" aria-pressed="false" title="重置为 12/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator meter-numerator-wide">12</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
+------------------------------------------------------------------------------
+
+修改 15：source/ui/index.html
+  安卓 assets/index.html：修改前 第 577 行；修改后 第 598 行
+【修改前 1.70】第 171 行
+------------------------------------------------------------------------------
+171 |         <label class="compound-swing"><input type="checkbox" id="compoundSwing"><span data-i18n="swing.compound">6/8 和 9/8 也使用 Swing 时值</span></label>
+------------------------------------------------------------------------------
+【修改后 1.71】第 173 行
+------------------------------------------------------------------------------
+173 |         <label class="compound-swing"><input type="checkbox" id="compoundSwing"><span data-i18n="swing.compound">6/8、9/8 和 12/8 也使用 Swing 时值</span></label>
+------------------------------------------------------------------------------
+
+修改 16：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1358 行；修改后 第 1383 行
+【修改前 1.70】第 343 行
+------------------------------------------------------------------------------
+343 |     'swing.compound': '6/8 和 9/8 也使用 Swing 时值',
+------------------------------------------------------------------------------
+【修改后 1.71】第 347 行
+------------------------------------------------------------------------------
+347 |     'swing.compound': '6/8、9/8 和 12/8 也使用 Swing 时值',
+------------------------------------------------------------------------------
+
+修改 17：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1768 行；修改后 第 1797 行
+【修改前 1.70】第 753 行
+------------------------------------------------------------------------------
+753 |     'swing.compound': 'Use swing timing in 6/8 and 9/8',
+------------------------------------------------------------------------------
+【修改后 1.71】第 761 行
+------------------------------------------------------------------------------
+761 |     'swing.compound': 'Use swing timing in 6/8, 9/8 and 12/8',
+------------------------------------------------------------------------------
+
+==============================================================================
+需求 4：拍号按钮增加后整体缩小，保证全部排在一行（1.70 → 1.71）
+==============================================================================
+
+修改说明：
+  12 个拍号按钮始终排成一行。按钮本来就是一行网格（grid-auto-flow: column，每列 minmax(0, 1fr)），宽度会自动变窄，
+  但数字和斜线是固定像素，窄屏时会挤出按钮。style.css 把每个按钮设为尺寸容器（container-type: inline-size），
+  数字字号 = min(原字号, 46cqi)，斜线长度 = min(原长度, 75–88cqi)，两位数分子 = 0.83em：按钮够宽时与原来相同，变窄时数字和斜线等比缩小。
+  测试在 300–1920 px 宽、竖屏与横屏共 14 种尺寸检查：一行、全部在屏幕内、数字不出按钮、字号不小于 7.5 px（320 px 宽手机约 8.5 px）。
+
+本需求共 2 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 18：source/ui/style.css
+  安卓 assets/index.html：修改前 第 250 行；修改后 第 250–260 行
+【修改前 1.70】第 240 行
+------------------------------------------------------------------------------
+240 | .meter-picker button[aria-pressed="true"] { background: #e4effe; border-color: #8db6ed; color: #174b91; }
+------------------------------------------------------------------------------
+【修改后 1.71】第 240–250 行
+------------------------------------------------------------------------------
+240 | .meter-picker button[aria-pressed="true"] { background: #e4effe; border-color: #8db6ed; color: #174b91; }
+241 | /* 1.71: twelve meters stay on one row. Each button is a size container, so the numbers and the slash shrink
+242 |    with the button once it is narrower than the label needs (phones in portrait); wider buttons look as before. */
+243 | .meter-picker button { container-type: inline-size; }
+244 | .meter-picker .meter-label { font-size: min(12px, 46cqi); }
+245 | .meter-picker .meter-numerator-wide { font-size: .83em; }
+246 | .meter-picker .meter-slash { width: min(23px, 88cqi); }
+247 | @media (max-width: 480px) {
+248 |   .meter-picker .meter-label { font-size: min(11px, 46cqi); }
+249 |   .meter-picker .meter-slash { width: min(18px, 75cqi); }
+250 | }
+------------------------------------------------------------------------------
+
+修改 19：source/ui/style.css
+  安卓 assets/index.html：修改前 第 397–398 行；修改后 第 407–408 行
+【修改前 1.70】第 387–388 行
+------------------------------------------------------------------------------
+387 |   #editorNav .meter-label { font-size: 11px; }
+388 |   #editorNav .meter-slash { width: 18px; }
+------------------------------------------------------------------------------
+【修改后 1.71】第 397–398 行
+------------------------------------------------------------------------------
+397 |   #editorNav .meter-label { font-size: min(11px, 46cqi); }
+398 |   #editorNav .meter-slash { width: min(18px, 75cqi); }
+------------------------------------------------------------------------------
+
+==============================================================================
+说明书与关于页同步（1.70 → 1.71）
+==============================================================================
+
+修改说明：
+  说明书「整谱拍号与分组拍号」「整谱与局部速度」两条（中英文）和关于页「本版更新」（help.aboutUpdate）同步本轮改动。
+
+本需求共 6 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 20：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 815 行；修改后 第 836 行
+【修改前 1.70】第 33 行
+------------------------------------------------------------------------------
+33 |         <dt>整谱拍号与分组拍号</dt><dd>顶栏拍号按钮会重置整谱，重建为一条 Djembe 音轨和一个空白小节，支持 4/4、5/8、6/8、7/8、9/8、11/8、13/8、17/8、19/8、23/8。已有音符时先清空相应范围；竖屏点拍号上方的「清空整谱」，横屏在谱名右侧「⋯」中点「清空整谱」，然后确认。某组上方的拍号按钮只调整该组，组内有音符时先清理该组。</dd>
+------------------------------------------------------------------------------
+【修改后 1.71】第 33 行
+------------------------------------------------------------------------------
+33 |         <dt>整谱拍号与分组拍号</dt><dd>顶栏拍号按钮会重置整谱，重建为一条 Djembe 音轨和一个空白小节，支持 4/4、5/8、6/8、7/8、8/8、9/8、11/8、12/8、13/8、17/8、19/8、23/8；8/8 每组 8 格，12/8 每小节 4 组、每组 3 格。拍号按钮始终排成一行，屏幕较窄时整体缩小。已有音符时先清空相应范围；竖屏点拍号上方的「清空整谱」，横屏在谱名右侧「⋯」中点「清空整谱」，然后确认。某组上方的拍号按钮只调整该组，组内有音符时先清理该组。</dd>
+------------------------------------------------------------------------------
+
+修改 21：source/ui/help/guide.en.html
+  安卓 assets/index.html：修改前 第 917 行；修改后 第 938 行
+【修改前 1.70】第 24 行
+------------------------------------------------------------------------------
+24 |     <dt>Score and group meters</dt><dd>Score meter buttons reset the score to 4/4, 5/8, 6/8, 7/8, 9/8, 11/8, 13/8, 17/8, 19/8 or 23/8. Clear any notes in the affected range first. In portrait, tap Clear Score above the meters. In landscape, choose Clear Score from the ⋯ menu next to the score title. Confirm to clear. The meter button above a group changes only that group; clear that group’s notes first.</dd>
+------------------------------------------------------------------------------
+【修改后 1.71】第 24 行
+------------------------------------------------------------------------------
+24 |     <dt>Score and group meters</dt><dd>Score meter buttons reset the score to 4/4, 5/8, 6/8, 7/8, 8/8, 9/8, 11/8, 12/8, 13/8, 17/8, 19/8 or 23/8. An 8/8 group has 8 cells; a 12/8 measure has four groups of 3. The meter buttons always stay on one row and shrink on narrow screens. Clear any notes in the affected range first. In portrait, tap Clear Score above the meters. In landscape, choose Clear Score from the ⋯ menu next to the score title. Confirm to clear. The meter button above a group changes only that group; clear that group’s notes first.</dd>
+------------------------------------------------------------------------------
+
+修改 22：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 867 行；修改后 第 888 行
+【修改前 1.70】第 85 行
+------------------------------------------------------------------------------
+85 |         <dt>整谱与局部速度</dt><dd>在底部「律动」面板调节整谱速度（20–360 BPM）。点 BPM 数字可输入最多三位小数，−／＋ 每次调整 1 BPM。轨道和小节菜单可设置相应速度，双击或长按 0.3 秒横线组拍号旁的速度可单独调整该组。局部速度始终与整谱保持原比例。例如整谱 120、小节 180，整谱升到 360 时该小节为 540 BPM。一个小节内若有多种速度，弹窗显示「多种速度」，输入新值后会应用到整小节。点「完成」或按回车保存，点「取消」放弃修改。</dd>
+------------------------------------------------------------------------------
+【修改后 1.71】第 85 行
+------------------------------------------------------------------------------
+85 |         <dt>整谱与局部速度</dt><dd>在底部「律动」面板调节整谱速度（20–360 BPM）。滑轨按整数 BPM 调整并保留小数部分；下方「小数点后三位」一行专门调整小数：−0.001／+0.001 按钮每次调整 0.001 BPM，按住连续调整，中间滑轨直接选择 .000–.999。点 BPM 数字可输入最多三位小数，−／＋ 每次调整 1 BPM。轨道和小节菜单可设置相应速度，双击或长按 0.3 秒横线组拍号旁的速度可单独调整该组，这些速度弹窗同样带「小数点后三位」精调。手动调整某个小节（或轨道、横线组）的速度时，即按当时的整谱速度锁定它与整谱的比例；之后调整整谱或其他小节，它都按这一比例同步变化，直到再次手动调整它才重新锁定。比例按原值保存、不经四舍五入，反复调整不会累积误差；打开弹窗后不改数值直接点「完成」不会重新锁定。例如整谱 120、小节 180，整谱升到 360 时该小节为 540 BPM，调回 120 时仍为 180 BPM。一个小节内若有多种速度，弹窗显示「多种速度」，输入新值后会应用到整小节。点「完成」或按回车保存，点「取消」放弃修改。</dd>
+------------------------------------------------------------------------------
+
+修改 23：source/ui/help/guide.en.html
+  安卓 assets/index.html：修改前 第 971 行；修改后 第 992 行
+【修改前 1.70】第 78 行
+------------------------------------------------------------------------------
+78 |     <dt>Score and local tempo</dt><dd>Set the score tempo (20–360 BPM) in the Swing panel. Tap the BPM number to enter up to three decimal places. The −/+ buttons change it by 1 BPM. Track and measure menus set local tempos. Double-tap or hold the BPM beside a group meter for 0.3 seconds to set that group. Local tempos keep their ratio to the score. A measure at 180 BPM with a score tempo of 120 reaches 540 BPM when the score reaches 360. A measure with different group tempos shows “Mixed”. Entering a value sets every group in that measure. Choose Done or press Enter to save, or Cancel to discard.</dd>
+------------------------------------------------------------------------------
+【修改后 1.71】第 78 行
+------------------------------------------------------------------------------
+78 |     <dt>Score and local tempo</dt><dd>Set the score tempo (20–360 BPM) in the Swing panel. Its slider moves whole BPM and keeps the decimals. The Thousandths row below sets the decimals alone: −0.001 and +0.001 change the tempo by 0.001 BPM (hold to repeat), and its slider picks .000–.999. Tap the BPM number to enter up to three decimal places. The −/+ buttons change it by 1 BPM. Track and measure menus set local tempos. Double-tap or hold the BPM beside a group meter for 0.3 seconds to set that group. These tempo dialogs have the same Thousandths row. Adjusting a measure (or a track or group) by hand locks its ratio to the score tempo of that moment. Later changes to the score or to other measures move it by that ratio until you adjust it by hand again. The ratio is stored exactly, so repeated changes never add rounding error. Choosing Done without changing the value does not lock a new ratio. A measure at 180 BPM with a score tempo of 120 reaches 540 BPM when the score reaches 360, and is 180 BPM again at 120. A measure with different group tempos shows “Mixed”. Entering a value sets every group in that measure. Choose Done or press Enter to save, or Cancel to discard.</dd>
+------------------------------------------------------------------------------
+
+修改 24：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1047 行；修改后 第 1068 行
+【修改前 1.70】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：音符键盘的「休止」键加长；「点按输入」键缩短一半，文字改为手指点按图标（先点它再点音符键即可点按输入，再点该音符或此键取消）。',
+------------------------------------------------------------------------------
+【修改后 1.71】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：手动调整小节、轨道或横线组速度时锁定它与整谱速度的比例，之后调整整谱或其他小节都按此比例同步，反复调整不累积误差；律动面板与各速度弹窗新增「小数点后三位」精调（±0.001 按钮与滑轨）；新增 8/8、12/8 拍号，拍号按钮整体缩小排成一行。',
+------------------------------------------------------------------------------
+
+修改 25：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1465 行；修改后 第 1490 行
+【修改前 1.70】第 450 行
+------------------------------------------------------------------------------
+450 |     'help.aboutUpdate': 'This release widens the Rest key again and makes the Tap entry key half as wide, showing a tapping-finger icon instead of words (press it, then a note key, to enter that note by tapping stems; press either again to stop).',
+------------------------------------------------------------------------------
+【修改后 1.71】第 454 行
+------------------------------------------------------------------------------
+454 |     'help.aboutUpdate': 'This release locks the ratio of a measure, track or group tempo to the score tempo when you adjust it, so later score or measure changes follow that ratio without rounding drift; adds a Thousandths row (±0.001 buttons and a slider) to the Swing panel and every tempo dialog; and adds the 8/8 and 12/8 meters, with all meter buttons shrunk to fit one row.',
+------------------------------------------------------------------------------
+
+==============================================================================
+版本号、说明文件、测试与其他文件（1.70 → 1.71）
+==============================================================================
+以下改动不属于上面的功能修改清单，按文件逐段列出修改前／修改后。
+
+■ source/ui/app.js：版本号与日期（功能修改之外的差异）
+
+app.js
+【修改前 1.70】第 1177 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1177 |     version: '1.70', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+【修改后 1.71】第 1177 行
+------------------------------------------------------------------------------
+1177 |     version: '1.71', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+
+app.js
+【修改前 1.70】第 1183 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.70.json')]);
+------------------------------------------------------------------------------
+【修改后 1.71】第 1183 行
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.71.json')]);
+------------------------------------------------------------------------------
+
+■ source/ui/index.html：版本号与日期（功能修改之外的差异）
+
+index.html
+【修改前 1.70】第 33 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.70 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.71】第 33 行
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.71 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.html：版本号与日期（功能修改之外的差异）
+
+help/guide.html
+【修改前 1.70】第 16 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.70 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.71】第 16 行
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.71 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+
+help/guide.html
+【修改前 1.70】第 120 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.70 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.71】第 120 行
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.71 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.en.html：版本号与日期（功能修改之外的差异）
+
+help/guide.en.html
+【修改前 1.70】第 6 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.70 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.71】第 6 行
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.71 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+
+■ Readme.txt
+
+Readme.txt
+【修改前 1.70】第 1 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.70 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.71】第 1–2 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.71 · 鼓谱工作台 · Windows 11 x64
+2 | 1.71 更新：手动调整小节（或轨道、横线组）速度时，按当时的整谱速度锁定它与整谱的比例；之后调整整谱或其他小节，它都按这一比例同步变化，直到再次手动调整它才重新锁定，比例按原值保存，反复调整不会累积误差。律动面板和各速度弹窗新增「小数点后三位」一行：−0.001／+0.001 按钮（按住连续调整）和 .000–.999 滑轨；律动面板主滑轨改为按整数 BPM 调整并保留小数。新增 8/8、12/8 拍号，拍号按钮整体缩小，始终排成一行。
+------------------------------------------------------------------------------
+
+■ source/Readme-Win11.txt
+
+Readme-Win11.txt
+【修改前 1.70】第 1 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.70 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.71】第 1–2 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.71 · 鼓谱工作台 · Windows 11 x64
+2 | 1.71 更新：手动调整小节（或轨道、横线组）速度时，按当时的整谱速度锁定它与整谱的比例；之后调整整谱或其他小节，它都按这一比例同步变化，直到再次手动调整它才重新锁定，比例按原值保存，反复调整不会累积误差。律动面板和各速度弹窗新增「小数点后三位」一行：−0.001／+0.001 按钮（按住连续调整）和 .000–.999 滑轨；律动面板主滑轨改为按整数 BPM 调整并保留小数。新增 8/8、12/8 拍号，拍号按钮整体缩小，始终排成一行。
+------------------------------------------------------------------------------
+
+■ source/build_web.py
+
+build_web.py
+【修改前 1.70】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.70'
+------------------------------------------------------------------------------
+【修改后 1.71】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.71'
+------------------------------------------------------------------------------
+
+■ source/tests/interaction171.cjs（由 interaction170.cjs 改名）
+
+interaction171.cjs
+【修改前 1.70】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.70');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+【修改后 1.71】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.71');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+
+■ source/tests/offline171.cjs（由 offline170.cjs 改名）
+
+offline171.cjs
+【修改前 1.70】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.70',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.70 integrity check.');
+------------------------------------------------------------------------------
+【修改后 1.71】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.71',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.71 integrity check.');
+------------------------------------------------------------------------------
+
+■ source/tests/tempo171.cjs（由 tempo170.cjs 改名）
+
+tempo171.cjs
+【修改前 1.70】（第 86 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.71】第 87–163 行
+------------------------------------------------------------------------------
+ 87 |   // 1.71: a ratio locked by a manual edit stays exact through any number of score changes and edits
+ 88 |   // of other measures, so the local readout returns to the typed value whenever the score does.
+ 89 |   const lockDoc = m.makeProject(4, 2, '4/4');
+ 90 |   const lockTrack = lockDoc.tracks[0];
+ 91 |   lockDoc.bpm = 97.3;
+ 92 |   lockTrack.measures = m.trackGrid(lockDoc, lockTrack).measures;
+ 93 |   const typed = 123.457;
+ 94 |   const locked = run('clamp')(typed / lockDoc.bpm, run('MIN_TEMPO_RATIO'), run('MAX_TEMPO_RATIO'));
+ 95 |   lockTrack.measures[0].tempoRatios = [locked, locked];
+ 96 |   let seed = 7;
+ 97 |   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+ 98 |   for (let i = 0; i < 5000; i++) {
+ 99 |     lockDoc.bpm = m.roundedTempo(20 + random() * 340);
+100 |     const other = m.roundedTempo(lockDoc.bpm * (.5 + random()));
+101 |     lockTrack.measures[1].tempoRatios = [other / lockDoc.bpm, other / lockDoc.bpm];
+102 |     assert.equal(m.roundedTempo(m.effectiveTempo(lockDoc, lockTrack, lockTrack.measures[1], 0)), other);
+103 |     m.syncVersion(lockDoc);
+104 |     const saved = m.readProject(JSON.parse(JSON.stringify(lockDoc)));
+105 |     assert.equal(saved.tracks[0].measures[0].tempoRatios[0], locked);
+106 |     near(m.effectiveTempo(saved, saved.tracks[0], saved.tracks[0].measures[0], 0), lockDoc.bpm * locked);
+107 |   }
+108 |   lockDoc.bpm = 97.3;
+109 |   assert.equal(lockTrack.measures[0].tempoRatios[0], locked);
+110 |   assert.equal(m.roundedTempo(m.effectiveTempo(lockDoc, lockTrack, lockTrack.measures[0], 1)), typed);
+111 |   // 1.71: 8/8 (groups of 8 cells) and 12/8 (four groups of 3) are saved as version 12, whether used as the
+112 |   // score meter, a measure meter or a group meter, and read back unchanged. Other scores keep their version.
+113 |   // Values made in the page's realm: compare as JSON.
+114 |   const same = (actual, expected) => assert.equal(JSON.stringify(actual), JSON.stringify(expected));
+115 |   for (const [meter, beats] of [['8/8', [8, 8]], ['12/8', [3, 3, 3, 3]]]) {
+116 |     const score = m.makeProject(3, 1, meter);
+117 |     same(score.beats, beats);
+118 |     assert.equal(score.tracks[0].cells.length, beats.reduce((sum, size) => sum + size));
+119 |     m.syncVersion(score);
+120 |     assert.equal(score.version, 12);
+121 |     score.bpm = 123.457;
+122 |     m.syncVersion(score);
+123 |     assert.equal(score.version, 12);
+124 |     const copy = m.readProject(JSON.parse(JSON.stringify(score)));
+125 |     same([copy.meter, copy.beats, copy.version, copy.bpm], [meter, beats, 12, 123.457]);
+126 |     const reset = m.makeProject(4, 1, '4/4');
+127 |     m.resetScoreMeter(reset, meter);
+128 |     m.syncVersion(reset);
+129 |     same([reset.meter, reset.beats, reset.version], [meter, beats, 12]);
+130 |     // One measure of a 4/4 score in the new meter.
+131 |     const mixed = m.makeProject(4, 2, '4/4');
+132 |     const lane = mixed.tracks[0];
+133 |     const grid = m.trackGrid(mixed, lane);
+134 |     const changed = m.measureMeterChange(lane, grid, 1, meter);
+135 |     lane.measures = grid.measures.slice();
+136 |     lane.measures[1] = changed.measure;
+137 |     lane.cells.splice(grid.barSteps[1], grid.barSteps[2] - grid.barSteps[1], ...changed.cells);
+138 |     m.syncVersion(mixed);
+139 |     assert.equal(mixed.version, 12);
+140 |     const back = m.readProject(JSON.parse(JSON.stringify(mixed)));
+141 |     same([back.version, back.tracks[0].measures[1].meter, back.tracks[0].measures[1].beats], [12, meter, beats]);
+142 |     // A group meter.
+143 |     const grouped = m.makeProject(4, 1, '4/4');
+144 |     const groupLane = grouped.tracks[0];
+145 |     groupLane.measures = m.trackGrid(grouped, groupLane).measures;
+146 |     groupLane.measures[0].beats[1] = beats[0];
+147 |     groupLane.measures[0].groupMeters = [null, meter];
+148 |     groupLane.cells.splice(4, 4, ...Array(beats[0]).fill(null));
+149 |     m.syncVersion(grouped);
+150 |     assert.equal(grouped.version, 12);
+151 |     assert.equal(m.readProject(JSON.parse(JSON.stringify(grouped))).tracks[0].measures[0].groupMeters[1], meter);
+152 |     // A timed span of the new meter.
+153 |     const spanned = m.makeProject(4, 1, '4/4');
+154 |     m.changeTrackSpanMeter(spanned, spanned.tracks[0], 0, 2, meter);
+155 |     m.syncVersion(spanned);
+156 |     assert.equal(spanned.version, 12);
+157 |     m.readProject(JSON.parse(JSON.stringify(spanned)));
+158 |     // Clearing the meter again returns to the older versions.
+159 |     m.resetScoreMeter(spanned, '6/8');
+160 |     m.syncVersion(spanned);
+161 |     assert.equal(spanned.version, 3);
+162 |   }
+163 |   assert.throws(() => m.readProject({...bare, version: 13}));
+------------------------------------------------------------------------------
+
+tempo171.cjs
+【修改前 1.70】第 129 行
+------------------------------------------------------------------------------
+129 |   console.log('PASS proportional local BPM, tempo inheritance, raw ratios, v10/v11 round trip, decimal validation, live clock and audio-export onsets:', require('node:path').basename(file));
+------------------------------------------------------------------------------
+【修改后 1.71】第 206 行
+------------------------------------------------------------------------------
+206 |   console.log('PASS proportional local BPM, tempo inheritance, raw ratios, locked ratios (5000 changes), 8/8 and 12/8 as v12, v10/v11/v12 round trip, decimal validation, live clock and audio-export onsets:', require('node:path').basename(file));
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/sw.js
+
+sw.js
+【修改前 1.70】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.70', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+【修改后 1.71】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.71', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/install.html
+
+install.html
+【修改前 1.70】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.70 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.70 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+【修改后 1.71】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.71 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.71 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.70】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.70 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.70 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+【修改后 1.71】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.71 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.71 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.70】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.70' && result.ready === true;
+------------------------------------------------------------------------------
+【修改后 1.71】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.71' && result.ready === true;
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/local-fallback.html
+
+local-fallback.html
+【修改前 1.70】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.70 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.70 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.70 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+【修改后 1.71】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.71 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.71 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.71 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/Readme.txt
+
+Readme.txt
+【修改前 1.70】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.70 · iPhone 离线版
+------------------------------------------------------------------------------
+【修改后 1.71】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.71 · iPhone 离线版
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.70】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.70 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.71】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.71 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.70】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.70 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.71】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.71 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.70】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.70 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+【修改后 1.71】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.71 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+
+■ 安卓 assets/index.html：版本号与日期（功能修改之外的差异）
+
+assets/index.html
+【修改前 1.70】第 458 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.70 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.71】第 458 行
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.71 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.70】第 819 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+819 |       <p><small>适用版本 1.70 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.71】第 819 行
+------------------------------------------------------------------------------
+819 |       <p><small>适用版本 1.71 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.70】第 920 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+920 |       <p><small>For version 1.70 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.71】第 920 行
+------------------------------------------------------------------------------
+920 |       <p><small>For version 1.71 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.70】第 1025 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1025 |     <p><span data-i18n="browse.release">版本</span> 1.70 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.71】第 1025 行
+------------------------------------------------------------------------------
+1025 |     <p><span data-i18n="browse.release">版本</span> 1.71 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.70】第 5495–5496 行（1.71 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+5495 |   const data={version:'1.70',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5496 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.70.json');
+------------------------------------------------------------------------------
+【修改后 1.71】第 5495–5496 行
+------------------------------------------------------------------------------
+5495 |   const data={version:'1.71',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5496 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.71.json');
+------------------------------------------------------------------------------
+
+■ 安卓 AndroidManifest.xml（二进制）
+------------------------------------------------------------------------------
+修改前 1.70：versionCode = 170，versionName = "1.70"
+修改后 1.71：versionCode = 171，versionName = "1.71"（package org.rhythmdesk.app 不变）
+------------------------------------------------------------------------------
+
+■ 新增文件（修改前不存在）
+  RhythmDesk-Win11/source/tests/editor171.e2e.cjs  —— 1.71 的 Playwright 测试，全文见附录 H。
+  tools/patch171.py；tools/build_android_page.py 与 android/source/（app.js、guide-entries.json、bridge.js）—— 由源码构建安卓页面。
+  playback170.cjs 改名为 playback171.cjs，内容未变（因此上面没有列出）。发布日期与 1.70 同为 2026-12-04，因此日期字符串未改。
+
+■ 本轮开发中的注意点
+  · 比例锁定在 1.70 中已经成立（原始比例只在手动确认时写入）；本轮把「不改数值点完成」排除在「手动调整」之外，并用测试把规则固定下来。
+  · 主滑轨改为整数步进：用方向键调主滑轨每次 ±1 BPM、小数保持；小数只通过精调行、输入框或弹窗改变。
+  · 拍号按钮的缩放用 CSS 容器查询单位（Chrome／Edge／安卓 WebView 105 起，Safari 16 起）。更旧的内核忽略这些规则，按钮仍在一行，数字保持原字号。
+  · 新增的精调控件全部在共享模块 tempo-editor.js 中；安卓 app.js 只改了诊断文件里的两处版本号。
+
+==============================================================================
+十四、后续开发建议
 ==============================================================================
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
-    构建后比对两平台页面差异，确认只剩原有安卓专用部分；然后重打包、签名、校验、跑测试。
-  · 安卓专用代码只存在于 android/index.html（APK 内页面）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理。
+    再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
+  · 安卓专用代码在 android/source/（app.js、说明书条目、保存桥接）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理；
+    改动安卓 app.js 时同步更新 android/source/app.js。
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
+  · 1.71 需人工验收：精调按钮按住连续调整的手感、320 px 宽手机上拍号按钮（约 8.5 px 字号）是否清楚好按、比例锁定在实际使用中的表现。
   · 建议在安卓真机和 Windows 11 Edge 上补做人工验收：长按 0.3 秒与双击 0.5 秒的手感（连续点同一符杆是否被当成双击、滑动时是否误开菜单）、「点按输入」键（手指图标）是否易懂好按、单击／双击／长按菜单的避让位置、预设循环次数与再循环计数、锁定输入。
 
 ==============================================================================
@@ -9678,4 +10717,254 @@ assets/index.html
 108 |   } finally { await browser.close(); }
 109 |   console.log('PASS 1.68 editor checks on ' + pages.length + ' page(s).');
 110 | })().catch(error => { console.error(error); process.exitCode = 1; });
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 H：新增测试 editor171.e2e.cjs（1.71）
+==============================================================================
+文件：RhythmDesk-Win11/source/tests/editor171.e2e.cjs
+------------------------------------------------------------------------------
+  1 | // 1.71 editor checks in a real Chromium page (Playwright):
+  2 | // - a local tempo set by hand locks its ratio to the score tempo; score and other edits follow it exactly,
+  3 | //   confirming the shown value changes nothing, and adjusting it again locks a new ratio;
+  4 | // - the ±0.001 buttons (hold to repeat) and the decimals slider, in the Swing panel and the tempo dialogs;
+  5 | // - the 8/8 and 12/8 meter buttons, and all twelve meter buttons on one row at every screen size.
+  6 | // Run once per built page:
+  7 | //   node editor171.e2e.cjs ../../RhythmDesk.html [ANDROID_ASSETS/index.html]
+  8 | const assert = require('node:assert/strict');
+  9 | const path = require('node:path');
+ 10 | const {chromium} = require('playwright');
+ 11 | 
+ 12 | const round = value => Number(value.toFixed(3));
+ 13 | // Every group of a measure holds exactly this ratio.
+ 14 | const allAre = (ratios, ratio) => Array.isArray(ratios) && ratios.length > 0 && ratios.every(value => value === ratio);
+ 15 | 
+ 16 | async function tempoChecks(page, touch) {
+ 17 |   const cdp = touch ? await page.context().newCDPSession(page) : null;
+ 18 |   const hold = async (locator, ms) => {
+ 19 |     const box = await locator.boundingBox();
+ 20 |     const x = box.x + box.width / 2, y = box.y + box.height / 2;
+ 21 |     if (touch) {
+ 22 |       await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+ 23 |       await page.waitForTimeout(ms);
+ 24 |       await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+ 25 |     } else {
+ 26 |       await page.mouse.move(x, y); await page.mouse.down();
+ 27 |       await page.waitForTimeout(ms);
+ 28 |       await page.mouse.up();
+ 29 |     }
+ 30 |   };
+ 31 |   const tap = locator => hold(locator, 30);
+ 32 |   await page.evaluate(() => { const score = demoProject(); score.bpm = 120; openNewScore(score, ''); });
+ 33 |   await page.waitForSelector('.staff');
+ 34 |   const state = () => page.evaluate(() => ({bpm: doc.bpm, undo: undoStack.length, version: doc.version,
+ 35 |     track: doc.tracks[0].tempoRatio, measures: (doc.tracks[0].measures ?? []).map(measure => measure.tempoRatios ?? null)}));
+ 36 |   const readout = (bar, group = 0) => page.evaluate(([bar, group]) => {
+ 37 |     const track = doc.tracks[0];
+ 38 |     return roundedTempo(effectiveTempo(doc, track, trackGrid(doc, track).measures[bar], group));
+ 39 |   }, [bar, group]);
+ 40 |   const dialog = page.locator('dialog.tempo-editor');
+ 41 |   const openMeasure = bar => page.evaluate(bar => openTempoEditor(doc.tracks[0], bar), bar);
+ 42 | 
+ 43 |   // Lock measure 1 at 180.125 with the score at 120.
+ 44 |   await openMeasure(0);
+ 45 |   await dialog.locator('input[type=number]').fill('180.125');
+ 46 |   await dialog.locator('.tempo-confirm').click();
+ 47 |   const locked = 180.125 / 120;
+ 48 |   assert(allAre((await state()).measures[0], locked), 'the typed tempo locks ratio 180.125 / 120');
+ 49 | 
+ 50 |   // Score changes of every kind: −/+, the fine buttons and slider, the main slider, the dialog.
+ 51 |   await page.click('#swing');
+ 52 |   await page.waitForTimeout(250);
+ 53 |   const fine = page.locator('.swing-tempo .tempo-fine');
+ 54 |   const plus = fine.locator('.tempo-fine-step').nth(1), minus = fine.locator('.tempo-fine-step').nth(0);
+ 55 |   assert.equal(await plus.textContent(), '+0.001');
+ 56 |   assert.equal(await minus.textContent(), '−0.001');
+ 57 |   assert.match(await plus.getAttribute('aria-label'), /0\.001/);
+ 58 |   let before = await state();
+ 59 |   await tap(plus);
+ 60 |   assert.equal((await state()).bpm, 120.001, '+0.001 adds a thousandth');
+ 61 |   assert.equal((await state()).undo, before.undo + 1, 'one tap = one undo step');
+ 62 |   assert.equal(await page.textContent('#swingBpmLabel'), '120.001 BPM');
+ 63 |   assert.equal(await fine.locator('output').textContent(), '.001');
+ 64 |   assert.equal(await page.evaluate(() => el.swingBpm.value), '120', 'the main slider shows the whole BPM');
+ 65 |   await tap(minus); await tap(minus);
+ 66 |   assert.equal((await state()).bpm, 119.999);
+ 67 |   // Hold: repeats after 0.4 s, every 60 ms; the whole hold is one undo step.
+ 68 |   before = await state();
+ 69 |   await hold(plus, 1000);
+ 70 |   const held = await state();
+ 71 |   const steps = Math.round((held.bpm - before.bpm) * 1000);
+ 72 |   assert(steps >= 6 && steps <= 14, `a 1 s hold repeats (${steps} steps)`);
+ 73 |   assert.equal(held.undo, before.undo + 1, 'a hold is one undo step');
+ 74 |   await page.waitForTimeout(300);
+ 75 |   assert.equal((await state()).bpm, held.bpm, 'repeating stops on release');
+ 76 |   // Keyboard: Enter on the focused button = one step.
+ 77 |   await plus.focus();
+ 78 |   await page.keyboard.press('Enter');
+ 79 |   assert.equal(round((await state()).bpm - held.bpm), .001, 'Enter steps once');
+ 80 |   // The decimals slider sets .000–.999 and keeps the whole BPM.
+ 81 |   const fineRange = fine.locator('input[type=range]');
+ 82 |   await fineRange.fill('457');
+ 83 |   assert.equal((await state()).bpm, 120.457, 'the slider sets the decimals');
+ 84 |   assert.equal(await fine.locator('output').textContent(), '.457');
+ 85 |   await fineRange.fill('999');
+ 86 |   assert.equal((await state()).bpm, 120.999);
+ 87 |   // The main slider moves whole BPM and keeps the decimals.
+ 88 |   await page.locator('#swingBpm').fill('200');
+ 89 |   assert.equal((await state()).bpm, 200.999, 'the whole-BPM slider keeps .999');
+ 90 |   assert.equal(await fineRange.inputValue(), '999');
+ 91 |   await page.locator('#swingBpm').fill('360');
+ 92 |   assert.equal((await state()).bpm, 360, 'clamped at 360');
+ 93 |   await page.locator('#swingBpm').fill('97');
+ 94 |   assert.equal((await state()).bpm, 97);
+ 95 |   await tap(page.locator('#tempoPlus'));
+ 96 |   await fineRange.fill('300');
+ 97 |   assert.equal((await state()).bpm, 98.3);
+ 98 |   // The locked measure followed every change exactly; the inheriting measure 2 followed the track.
+ 99 |   assert(allAre((await state()).measures[0], locked), 'the locked ratio never changed');
+100 |   assert.equal(await readout(0), round(98.3 * locked));
+101 |   assert.equal(await readout(1), 98.3);
+102 |   // Undo returns through the steps; the locked ratio is still the same.
+103 |   for (let i = 0; i < 4; i++) await page.evaluate(() => historyMove(undoStack, redoStack));
+104 |   assert(allAre((await state()).measures[0], locked));
+105 |   await page.evaluate(() => { el.swingPanel.close(); setScoreTempo(120); });
+106 |   assert.equal(await readout(0), 180.125, 'back at 120 the measure reads 180.125 again');
+107 | 
+108 |   // Confirming the shown value is not an adjustment: nothing is written, nothing is recorded.
+109 |   before = await state();
+110 |   await openMeasure(1);
+111 |   assert.equal(await dialog.locator('input[type=number]').inputValue(), '120');
+112 |   await dialog.locator('.tempo-confirm').click();
+113 |   await openMeasure(0);
+114 |   assert.equal(await dialog.locator('input[type=number]').inputValue(), '180.125');
+115 |   await dialog.locator('.tempo-confirm').click();
+116 |   assert.deepEqual(await state(), before, 'Done without a change changes nothing');
+117 |   // The inheriting measure follows a track tempo; the locked one keeps its own ratio.
+118 |   await page.evaluate(() => openTempoEditor(doc.tracks[0]));
+119 |   await dialog.locator('input[type=number]').fill('90');
+120 |   await dialog.locator('.tempo-confirm').click();
+121 |   assert.equal(await readout(1), 90, 'measure 2 follows the track');
+122 |   assert.equal(await readout(0), 180.125, 'measure 1 keeps its lock');
+123 |   await page.evaluate(() => setScoreTempo(240));
+124 |   assert.deepEqual([await readout(0), await readout(1)], [360.25, 180]);
+125 | 
+126 |   // Fine controls in a dialog: they edit the box; Done saves and locks the new ratio.
+127 |   await openMeasure(0);
+128 |   const box = dialog.locator('input[type=number]');
+129 |   assert.equal(await box.inputValue(), '360.25');
+130 |   const dialogFine = dialog.locator('.tempo-fine');
+131 |   await tap(dialogFine.locator('.tempo-fine-step').nth(1));
+132 |   await tap(dialogFine.locator('.tempo-fine-step').nth(1));
+133 |   await tap(dialogFine.locator('.tempo-fine-step').nth(0));
+134 |   assert.equal(await box.inputValue(), '360.251');
+135 |   assert.equal(await dialogFine.locator('output').textContent(), '.251');
+136 |   await dialogFine.locator('input[type=range]').fill('875');
+137 |   assert.equal(await box.inputValue(), '360.875');
+138 |   await box.fill('361.5');
+139 |   await box.dispatchEvent('input');
+140 |   assert.equal(await dialogFine.locator('output').textContent(), '.500', 'typing updates the fine row');
+141 |   assert.equal((await state()).measures[0][0], locked, 'nothing is saved before Done');
+142 |   await dialog.locator('.tempo-confirm').click();
+143 |   const relocked = 361.5 / 240;
+144 |   assert(allAre((await state()).measures[0], relocked), 'a new adjustment locks a new ratio');
+145 |   for (const bpm of [37.777, 359.999, 120, 240]) {
+146 |     await page.evaluate(bpm => setScoreTempo(bpm), bpm);
+147 |     assert.equal(await readout(0), round(bpm * relocked));
+148 |   }
+149 |   assert.equal(await readout(0), 361.5);
+150 |   // Groups: each group keeps its own lock.
+151 |   await page.evaluate(() => openTempoEditor(doc.tracks[0], 0, 1));
+152 |   await box.fill('300.003');
+153 |   await dialog.locator('.tempo-confirm').click();
+154 |   await page.evaluate(() => setScoreTempo(100));
+155 |   assert.deepEqual([await readout(0, 0), await readout(0, 1)], [round(100 * relocked), round(100 * 300.003 / 240)]);
+156 |   await page.evaluate(() => setScoreTempo(240));
+157 |   assert.deepEqual([await readout(0, 0), await readout(0, 1)], [361.5, 300.003]);
+158 |   console.log(`  PASS ${touch ? 'touch' : 'mouse'}: ratio lock, ±0.001 taps and holds (${steps} repeats/s), decimals slider, whole-BPM slider, dialogs.`);
+159 | }
+160 | 
+161 | async function meterChecks(page) {
+162 |   await page.evaluate(() => { openNewScore(makeProject(4, 1, '4/4'), ''); });
+163 |   await page.waitForSelector('.staff');
+164 |   const meters = await page.locator('.meter-picker button').evaluateAll(nodes => nodes.map(node => node.dataset.meter));
+165 |   assert.deepEqual(meters, ['4/4', '5/8', '6/8', '7/8', '8/8', '9/8', '11/8', '12/8', '13/8', '17/8', '19/8', '23/8']);
+166 |   for (const [meter, beats, version] of [['8/8', [8, 8], 12], ['12/8', [3, 3, 3, 3], 12], ['6/8', [3, 3], 3]]) {
+167 |     await page.click(`.meter-picker button[data-meter="${meter}"]`);
+168 |     const result = await page.evaluate(() => ({meter: doc.meter, beats: doc.beats, version: doc.version,
+169 |       stems: document.querySelectorAll('.staff')[0].querySelectorAll('.slot').length,
+170 |       pressed: document.querySelector('.meter-picker [aria-pressed="true"]').dataset.meter,
+171 |       read: readProject(JSON.parse(JSON.stringify(doc))).meter}));
+172 |     assert.deepEqual(result, {meter, beats, version, stems: beats.reduce((a, b) => a + b), pressed: meter, read: meter});
+173 |   }
+174 |   // 12/8 swing follows the compound-swing switch like 6/8 and 9/8.
+175 |   assert.match(await page.textContent('#compoundSwing + span'), /12\/8/);
+176 |   // Group meter menu and multi-group meter lists include them too.
+177 |   assert.deepEqual(await page.evaluate(() => Object.keys(TIME_SIGNATURES)), await page.locator('.meter-picker button').evaluateAll(n => n.map(b => b.dataset.meter)));
+178 | }
+179 | 
+180 | async function rowCheck(page) {
+181 |   return page.evaluate(() => {
+182 |     const picker = document.querySelector('.meter-picker');
+183 |     const buttons = [...picker.querySelectorAll('button')];
+184 |     const boxes = buttons.map(button => button.getBoundingClientRect());
+185 |     const tops = new Set(boxes.map(box => Math.round(box.top)));
+186 |     const spill = buttons.filter(button => {
+187 |       const box = button.getBoundingClientRect();
+188 |       return [...button.querySelectorAll('.meter-numerator, .meter-denominator')].some(node => {
+189 |         const part = node.getBoundingClientRect();
+190 |         return part.left < box.left || part.right > box.right || part.top < box.top || part.bottom > box.bottom;
+191 |       });
+192 |     }).map(button => button.dataset.meter);
+193 |     const size = parseFloat(getComputedStyle(buttons[0].querySelector('.meter-label')).fontSize);
+194 |     return {rows: tops.size, count: buttons.length, spill, size, width: boxes[0].width,
+195 |       inside: boxes.every(box => box.left >= 0 && box.right <= innerWidth)};
+196 |   });
+197 | }
+198 | 
+199 | (async () => {
+200 |   const pages = process.argv.slice(2);
+201 |   if (!pages.length) throw Error('Usage: node editor171.e2e.cjs PAGE.html [PAGE.html ...]');
+202 |   const browser = await chromium.launch();
+203 |   try {
+204 |     for (const file of pages) {
+205 |       console.log('Page ' + path.resolve(file));
+206 |       for (const [touch, options] of [[false, {viewport: {width: 1280, height: 800}}],
+207 |         [true, {viewport: {width: 390, height: 780}, hasTouch: true, isMobile: true, deviceScaleFactor: 1}]]) {
+208 |         const context = await browser.newContext({...options, locale: 'zh-CN'});
+209 |         const page = await context.newPage();
+210 |         const errors = [];
+211 |         page.on('pageerror', error => errors.push(error.message));
+212 |         await page.goto('file://' + path.resolve(file));
+213 |         await page.waitForSelector('#rhythmGrid');
+214 |         await tempoChecks(page, touch);
+215 |         await meterChecks(page);
+216 |         assert.deepEqual(errors, [], 'no page errors');
+217 |         await context.close();
+218 |       }
+219 |       // One row of twelve meter buttons at every size, portrait and landscape; labels stay inside.
+220 |       const sizes = [];
+221 |       for (const [width, height] of [[300, 640], [320, 640], [360, 740], [390, 780], [430, 932], [600, 900], [768, 1024],
+222 |         [1024, 768], [1280, 800], [1920, 1080], [568, 320], [667, 375], [844, 390], [932, 430]]) {
+223 |         const mobile = width < 1000;
+224 |         const context = await browser.newContext({viewport: {width, height}, hasTouch: mobile, isMobile: mobile, locale: 'zh-CN'});
+225 |         const page = await context.newPage();
+226 |         await page.goto('file://' + path.resolve(file));
+227 |         await page.waitForSelector('#rhythmGrid');
+228 |         await page.evaluate(() => { openNewScore(demoProject(), ''); });
+229 |         await page.waitForSelector('.staff');
+230 |         const row = await rowCheck(page);
+231 |         assert.equal(row.count, 12);
+232 |         assert.equal(row.rows, 1, `one row at ${width}×${height}`);
+233 |         assert.deepEqual(row.spill, [], `labels inside their buttons at ${width}×${height}`);
+234 |         assert(row.inside, `buttons on screen at ${width}×${height}`);
+235 |         assert(row.size >= 7.5, `label still readable at ${width}×${height} (${row.size}px)`);
+236 |         sizes.push(`${width}×${height}: ${row.width.toFixed(0)} px / ${row.size.toFixed(1)} px`);
+237 |         await context.close();
+238 |       }
+239 |       console.log('  PASS meters: 8/8 and 12/8 buttons create v12 scores; twelve buttons on one row at ' + sizes.join(', '));
+240 |     }
+241 |   } finally { await browser.close(); }
+242 |   console.log('PASS 1.71 editor checks on ' + pages.length + ' page(s).');
+243 | })().catch(error => { console.error(error); process.exitCode = 1; });
 ------------------------------------------------------------------------------

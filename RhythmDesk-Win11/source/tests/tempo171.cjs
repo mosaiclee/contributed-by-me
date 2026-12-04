@@ -84,6 +84,83 @@ async function check(file) {
     near(m.effectiveTempo(doc, track, track.measures[0], 0), expected);
     assert.equal(m.readProject(doc).tracks[0].measures[0].tempoRatios[0], ratio);
   }
+  // 1.71: a ratio locked by a manual edit stays exact through any number of score changes and edits
+  // of other measures, so the local readout returns to the typed value whenever the score does.
+  const lockDoc = m.makeProject(4, 2, '4/4');
+  const lockTrack = lockDoc.tracks[0];
+  lockDoc.bpm = 97.3;
+  lockTrack.measures = m.trackGrid(lockDoc, lockTrack).measures;
+  const typed = 123.457;
+  const locked = run('clamp')(typed / lockDoc.bpm, run('MIN_TEMPO_RATIO'), run('MAX_TEMPO_RATIO'));
+  lockTrack.measures[0].tempoRatios = [locked, locked];
+  let seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 5000; i++) {
+    lockDoc.bpm = m.roundedTempo(20 + random() * 340);
+    const other = m.roundedTempo(lockDoc.bpm * (.5 + random()));
+    lockTrack.measures[1].tempoRatios = [other / lockDoc.bpm, other / lockDoc.bpm];
+    assert.equal(m.roundedTempo(m.effectiveTempo(lockDoc, lockTrack, lockTrack.measures[1], 0)), other);
+    m.syncVersion(lockDoc);
+    const saved = m.readProject(JSON.parse(JSON.stringify(lockDoc)));
+    assert.equal(saved.tracks[0].measures[0].tempoRatios[0], locked);
+    near(m.effectiveTempo(saved, saved.tracks[0], saved.tracks[0].measures[0], 0), lockDoc.bpm * locked);
+  }
+  lockDoc.bpm = 97.3;
+  assert.equal(lockTrack.measures[0].tempoRatios[0], locked);
+  assert.equal(m.roundedTempo(m.effectiveTempo(lockDoc, lockTrack, lockTrack.measures[0], 1)), typed);
+  // 1.71: 8/8 (groups of 8 cells) and 12/8 (four groups of 3) are saved as version 12, whether used as the
+  // score meter, a measure meter or a group meter, and read back unchanged. Other scores keep their version.
+  // Values made in the page's realm: compare as JSON.
+  const same = (actual, expected) => assert.equal(JSON.stringify(actual), JSON.stringify(expected));
+  for (const [meter, beats] of [['8/8', [8, 8]], ['12/8', [3, 3, 3, 3]]]) {
+    const score = m.makeProject(3, 1, meter);
+    same(score.beats, beats);
+    assert.equal(score.tracks[0].cells.length, beats.reduce((sum, size) => sum + size));
+    m.syncVersion(score);
+    assert.equal(score.version, 12);
+    score.bpm = 123.457;
+    m.syncVersion(score);
+    assert.equal(score.version, 12);
+    const copy = m.readProject(JSON.parse(JSON.stringify(score)));
+    same([copy.meter, copy.beats, copy.version, copy.bpm], [meter, beats, 12, 123.457]);
+    const reset = m.makeProject(4, 1, '4/4');
+    m.resetScoreMeter(reset, meter);
+    m.syncVersion(reset);
+    same([reset.meter, reset.beats, reset.version], [meter, beats, 12]);
+    // One measure of a 4/4 score in the new meter.
+    const mixed = m.makeProject(4, 2, '4/4');
+    const lane = mixed.tracks[0];
+    const grid = m.trackGrid(mixed, lane);
+    const changed = m.measureMeterChange(lane, grid, 1, meter);
+    lane.measures = grid.measures.slice();
+    lane.measures[1] = changed.measure;
+    lane.cells.splice(grid.barSteps[1], grid.barSteps[2] - grid.barSteps[1], ...changed.cells);
+    m.syncVersion(mixed);
+    assert.equal(mixed.version, 12);
+    const back = m.readProject(JSON.parse(JSON.stringify(mixed)));
+    same([back.version, back.tracks[0].measures[1].meter, back.tracks[0].measures[1].beats], [12, meter, beats]);
+    // A group meter.
+    const grouped = m.makeProject(4, 1, '4/4');
+    const groupLane = grouped.tracks[0];
+    groupLane.measures = m.trackGrid(grouped, groupLane).measures;
+    groupLane.measures[0].beats[1] = beats[0];
+    groupLane.measures[0].groupMeters = [null, meter];
+    groupLane.cells.splice(4, 4, ...Array(beats[0]).fill(null));
+    m.syncVersion(grouped);
+    assert.equal(grouped.version, 12);
+    assert.equal(m.readProject(JSON.parse(JSON.stringify(grouped))).tracks[0].measures[0].groupMeters[1], meter);
+    // A timed span of the new meter.
+    const spanned = m.makeProject(4, 1, '4/4');
+    m.changeTrackSpanMeter(spanned, spanned.tracks[0], 0, 2, meter);
+    m.syncVersion(spanned);
+    assert.equal(spanned.version, 12);
+    m.readProject(JSON.parse(JSON.stringify(spanned)));
+    // Clearing the meter again returns to the older versions.
+    m.resetScoreMeter(spanned, '6/8');
+    m.syncVersion(spanned);
+    assert.equal(spanned.version, 3);
+  }
+  assert.throws(() => m.readProject({...bare, version: 13}));
   // The rendered BPM and note spacing apply the same overrides as the WAV / real-time schedulers.
   const song = m.makeProject(4, 1, '4/4');
   const lead = song.tracks[0];
@@ -126,7 +203,7 @@ async function check(file) {
   assert.equal(lane.step, 2);
   engine.context.currentTime = quarterGroup * 2;
   near(engine.playheadGroupMotion(lead.id).progress, .5);
-  console.log('PASS proportional local BPM, tempo inheritance, raw ratios, v10/v11 round trip, decimal validation, live clock and audio-export onsets:', require('node:path').basename(file));
+  console.log('PASS proportional local BPM, tempo inheritance, raw ratios, locked ratios (5000 changes), 8/8 and 12/8 as v12, v10/v11/v12 round trip, decimal validation, live clock and audio-export onsets:', require('node:path').basename(file));
 }
 (async () => {
   assert(process.argv.length >= 3, 'Pass a built editor HTML file.');

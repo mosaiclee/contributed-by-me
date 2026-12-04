@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 from build_ui import render
 
-VERSION = '1.70'
+VERSION = '1.71'
 HERE = Path(__file__).resolve().parent
 
 

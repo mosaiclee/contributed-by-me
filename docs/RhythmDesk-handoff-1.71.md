@@ -1,0 +1,229 @@
+# Rhythm Desk 鼓谱工作台 1.71 开发接续记录
+
+2026 年 12 月 4 日。1.71 在用户提供的 1.70 Win11 包和 1.70 安卓 APK 上修改，两个平台改动相同。
+
+内容：速度比例只在手动调整时锁定；新增「小数点后三位」精调；新增 8/8、12/8 拍号；拍号按钮缩小后排成一行。
+
+1.70 的原始接续记录附在本文末尾。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.71.txt》第十三节。
+
+## 这一版怎样调速
+
+### 律动（Swing）面板
+
+整谱仍为 20–360 BPM，各控件作用如下：
+
+- **主滑轨**：按整数 BPM 移动，小数部分保留。例如 120.457 拖到 200 时为 200.457。
+- **「小数点后三位」一行**：
+  - −0.001／+0.001 按钮每次改变 0.001 BPM。按住 0.4 秒后，每 60 毫秒连续调整一次。
+  - 中间的滑轨直接选择 .000–.999，整数部分不变。
+  - 一次按住或一次拖动只算一个撤销步骤。
+- **BPM 数字**：点它仍可输入最多三位小数。
+- **两侧 −／＋**：仍然每次改变 1 BPM。
+
+### 局部速度弹窗
+
+轨道、小节和横线组的速度弹窗也有同样的「小数点后三位」一行。这一行只改输入框，点「完成」才保存。
+
+### 比例锁定规则
+
+**锁定**：手动调整某个小节（或轨道、横线组）的速度并点「完成」时，立即锁定它与当时整谱速度的比例。
+
+**同步**：之后无论调整整谱，还是调整其他小节，它都按这个比例同步变化，直到再次手动调整它。
+
+**例子**：
+
+1. 整谱 120 时，把小节设为 180.125，锁定比例 1.5010416…。
+2. 整谱升到 360 时，该小节为 540.375 BPM。
+3. 整谱调回 120 时，该小节仍为 180.125 BPM。
+
+**为什么不会累积误差**：比例按原始数值保存，不经四舍五入。只有显示时才取三位小数，所以反复调整不会累积误差。
+
+**不改数值直接点「完成」**：不算手动调整，不写入任何东西，也不产生撤销步骤。
+
+- 1.70 中，这样做会把继承来的比例写成这个小节自己的比例。之后轨道调速时，它就不再跟随。
+- 1.71 去掉了这个行为。
+
+## 新拍号
+
+顶栏新增两个拍号：
+
+- **8/8**：每组 8 个等长格，与 7/8 同类。
+- **12/8**：每小节 4 组、每组 3 格，与 6/8、9/8 同类。
+
+12/8 的组也可以使用 Swing。律动面板的选项改为「6/8、9/8 和 12/8 也使用 Swing 时值」。
+
+12 个拍号按钮始终排在一行。屏幕较窄时，数字和斜线等比缩小：
+
+| 屏幕宽度 | 数字字号 |
+| --- | --- |
+| 390 px 宽手机 | 约 10.9 px（与 1.70 相同） |
+| 320 px 宽手机 | 约 8.5 px |
+| 平板和横屏 | 不缩小 |
+
+## 计时、精度和文件格式
+
+### 涉及的源码
+
+- **`source/ui/tempo-editor.js`**（各平台共用）：
+  - `apply()` 在数值未改时直接关闭。
+  - 新增 `fineTempoControls()` 和 `fineStepButton()`。
+  - 律动面板主滑轨改为整数步进。
+  - 安卓版有自己的 `app.js`，为了不改动它，这里用 `MutationObserver` 跟随 `syncTempo()` 写出的 BPM 文字，同步主滑轨（取整数部分）和精调行。
+- **`source/ui/model.js`**：
+  - 加入 8/8、12/8 两个拍号。
+  - 整谱、小节、横线组或定时组中只要用到这两个拍号，鼓谱就保存为**谱文件格式 12**。
+  - 1.70 及更早版本打开格式 12 的文件时会提示版本不支持。
+  - 其余规则不变：整谱使用非整数 BPM 时为格式 11，有局部比例时为格式 10。
+- **`source/ui/style.css`**：每个拍号按钮是一个尺寸容器（`container-type: inline-size`），字号和斜线长度用 `cqi` 单位随按钮宽度缩小。
+  - 需要 Chrome／Edge／安卓 WebView 105 以上或 Safari 16 以上。
+  - 更旧的内核会忽略这些规则，按钮仍在一行，数字保持原字号。
+- **安卓 `app.js`**：只改了诊断文件里的两处版本号。
+
+### 安卓页面的拆分源码
+
+APK 内的 `assets/index.html` 由以下部分组成：
+
+- Win11 的 `build_ui.render()`；
+- 安卓 `app.js`；
+- 6 条安卓说明书条目；
+- 内嵌的 `sounds/recorded-samples.js`；
+- 系统保存窗口桥接脚本。
+
+这些部分现在拆分保存在代码仓库的 `android/source/`，可以用 `tools/build_android_page.py` 重新拼装。两项核对：
+
+- 它能从 1.70 源码逐字节重建 1.70 APK 中的页面。
+- 1.71 页面有两条生成路径：用补丁直接修改 APK 页面，以及从 1.71 源码重建。两者逐字节相同。
+
+## 交付与签名
+
+| 平台 | 交付文件 |
+| --- | --- |
+| Android | `RhythmDesk-Android-1.71.apk`，包名 `org.rhythmdesk.app`，versionCode 171，versionName 1.71 |
+| Windows 11 | `RhythmDesk-Win11-1.71.zip`，保留目录结构解压，从 RhythmDesk.exe 启动 |
+| iPhone／电脑在线版 | `RhythmDesk-iPhone-Web-1.71.zip`，需上传到原托管站点（见下文） |
+| iPhone／电脑离线单文件 | `RhythmDesk-iPhone-Offline-1.71.html`，已内嵌编辑器和音色 |
+| iPhone 主屏幕离线版 | `RhythmDesk-iPhone-Offline-PWA-1.71.zip`，从站点的「离线使用」进入，联网看到 1.71 离线校验完成后即可离线重开 |
+
+**托管站点**：这次没有部署。在线版需要上传到原站点，地址见 1.70 记录。
+
+### 安卓包的生成与签名
+
+- **生成**：以 1.70 APK 为基础，只替换 `assets/index.html`，并把二进制清单中的 versionCode／versionName 改为 171／1.71。其余 18 个条目与 1.70 APK 逐字节相同。
+- **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
+- **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与 1.70 相同，可直接覆盖安装。
+- **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
+
+### SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| RhythmDesk-Android-1.71.apk | `70f8e061f06a43213d8cd2189392c4356355df8bb1727c42ceb812d5aa186d82` |
+| RhythmDesk-Win11-1.71.zip | `2011edc2cf3265efea023376a7253e9ac97e964844dba9b6c9b2cf1e83a31919` |
+| RhythmDesk-iPhone-Web-1.71.zip | `3f6f35647cfd29435260fde58fffaf0fcc66b39de6d158a8ccd4dc082e57fe21` |
+| RhythmDesk-iPhone-Offline-1.71.html | `8f8a7daee99fe7cd55fc5a1fda604960cabbb1446e82e69700fc28e4ee7409d5` |
+| RhythmDesk-iPhone-Offline-PWA-1.71.zip | `a53e0140dc448a7bd51aff2fd9b96dea0e3a7f29dbbe50c50743496351219011` |
+
+## 复测记录
+
+| 实际操作或检查 | 结果 |
+| --- | --- |
+| 整谱 97.3 时把小节设为 123.457，再做 5000 次随机整谱变化；每次另调一个小节并存取文件；最后调回 97.3 | 锁定比例逐位不变，显示回到 123.457（`tempo171.cjs`） |
+| Chromium 真实页面：整谱 120、小节 180.125，再用各种控件调整整谱：−／＋、精调按钮（单点、按住 1 秒、键盘 Enter）、小数滑轨、整数主滑轨，再撤销 | 小节比例始终为 180.125÷120。按住 1 秒连续 11 步，记为一个撤销步骤。调回 120 时显示 180.125 |
+| 在继承速度的小节和已锁定的小节上，打开弹窗、不改数值点「完成」 | 不写入，不产生撤销步骤。之后轨道调到 90 时，继承小节跟随，锁定小节保持 |
+| 弹窗精调 +0.001 两次、−0.001 一次，拖小数滑轨到 .875，再输入 361.5 后点「完成」 | 输入框依次为 360.251、360.875，精调行跟随输入；保存后锁定新比例 361.5÷240 |
+| 点 8/8、12/8、6/8 按钮 | 分别得到 [8,8]、[3,3,3,3]、[3,3]，文件格式依次为 12、12、3，读回一致 |
+| 在小节拍号、横线组拍号和定时组中使用 8/8、12/8 | 都保存为格式 12，读回一致 |
+| 拍号按钮在 300–1920 px 宽、竖屏和横屏共 14 种尺寸下显示 | 全部一行，全部在屏幕内，数字不出按钮 |
+| Win11 页面、APK 内页面、iPhone 离线单文件上跑上述页面测试，以及 1.60–1.68 全部回归 | 全部通过 |
+| 安卓页面与浏览器页面的播放跟随轨迹和循环规则（`playback171.cjs`） | 一致 |
+| iPhone 离线包 service worker：安装、坏缓存拒绝、升级、离线启动、1.71 校验（`offline171.cjs`） | 通过 |
+
+**未实测**：这次没有在安卓手机、iPhone Safari 和 Windows 本机上实测。精调按钮按住连续调整的手感，以及 320 px 宽手机上拍号按钮的可读性，建议在真机上看一下。
+
+## 从备份接续
+
+用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在这次收到的文件里，本轮没有改动它们。
+
+**同步到备份**：
+
+1. 把 `RhythmDesk-Win11/source`（含 `ui`、`tests`、`iphone-offline`、`build_web.py`）覆盖到备份中的对应位置。
+2. 把安卓 `android/source/app.js` 覆盖到备份的 `Android/app.js`。
+3. 把五个 1.71 成品放入 `releases`。
+4. 运行 `python -B verify.py --rebuild` 和 `python -B backup.py`。
+
+**在代码仓库中重建**：
+
+```sh
+python3 RhythmDesk-Win11/source/build_ui.py                                          # Win11 页面
+python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html # 安卓页面
+python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist web --downloads downloads   # iPhone 三件
+python3 tools/repack_apk.py RhythmDesk-Android-1.70.apk android/index.html unsigned.apk 1.71
+java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
+     --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java \
+     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.71.apk
+python3 tools/verify_v2.py RhythmDesk-Android-1.71.apk
+```
+
+测试命令见 README 的 Tests 一节。
+
+---
+
+## 附：1.70 接续记录（原文）
+
+### Rhythm Desk 鼓谱工作台 1.70 开发接续记录
+
+2026 年 12 月 4 日。接手开发请从本包的 1.70 源码开始。1.69 的签名与交付清单、横屏布局、符头检验和部署记录保存在 `history/1.69`，更早的原始开发资料在 `history`。
+
+#### 这一版怎样调速
+
+整谱保持 20–360 BPM。在底部「律动（Swing）」面板点 BPM 数字，可直接输入最多三位小数。两侧的 −／＋ 每次改变 1 BPM，并保留已有小数。轨道菜单、小节线菜单，以及横线组拍号旁的速度数字，都能单独设置对应的速度。没有单独设置的组继承轨道速度，没有单独设置的轨道继承整谱速度。
+
+小节会记住相对于整谱的比例。例如整谱 120、小节 180.125，整谱升到 360 时小节为 540.375，降回 120 时恢复到 180.125。慢速小节同样保持比例，在整谱靠近 20 时可以低于 20。同一小节中各组已有不同速度时，打开「本小节速度」会看到「多种速度」。直接点「完成」保留各组原值，输入新值后点「完成」会统一该小节的各组。
+
+#### 计时、精度和文件格式
+
+- `source/ui/model.js` 统一处理继承、速度比例、三位小数显示和文件校验。单独编辑局部速度时，保存「输入 BPM ÷ 当前整谱 BPM」的原始数值。局部输入范围沿用既有谱文件能表示的比例（1/18 至 18 倍），随整谱值换算。播放中没有绝对 360 BPM 的局部截断。
+- `source/ui/audio.js` 与音频导出共用按局部比例换算的音符时值。整谱即时调速仅在已排程的声音之后切换公共时钟，也把相同时钟传给播放光标。调整单个小节、横线组或轨道仍沿用原有的结构编辑流程。
+- `source/ui/tempo-editor.js` 是安卓和其余平台共用的精确输入界面。确认已显示的数值会保留存储的完整比例。仅在输出标签和输入框上取三位小数。
+- 多平台读取既有鼓谱。整谱使用非整数 BPM 时保存为谱文件格式 11，应使用 1.70 或更新版本打开。整谱使用整数的文件沿用原有按功能选择版本的规则。原有第 10 版谱中的局部比例可以直接使用。
+- `source/ui/app.js` 与 `Android/app.js` 分别保留浏览器和原生 WebView 的文件操作及跟随处理，打包时共同装入速度模块。
+
+#### 交付与签名
+
+| 平台 | 交付文件或地址 |
+| --- | --- |
+| Android | `releases/RhythmDesk-Android-1.70.apk`，包名 `org.rhythmdesk.app`，versionCode 170 |
+| Windows 11 | `releases/RhythmDesk-Win11-1.70.zip`，保留目录结构解压，从 RhythmDesk.exe 启动 |
+| iPhone／电脑在线版 | （私密站点，地址见私密备份中的 1.70 交接记录） ，托管包为 `releases/RhythmDesk-iPhone-Web-1.70.zip` |
+| iPhone／电脑离线单文件 | `releases/RhythmDesk-iPhone-Offline-1.70.html`，已内嵌编辑器和音色 |
+| iPhone 主屏幕离线版 | `releases/RhythmDesk-iPhone-Offline-PWA-1.70.zip`，从原私密站点的「离线使用」进入，联网看到 1.70 离线校验完成后即可离线重开 |
+
+原安卓签名私钥材料在 `private/RhythmDesk-Android-signing.pem`，单独证书在 `private/RhythmDesk-Android-certificate.pem`。证书 SHA-256 为 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`。新包已验证原 APK v2 签名身份，1.69 与 1.70 的原生 DEX 相同。签名私钥仅在私密开发备份中交接。站点维持仅所有者可访问，发布信息见 `verification/site-release.json`。22 个站点运行文件与下载的在线包逐字节一致。
+
+#### 复测记录
+
+| 实际操作或检查 | 结果 |
+| --- | --- |
+| Chromium 新建 4/4 测试谱，整谱 120，小节 180.125，再把整谱升到 360 | 两组均显示 540.375，再开小节弹窗仍读到 540.375 |
+| 整谱设为 120.001，刷新后从文件夹重开草稿，再调回 120 | 重开时两组均显示 180.127，调回后均为 180.125 |
+| 两个横线组分别设为 180.125、60.125，打开小节菜单直接点「完成」 | 提示「多种速度」，两个局部值均保留 |
+| 整谱降至 20，撤销，再升至 360 | 降速时分别为 30.021、10.021，撤销恢复为 180.125、60.125，加速后为 540.375、180.375 |
+| 输入整谱 360.001 或 120.0001 | 浏览器分别识别为超出范围和超过三位精度 |
+| 安卓、Windows、离线单文件里的播放与导出排程 | 同一组在 540.375 BPM 时相邻四等分音符间隔为 30 ÷ 540.375 秒。实际构建脚本中的编排器、光标时钟和音频导出函数通过自动化检查。测试记录发音时刻，未使用手机声卡 |
+| 跟随及发布回归 | 自动复测两个循环的衔接、暂停与退出、曲末停留、缩放、离线缓存与校验、签名和二进制重建 |
+
+本次做了真实浏览器操作和安装包内容验证。安卓手机安装、iPhone Safari 实机回放和 Windows 本机启动未在此次测试中执行。
+
+#### 从备份接续
+
+在解压出来的 RhythmDesk 目录运行。此次复建使用 Python 3.12.16 和 Node.js 24.22.3。`requirements.txt` 固定了 Python 构建依赖，资源与 Windows 启动器在 `assets`，启动器工程在 `Windows-launcher-source-from-1.44`，安卓宿主与签名流程在 `Android`。
+
+```sh
+python -m pip install -r requirements.txt
+python -B rebuild.py --out rebuilt
+python -B verify.py --rebuild
+```
+
+`rebuild.py` 从本地资源生成五个交付物。`verify.py --rebuild` 在新的临时目录再次构建，逐字节比对当前 `releases` 中的五个文件，再运行回归测试。已记录的测试输出和文件 SHA-256 见 `verification/verify-1.70.txt`。
+
+后续发版时，把相应版本的成品放入 `releases`，同步交接记录后执行 `python -B backup.py`。它会打包源码、原签名、资源、成品和验证记录，并从最终 ZIP 解压后重建。全部文件通过 SHA-256 校验、五个成品逐字节一致后，才把归档保存为对应版本的全平台开发备份。

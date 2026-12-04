@@ -238,6 +238,16 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: var(--blue); curs
 .meter-denominator { grid-area: 2 / 3; }
 .meter-picker button:hover:not([aria-pressed="true"]) { background: #e5e5ea; }
 .meter-picker button[aria-pressed="true"] { background: #e4effe; border-color: #8db6ed; color: #174b91; }
+/* 1.71: twelve meters stay on one row. Each button is a size container, so the numbers and the slash shrink
+   with the button once it is narrower than the label needs (phones in portrait); wider buttons look as before. */
+.meter-picker button { container-type: inline-size; }
+.meter-picker .meter-label { font-size: min(12px, 46cqi); }
+.meter-picker .meter-numerator-wide { font-size: .83em; }
+.meter-picker .meter-slash { width: min(23px, 88cqi); }
+@media (max-width: 480px) {
+  .meter-picker .meter-label { font-size: min(11px, 46cqi); }
+  .meter-picker .meter-slash { width: min(18px, 75cqi); }
+}
 .mix-all { display: flex; align-items: center; gap: 14px; background: #f3f5f5; padding: 13px 18px; }
 .mix-section { padding: 11px 17px 10px; border-bottom: 1px solid #e2e2e3; }
 .mix-section h3 { margin: 0 0 5px; font-size: 17px; }
@@ -384,8 +394,8 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: var(--blue); curs
   #editorNav #meterLabel { display: none; }
   #editorNav .meter-picker { width: min(100%, 440px); gap: 3px; padding: 0; }
   #editorNav .meter-picker button { min-height: 26px; padding: 1px 2px; }
-  #editorNav .meter-label { font-size: 11px; }
-  #editorNav .meter-slash { width: 18px; }
+  #editorNav .meter-label { font-size: min(11px, 46cqi); }
+  #editorNav .meter-slash { width: min(18px, 75cqi); }
   #editorTransport .transport-inner { min-height: clamp(34px, 6dvh, 40px); }
   #editorTransport .icon { min-height: 32px; }
   #editorTransport .icon svg { width: 22px; height: 22px; }
@@ -403,3 +413,12 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: var(--blue); curs
 /* Exact BPM entry in the Swing panel and local tempo dialogs. */
 #swingBpmLabel { padding: 2px 8px; font-size: 22px; font-variant-numeric: tabular-nums; }
 .tempo-editor .tempo-controls input { width: 8ch; font-variant-numeric: tabular-nums; }
+
+/* 1.71: fine tempo row: −0.001 / +0.001 buttons (hold to repeat) around a slider for the three decimals. */
+.tempo-fine { display: grid; gap: 6px; margin-top: 4px; }
+.swing-tempo .tempo-fine { margin-top: 14px; }
+.tempo-fine-label { color: #53575f; font-size: 13px; text-align: center; }
+.tempo-fine-label output { display: inline; margin: 0; font-size: 13px; font-weight: 650; color: #162433; font-variant-numeric: tabular-nums; }
+.tempo-fine-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.tempo-fine-step { min-width: 58px; min-height: 36px; padding: 4px 6px; border: 1px solid #cddaea; border-radius: 8px; background: #f2f6fc; color: var(--blue); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tempo-fine-step:active { background: #e4efff; }

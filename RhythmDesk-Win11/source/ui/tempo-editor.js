@@ -21,21 +21,31 @@ function openTempoEditor(track = null, bar = null, group = null) {
   input.setAttribute('aria-label', 'BPM');
   if (mixed) input.placeholder = t('tempo.mixed');
   else input.value = initial;
+  // 1.71: ±0.001 buttons and a slider for the three decimals; they edit the box, Done saves.
+  const fine = fineTempoControls({
+    read: () => Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : initial,
+    write: value => { input.value = value; }, min, max
+  });
+  input.addEventListener('input', fine.sync);
   const bump = delta => {
     const value = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : initial;
     input.value = roundedTempo(clamp(value + delta, min, max));
+    fine.sync();
   };
   controls.append(button('−', () => bump(-1)), input, button('+', () => bump(1)));
   const apply = () => {
     if (mixed && input.value === '' && !input.validity.badInput) { panel.close(); return; }
     const bpm = input.valueAsNumber;
     if (!input.reportValidity() || !validTempoPrecision(bpm) || !inRange(bpm, min, max)) return;
+    // 1.71: confirming the value shown is not an adjustment. A measure, group or track that follows another
+    // tempo keeps following it, and a locked ratio is never re-derived from its rounded readout.
+    if (!mixed && bpm === initial) { panel.close(); return; }
     if (!track) {
       setScoreTempo(bpm);
     } else {
-      // Keep the exact stored ratio when a rounded readout was simply confirmed.
-      const editedRatio = !mixed && bpm === initial ? ratio :
-        clamp(bpm / doc.bpm, MIN_TEMPO_RATIO, MAX_TEMPO_RATIO);
+      // A manual edit locks a fresh ratio to the score tempo of this moment. Later score or other local edits
+      // never change it, so the local BPM always follows that first ratio and rounding never accumulates.
+      const editedRatio = clamp(bpm / doc.bpm, MIN_TEMPO_RATIO, MAX_TEMPO_RATIO);
       const values = measure?.tempoRatios;
       const unchanged = bar === null ? track.tempoRatio === editedRatio :
         group === null ? values?.every(value => value === editedRatio) : values?.[group] === editedRatio;
@@ -57,7 +67,7 @@ function openTempoEditor(track = null, bar = null, group = null) {
   const confirm = document.createElement('button'); confirm.type = 'submit'; confirm.className = 'tempo-confirm';
   confirm.textContent = t('dialog.done');
   actions.append(cancel, confirm);
-  form.append(title, controls, actions);
+  form.append(title, controls, fine.node, actions);
   form.addEventListener('submit', event => { event.preventDefault(); apply(); });
   panel.append(form);
   panel.addEventListener('close', () => panel.remove(), {once:true});
@@ -75,10 +85,128 @@ function setScoreTempo(bpm) {
   syncTempo();
 }
 
+// 1.71: fine tempo controls. Two ±0.001 BPM buttons (hold to repeat) around a slider for the three decimals
+// (0–999 thousandths); the whole BPM stays. Used in the Swing panel and in every tempo dialog.
+const FINE_TEMPO_DELAY_MS = 400;
+const FINE_TEMPO_REPEAT_MS = 60;
+const tempoThousandths = value => Math.round((value - Math.floor(value)) * 1000) % 1000;
+
+function fineStepButton(text, labelKey, step, start, end) {
+  const node = document.createElement('button');
+  node.type = 'button';
+  node.className = 'tempo-fine-step';
+  node.textContent = text;
+  node.title = t(labelKey);
+  node.dataset.i18nTitle = labelKey;
+  node.setAttribute('aria-label', t(labelKey));
+  node.dataset.i18nAria = labelKey;
+  let delay, repeat;
+  const stop = () => {
+    if (delay === undefined) return;
+    clearTimeout(delay);
+    clearInterval(repeat);
+    delay = repeat = undefined;
+    end();
+  };
+  node.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || delay !== undefined) return;
+    start();
+    step();
+    delay = setTimeout(() => { repeat = setInterval(step, FINE_TEMPO_REPEAT_MS); }, FINE_TEMPO_DELAY_MS);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(type, stop);
+  // Enter, Space and assistive technology click without a pointer: one step each.
+  node.addEventListener('click', event => {
+    if (event.detail !== 0) return;
+    start();
+    step();
+    end();
+  });
+  node.addEventListener('contextmenu', event => event.preventDefault());
+  return node;
+}
+
+function fineTempoControls({read, write, min, max, start = () => {}, end = () => {}}) {
+  const node = document.createElement('div');
+  node.className = 'tempo-fine';
+  const label = document.createElement('div');
+  label.className = 'tempo-fine-label';
+  const name = document.createElement('span');
+  name.dataset.i18n = 'tempo.fine';
+  name.textContent = t('tempo.fine');
+  const shown = document.createElement('output');
+  label.append(name, ' ', shown);
+  const range = document.createElement('input');
+  range.type = 'range';
+  range.className = 'tempo-fine-range';
+  range.min = '0';
+  range.max = '999';
+  range.step = '1';
+  range.dataset.i18nAria = 'tempo.fineRange';
+  range.setAttribute('aria-label', t('tempo.fineRange'));
+  const sync = () => {
+    const part = tempoThousandths(read());
+    if (range.valueAsNumber !== part) range.value = part;
+    shown.textContent = '.' + String(part).padStart(3, '0');
+  };
+  const set = value => {
+    const next = roundedTempo(clamp(value, min, max));
+    if (next !== read()) write(next);
+    sync();
+  };
+  const step = delta => () => set(read() + delta);
+  range.addEventListener('input', () => {
+    start();
+    set(Math.floor(read()) + range.valueAsNumber / 1000);
+  });
+  range.addEventListener('change', end);
+  const row = document.createElement('div');
+  row.className = 'tempo-fine-row';
+  row.append(fineStepButton('−0.001', 'tempo.fineMinus', step(-.001), start, end), range,
+    fineStepButton('+0.001', 'tempo.finePlus', step(.001), start, end));
+  node.append(label, row);
+  sync();
+  return {node, sync};
+}
+
+// 1.71: the Swing panel slider moves whole BPM and keeps the decimals (within one drag, also past 360 and back).
+let swingDrag;
 bindRange(el.swingBpm, value => {
-  doc.bpm = value;
+  if (swingDrag?.bpm !== doc.bpm) swingDrag = {fraction: roundedTempo(doc.bpm - Math.floor(doc.bpm))};
+  doc.bpm = swingDrag.bpm = roundedTempo(clamp(value + swingDrag.fraction, BPM_MIN, BPM_MAX));
   syncTempo();
-}, () => syncVersion(doc));
+}, () => {
+  swingDrag = undefined;
+  syncVersion(doc);
+});
+
+// The fine row below it: a hold or a slider drag is one undo step.
+let fineTempoBefore;
+const scoreFineTempo = fineTempoControls({
+  read: () => doc.bpm,
+  write: value => { doc.bpm = value; syncTempo(); },
+  min: BPM_MIN, max: BPM_MAX,
+  start: () => { fineTempoBefore ??= structuredClone(doc); },
+  end: () => {
+    const previous = fineTempoBefore;
+    fineTempoBefore = undefined;
+    if (!previous || previous.bpm === doc.bpm) return;
+    record(previous);
+    syncVersion(doc);
+    persist();
+  }
+});
+el.swingBpm.after(scoreFineTempo.node);
+// syncTempo() (in app.js, which each platform has its own copy of) rewrites the BPM readout whenever the
+// score tempo changes: dragging, −/+, the dialog, undo, opening a score. Follow it here: the slider shows
+// the whole BPM (a range input would round 120.6 up to 121) and the fine row shows the decimals.
+const showScoreTempoParts = () => {
+  const whole = Math.floor(doc.bpm);
+  if (el.swingBpm.valueAsNumber !== whole) el.swingBpm.value = whole;
+  scoreFineTempo.sync();
+};
+new MutationObserver(showScoreTempoParts).observe(el.swingBpmLabel, {childList: true, characterData: true, subtree: true});
+showScoreTempoParts();
 
 el.swingBpmLabel.addEventListener('click', () => openTempoEditor());
 for (const [id, delta] of [['tempoMinus', -1], ['tempoPlus', 1]]) {

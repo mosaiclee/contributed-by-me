@@ -30,7 +30,7 @@
     <symbol id="i-tap-entry" viewBox="0 0 24 24"><path d="M10.5 13V7.6a1.5 1.5 0 0 1 3 0V12l4.2.8a2 2 0 0 1 1.6 2.3L18.6 20h-7.2l-3.6-4.3a1.5 1.5 0 0 1 2.3-1.9l.4.5"/><path d="M8.6 7.6a3.4 3.4 0 0 1 6.8 0M6.2 7.6a5.8 5.8 0 0 1 11.6 0"/></symbol>
   </svg>
   <main id="rhythmBrowser" class="rhythm-browser" aria-labelledby="browserTitle">
-    <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.70 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+    <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.71 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
     <div class="browser-top">
       <h1 id="browserTitle" class="browser-pill" data-i18n="browse.title">浏览</h1>
       <div class="browser-pill browser-tools">
@@ -73,8 +73,10 @@
         <button type="button" data-meter="5/8" aria-label="5/8 拍，重置整谱" aria-pressed="false" title="重置为 5/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator">5</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
         <button type="button" data-meter="6/8" aria-label="6/8 拍，重置整谱" aria-pressed="false" title="重置为 6/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator">6</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
         <button type="button" data-meter="7/8" aria-label="7/8 拍，重置整谱" aria-pressed="false" title="重置为 7/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator">7</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
+        <button type="button" data-meter="8/8" aria-label="8/8 拍，重置整谱" aria-pressed="false" title="重置为 8/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator">8</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
         <button type="button" data-meter="9/8" aria-label="9/8 拍，重置整谱" aria-pressed="false" title="重置为 9/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator">9</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
         <button type="button" data-meter="11/8" aria-label="11/8 拍，重置整谱" aria-pressed="false" title="重置为 11/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator meter-numerator-wide">11</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
+        <button type="button" data-meter="12/8" aria-label="12/8 拍，重置整谱" aria-pressed="false" title="重置为 12/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator meter-numerator-wide">12</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
         <button type="button" data-meter="13/8" aria-label="13/8 拍，重置整谱" aria-pressed="false" title="重置为 13/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator meter-numerator-wide">13</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
         <button type="button" data-meter="17/8" aria-label="17/8 拍，重置整谱" aria-pressed="false" title="重置为 17/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator meter-numerator-wide">17</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
         <button type="button" data-meter="19/8" aria-label="19/8 拍，重置整谱" aria-pressed="false" title="重置为 19/8 拍"><span class="meter-label" aria-hidden="true"><span class="meter-numerator meter-numerator-wide">19</span><span class="meter-slash">/</span><span class="meter-denominator">8</span></span></button>
@@ -168,12 +170,12 @@
         <svg id="diagram" viewBox="0 0 440 144" role="img" aria-label="拍内时值图。拖动中间的符杆可调整比例。" data-i18n-aria="swing.diagram"></svg>
         <div id="ratios" class="ratios" aria-label="分音时值百分比" data-i18n-aria="swing.ratios"></div>
         <label class="line-range"><span data-i18n="swing.strength">强度</span> <input type="range" min="0" max="200" id="strength"><output id="strengthValue"></output></label>
-        <label class="compound-swing"><input type="checkbox" id="compoundSwing"><span data-i18n="swing.compound">6/8 和 9/8 也使用 Swing 时值</span></label>
+        <label class="compound-swing"><input type="checkbox" id="compoundSwing"><span data-i18n="swing.compound">6/8、9/8 和 12/8 也使用 Swing 时值</span></label>
       </div>
       <div class="section-label" data-i18n="swing.tempo">速度</div>
       <div class="swing-tempo">
         <div class="tempo-controls"><button type="button" id="tempoMinus" aria-label="−1 BPM">−</button><button type="button" id="swingBpmLabel" aria-haspopup="dialog" data-i18n-title="tempo.score" title="整谱速度"></button><button type="button" id="tempoPlus" aria-label="+1 BPM">+</button></div>
-        <input type="range" min="20" max="360" step="0.001" id="swingBpm" aria-label="速度 BPM" data-i18n-aria="tempo.range">
+        <input type="range" min="20" max="360" step="1" id="swingBpm" aria-label="速度 BPM（整数部分）" data-i18n-aria="tempo.range">
         
       </div>
     </div>
