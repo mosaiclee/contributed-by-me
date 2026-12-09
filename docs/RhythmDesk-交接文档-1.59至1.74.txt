@@ -1,6 +1,6 @@
 ﻿RhythmDesk（鼓谱工作台）开发交接文档
-覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）
-编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73
+覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）
+编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74
 
 ==============================================================================
 一、项目结构与两个平台的关系
@@ -12,23 +12,25 @@
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.73 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.74 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
    · 外壳 classes.dex（WebView，Main 与 Chrome 两个类，没有源码）一直未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
      另含安卓专用代码（rhythmDeskAndroid 标志、系统保存窗口桥接、androidFollow* 跟随实现、内嵌音色数据、安卓版说明书文字，1.73 起还有接收鼓谱的代码）。
    · 1.73 新增 classes2.dex：接收界面 org.rhythmdesk.app.Inbox（源码 android/shell/src/org/rhythmdesk/app/Inbox.java，tools/build_inbox.py 编译），
-     处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72 的清单）。详见第十五节。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch173.py），
+     处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72、1.73 的清单）。详见第十五节。
+   · 1.74 在 classes2.dex 中再加 App（Application，给 Main 的 WebView 加上 JavaScript 接口 rhythmDeskShare）、Share（打开系统分享面板）和
+     SharedFiles（只读提供分享文件的 ContentProvider），让「分享鼓谱…」直接分享到其他应用。详见第十六节。
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch174.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）同样逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
      versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。1.73 起用 --manifest 换入 android_manifest.py 生成的完整清单，
-     用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放）。
+     用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放；APK 中已有时替换）。
    · 签名：tools/SignApk.java 调用 com.android.tools.build:apksig:2.3.0（Maven Central）以 APK Signature Scheme v2 签名
      （与接手时 1.59 包相同的方案）。私钥 PEM 由项目负责人保管，不在代码仓库中（.gitignore 忽略 *.pem）。
      证书：CN=RhythmDesk Android Releases，SHA-256 指纹
@@ -36,23 +38,23 @@
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
 3. 构建命令
-   python3 tools/patch173.py RhythmDesk-Win11 android/index.html android/source   （在 1.72 包、1.72 APK 页面和 1.72 android/source 上应用 1.73 修改，已应用过的不要重复执行）
+   python3 tools/patch174.py RhythmDesk-Win11 android/index.html android/source   （在 1.73 包、1.73 APK 页面和 1.73 android/source 上应用 1.74 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
    python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
         （android.jar：Android SDK Platform 34；r8.jar：Google Maven 上的 com.android.tools:r8:8.13.25；javac 需 JDK 17 或更新，本轮用 21）
-   python3 tools/android_manifest.py 1.73 AndroidManifest.xml 1.72的AndroidManifest.xml 1.72   （后两个参数可省略：先逐字节重建 1.72 清单作核对）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.72.apk android/index.html unsigned.apk 1.73 --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
+   python3 tools/android_manifest.py 1.74 AndroidManifest.xml 1.73的AndroidManifest.xml 1.73   （后两个参数可省略：先逐字节重建 1.73（或 1.72）清单作核对）
+   python3 tools/repack_apk.py RhythmDesk-Android-1.73.apk android/index.html unsigned.apk 1.74 --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.73.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.73.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.74.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.74.apk
 
 4. 测试（RhythmDesk-Win11/source/tests）
-   node interaction173.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback173.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo173.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline173.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+   node interaction174.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback174.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo174.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline174.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -63,8 +65,11 @@
    node editor171.e2e.cjs 页面...                            （需 Playwright + Chromium）1.71：比例锁定、±0.001 按钮与长按、小数滑轨、整数主滑轨、8/8 与 12/8、拍号一行（14 种尺寸）
    node editor172.e2e.cjs 页面...                            （需 Playwright + Chromium）1.72：触摸 BPM 输入框后速度弹窗移到键盘上方（竖屏、横屏、转屏、页面变矮、放大），鼠标不移动
    node editor173.e2e.cjs --inbox Inbox.java 页面...          （需 Playwright + Chromium）1.73：安卓页面接收其他应用分享／打开的鼓谱（写入页面取自 Inbox.java，地址 https://rhythmdesk.invalid/）；各页面「导入」
-   1.73 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline173 用 iPhone 离线包目录；editor160–171 用前两个页面）；
-   未在安卓真机、iPhone 和 Windows Edge 上实测。1.73 的接收界面（Inbox、清单）只能在安卓系统上运行，未在真机或模拟器上测试。
+   node editor174.e2e.cjs 页面...                            （需 Playwright + Chromium）1.74：安卓页面经 rhythmDeskShare 分享（模拟接口）、失败或没有接口时保存；其他页面保存
+   javac -d out -cp android.jar android/shell/src/org/rhythmdesk/app/*.java android/shell/test/org/rhythmdesk/app/SharedFilesTest.java
+   LC_ALL=C.UTF-8 java -cp out:android.jar org.rhythmdesk.app.SharedFilesTest   1.74：分享文件的命名、路径解析与过期清理（电脑上的 Java，41 项）
+   1.74 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline174 用 iPhone 离线包目录；editor160–171 用前两个页面）；
+   未在安卓真机、iPhone 和 Windows Edge 上实测。安卓外壳部分（1.73 的接收界面、1.74 的分享接口与清单）只能在安卓系统上运行，未在真机或模拟器上测试。
 
 5. 版本记录
    1.59  接手版本（2026-11-17）。安卓 versionCode 159。
@@ -82,6 +87,7 @@
    1.71  2026-12-04：手动调整才锁定比例（不改数值点「完成」不再写入）；「小数点后三位」精调按钮与滑轨；8/8、12/8 拍号（文件格式 12）；拍号按钮缩小排成一行。versionCode 171。
    1.72  2026-12-04：手机／平板上点速度弹窗的 BPM 输入框时，弹窗移到屏幕上方、不被输入键盘遮住。versionCode 172。
    1.73  2026-12-09：安卓版在其他应用的「用其他应用打开」「分享」中可选择 RhythmDesk，鼓谱加入谱库并打开（新增接收界面 Inbox／classes2.dex）。versionCode 173。
+   1.74  2026-12-09：安卓版「分享鼓谱…」直接打开系统分享面板，可发到微信、QQ、邮件、网盘等应用（classes2.dex 新增 App、Share、SharedFiles）。versionCode 174。
 
 ==============================================================================
 二、提示词汇总
@@ -180,6 +186,12 @@
 
   需求 1：其他应用分享鼓谱文件或请求打开它时（系统的「打开方式」「分享」列表），可以直接选择 RhythmDesk，打开并把鼓谱加入谱库。
   （提示词针对安卓版。「导入」与接收共用的函数在共用代码中，Win11 与 iPhone 版同步但行为不变。按惯例同步说明书并延续本交接文档。）
+
+第 13 段提示词（产出 1.74，并延续本文档）：
+再增加一个从RhythmDesk直接分享鼓谱到其他软件的功能
+
+  需求 1：在 RhythmDesk 里直接把鼓谱分享到其他应用（系统分享面板：微信、QQ、邮件等）。
+  （提示词针对安卓版：Win11 与 iPhone 版的「分享鼓谱…」已使用系统的保存或分享方式，行为不变。按惯例同步说明书并延续本交接文档。）
 
 ==============================================================================
 三、第 1 段提示词的程序修改（1.59 → 1.60）
@@ -10750,13 +10762,709 @@ AndroidManifest.xml
   · Inbox 的 WebView 只载入 Inbox.java 内置的写入页面，不载入网络内容；JavaScript 接口只提供收到的文件，不提供其他功能。
 
 ==============================================================================
-十六、后续开发建议
+十六、第 13 段提示词的程序修改（1.73 → 1.74）
+==============================================================================
+说明：「修改前」取自 1.73 文件，「修改后」取自 1.74 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/，android/source/ 是仓库中的安卓专用页面源码。
+本轮补丁清单：tools/patch174.py（7 处页面修改）。安卓外壳部分（App、Share、SharedFiles 和清单）不是页面修改，在本节后面列出。
+
+==============================================================================
+需求：从 RhythmDesk 直接把鼓谱分享到其他应用（1.73 → 1.74）
+==============================================================================
+
+修改说明：
+  在 Android 版的谱库卡片菜单或编辑器「⋯」菜单中点「分享鼓谱…」，直接打开系统分享面板，选择微信、QQ、邮件、网盘等应用即可把鼓谱文件
+  （.rhythm.json）发出去；对方用 RhythmDesk 打开（1.73 的接收功能）即可加入谱库。
+  · 原因：1.73 及以前，安卓 App 里的「分享鼓谱…」只能保存文件，再提示「请将鼓谱文件发给对方」。页面使用的网页分享接口 navigator.share 在安卓 WebView 里不存在，
+    外壳 classes.dex 也只提供保存窗口的桥接（prompt('rhythmdesk-save', …) 等）。
+  · 原有外壳 classes.dex（Main、Chrome）仍未改动、未反汇编。classes2.dex 新增三个类（android/shell/src，全文见附录 O、P、Q）：
+    - App（Application 子类，清单 application 的 android:name=".App"）：注册 ActivityLifecycleCallbacks。Main 建好界面后（Android 10 起在 onActivityPostCreated，
+      Android 8、9 在 onActivityStarted，两者都与 Main.onCreate 在主线程的同一步里、页面真正载入之前），在 Main 的界面树里找到 WebView，
+      用 addJavascriptInterface 加上 JavaScript 接口 rhythmDeskShare（每个 WebView 只加一次）。页面因此一启动就能看到这个接口。
+    - Share（rhythmDeskShare 的实现）：share(name, text, title) 在 WebView 的桥接线程上把鼓谱写入 App 缓存（cache/shared/随机编号/文件名，UTF-8），
+      然后在主线程打开系统分享面板：Intent.createChooser(ACTION_SEND，类型 application/json，EXTRA_STREAM 和 ClipData 都是文件的 content URI，
+      FLAG_GRANT_READ_URI_PERMISSION)，面板标题由页面按当前语言传入；EXTRA_EXCLUDE_COMPONENTS 排除 RhythmDesk 自己的接收界面 Inbox。
+      面板开始打开时返回 true；文件写不进、面板打不开、或主线程 5 秒内没处理时返回 false（超时后不再打开）。文本上限 3200 万字符。
+    - SharedFiles（ContentProvider，authority org.rhythmdesk.app.shared，exported=false，grantUriPermissions=true）：只读地提供这些文件。
+      其他应用只有凭分享 Intent 给的临时授权才能读，而且只能读那一个文件；路径必须是「36 位小写编号/安全文件名」，否则一律找不到；
+      query 返回 DISPLAY_NAME 与 SIZE，getType 为 application/json，不能写入。文件名去掉 \ / : * ? " < > | 、控制字符和开头的点，
+      超过 200 字节时保留 .rhythm.json 后缀截短。超过一天的旧分享在下一次分享时删除。
+  · 页面（共用代码 app.js 的 shareScore()）：生成便携鼓谱文本后，如果有 rhythmDeskShare，就调用 share(文件名, 文本, t('share.chooser'))，返回 true 即结束。
+    返回 false、抛出错误或接口不存在（旧外壳）时，按原来的方式保存文件并提示「请将鼓谱文件发给对方，并在 RhythmDesk 中导入。」。
+    分享的文本与原来保存的文件完全相同（同样去掉编号预设链接、携带编号预设录音，超出采样预算时先确认）。Win11 与 iPhone 版没有这个接口，行为不变。
+  · i18n.js 新增 share.chooser（中文「分享鼓谱」，英文「Share score」），作分享面板的标题。
+  · 测试：editor174.e2e.cjs（附录 N）在 https://rhythmdesk.invalid/ 载入 APK 页面，用脚本模拟 rhythmDeskShare：从「⋯」菜单和谱库卡片菜单分享时，
+    接口收到正确的文件名、便携鼓谱文本（能读回为同一鼓谱，不含 preset）和中文／英文标题，并且不弹出保存窗口；接口返回 false 或抛错时改为保存，
+    保存的文本与要分享的文本相同；没有接口时与 1.73 相同。Win11 页面与 iPhone 离线单文件上仍保存文件。同一测试在 1.73 的安卓页面上失败（接口没有被调用）。
+    SharedFilesTest.java（附录 R）在电脑的 Java 上检查文件名清理与截短、路径解析（拒绝 ..、多余的路径段、错误的编号）和过期清理，共 41 项。
+
+本需求共 3 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 1：source/ui/app.js
+  安卓 assets/index.html：修改前 第 7415–7418 行；修改后 第 7417–7427 行
+【修改前 1.73】第 2971–2974 行
+------------------------------------------------------------------------------
+2971 |   const shared = portable;
+2972 |   const name = safeFileName(shared.title) + '.rhythm.json';
+2973 |   const file = new File([JSON.stringify(shared)], name, {type: 'application/json'});
+2974 |   if (navigator.canShare?.({files: [file]})) {
+------------------------------------------------------------------------------
+【修改后 1.74】第 2971–2981 行
+------------------------------------------------------------------------------
+2971 |   const shared = portable;
+2972 |   const name = safeFileName(shared.title) + '.rhythm.json';
+2973 |   const text = JSON.stringify(shared);
+2974 |   // 1.74: the Android app opens the system share sheet through its shell (rhythmDeskShare, see android/shell);
+2975 |   // when that is missing or cannot open, the file is saved as before.
+2976 |   if (globalThis.rhythmDeskShare?.share) {
+2977 |     try { if (globalThis.rhythmDeskShare.share(name, text, t('share.chooser'))) return; }
+2978 |     catch { /* save the file below */ }
+2979 |   }
+2980 |   const file = new File([text], name, {type: 'application/json'});
+2981 |   if (navigator.canShare?.({files: [file]})) {
+------------------------------------------------------------------------------
+
+修改 2：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1363 行；修改后 第 1363–1364 行
+【修改前 1.73】第 275 行
+------------------------------------------------------------------------------
+275 |     'share.menu': '分享鼓谱…',
+------------------------------------------------------------------------------
+【修改后 1.74】第 275–276 行
+------------------------------------------------------------------------------
+275 |     'share.menu': '分享鼓谱…',
+276 |     'share.chooser': '分享鼓谱',
+------------------------------------------------------------------------------
+
+修改 3：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1780 行；修改后 第 1781–1782 行
+【修改前 1.73】第 692 行
+------------------------------------------------------------------------------
+692 |     'share.menu': 'Share Rhythm…',
+------------------------------------------------------------------------------
+【修改后 1.74】第 693–694 行
+------------------------------------------------------------------------------
+693 |     'share.menu': 'Share Rhythm…',
+694 |     'share.chooser': 'Share score',
+------------------------------------------------------------------------------
+
+==============================================================================
+说明书与关于页同步（1.73 → 1.74）
+==============================================================================
+
+修改说明：
+  安卓说明书「保存鼓谱／下载备份／分享」一条（中英文，android/source/guide-entries.json）改写分享的说明；关于页「本版更新」（help.aboutUpdate）
+  改为 1.74 的内容并保留 1.73 的摘要；Readme 首行改为 1.74 并新增「1.74 更新」。发布日期与 1.73 同为 2026-12-09，日期字符串未改。
+
+本需求共 4 处代码修改。共用代码的修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）；其中 2 处是安卓专用代码，写入 android/source/ 与安卓页面。
+
+修改 4：android/source/guide-entries.json
+  安卓 assets/index.html：修改前 第 959 行；修改后 第 959 行
+【修改前 1.73】第 4 行
+------------------------------------------------------------------------------
+4 |  "保存鼓谱／下载备份／分享": "「保存」写入本应用的本地谱库；「下载」生成可重新导入的 .rhythm.json。Android 会打开系统保存窗口，选择位置及文件名后保存；重名处理由系统窗口完成，无需先授权整个文件夹。取消保存不导出文件。支持文件夹选择的 Edge/Chrome 网页版会检查同名文件，可覆盖、保留两个或取消，保留两个自动选用未占用的编号；其他网页环境使用可用的系统保存方式。分享优先使用系统分享面板，不支持时保存文件；会尝试携带编号预设录音，超出采样预算时先请你确认。收到鼓谱文件时（.rhythm.json），在微信、QQ、文件管理等应用里点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱会作为新鼓谱加入本地谱库并打开；一次分享多个文件时全部加入，打开最后一个。文件不是鼓谱时会提示，不会加入谱库。",
+------------------------------------------------------------------------------
+【修改后 1.74】第 4 行
+------------------------------------------------------------------------------
+4 |  "保存鼓谱／下载备份／分享": "「保存」写入本应用的本地谱库；「下载」生成可重新导入的 .rhythm.json。Android 会打开系统保存窗口，选择位置及文件名后保存；重名处理由系统窗口完成，无需先授权整个文件夹。取消保存不导出文件。支持文件夹选择的 Edge/Chrome 网页版会检查同名文件，可覆盖、保留两个或取消，保留两个自动选用未占用的编号；其他网页环境使用可用的系统保存方式。「分享鼓谱…」打开系统分享面板，选择微信、QQ、邮件、网盘等应用即可发送鼓谱文件（.rhythm.json），对方用 RhythmDesk 打开即可加入谱库；分享面板无法打开时改为保存文件。分享会尝试携带编号预设录音，超出采样预算时先请你确认。收到鼓谱文件时（.rhythm.json），在微信、QQ、文件管理等应用里点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱会作为新鼓谱加入本地谱库并打开；一次分享多个文件时全部加入，打开最后一个。文件不是鼓谱时会提示，不会加入谱库。",
+------------------------------------------------------------------------------
+
+修改 5：android/source/guide-entries.json
+  安卓 assets/index.html：修改前 第 1062 行；修改后 第 1062 行
+【修改前 1.73】第 7 行
+------------------------------------------------------------------------------
+7 |  "Save / Download backup / Share": "Save writes to the app’s local library. Download creates a re-importable .rhythm.json file. Android opens the system save window: choose a location and filename, then save. That window handles existing names; no whole-folder grant is required. Cancel leaves no exported file. In the web edition, Edge/Chrome with folder selection can check existing names and offer Overwrite, Keep Both or Cancel; Keep Both chooses an unused numbered name. Other web environments use their available system saving options. Share uses the system share sheet where supported, otherwise it saves a file. It tries to include numbered-preset recordings and asks for confirmation if the sample budget would be exceeded. To open a .rhythm.json score you received, choose Open with or Share in the app that has it (a chat app or file manager, for example) and pick RhythmDesk: the score joins the local library as a new score and opens. Several shared files are all added and the last one opens. A file that is not a score is reported and not added."
+------------------------------------------------------------------------------
+【修改后 1.74】第 7 行
+------------------------------------------------------------------------------
+7 |  "Save / Download backup / Share": "Save writes to the app’s local library. Download creates a re-importable .rhythm.json file. Android opens the system save window: choose a location and filename, then save. That window handles existing names; no whole-folder grant is required. Cancel leaves no exported file. In the web edition, Edge/Chrome with folder selection can check existing names and offer Overwrite, Keep Both or Cancel; Keep Both chooses an unused numbered name. Other web environments use their available system saving options. Share Rhythm… opens the system share sheet: pick a chat app, email, a cloud drive and so on to send the .rhythm.json file, which the recipient opens in RhythmDesk. If the sheet cannot open, it saves a file instead. Sharing tries to include numbered-preset recordings and asks for confirmation if the sample budget would be exceeded. To open a .rhythm.json score you received, choose Open with or Share in the app that has it (a chat app or file manager, for example) and pick RhythmDesk: the score joins the local library as a new score and opens. Several shared files are all added and the last one opens. A file that is not a score is reported and not added."
+------------------------------------------------------------------------------
+
+修改 6：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1120 行；修改后 第 1120 行
+【修改前 1.73】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：Android 版可以从其他应用直接打开鼓谱文件：在「用其他应用打开」或「分享」中选择 RhythmDesk，鼓谱即加入本地谱库并打开。上一版（1.72）：在手机或平板上点速度弹窗的 BPM 数字输入时，弹窗自动移到屏幕上方，不被输入键盘遮住。',
+------------------------------------------------------------------------------
+【修改后 1.74】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：Android 版的「分享鼓谱…」直接打开系统分享面板，可把鼓谱发到微信、QQ、邮件、网盘等应用。上一版（1.73）：Android 版可以从其他应用直接打开鼓谱文件：在「用其他应用打开」或「分享」中选择 RhythmDesk，鼓谱即加入本地谱库并打开。',
+------------------------------------------------------------------------------
+
+修改 7：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1543 行；修改后 第 1544 行
+【修改前 1.73】第 455 行
+------------------------------------------------------------------------------
+455 |     'help.aboutUpdate': 'In this release the Android app opens score files from other apps: choose RhythmDesk under Open with or Share, and the score joins your local library and opens. 1.72 moved a tempo dialog to the top of the screen when you touch its BPM number on a phone or tablet, so the on-screen keyboard no longer covers it.',
+------------------------------------------------------------------------------
+【修改后 1.74】第 456 行
+------------------------------------------------------------------------------
+456 |     'help.aboutUpdate': 'In this release Share Rhythm… in the Android app opens the system share sheet, so you can send a score to a chat app, email, a cloud drive and so on. 1.73 let the Android app open score files from other apps: choose RhythmDesk under Open with or Share, and the score joins your local library and opens.',
+------------------------------------------------------------------------------
+
+==============================================================================
+版本号、说明文件、测试与其他文件（1.73 → 1.74）
+==============================================================================
+以下改动不属于上面的功能修改清单，按文件逐段列出修改前／修改后。
+
+■ source/ui/app.js：版本号与日期（功能修改之外的差异）
+
+app.js
+【修改前 1.73】第 1177 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1177 |     version: '1.73', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+【修改后 1.74】第 1177 行
+------------------------------------------------------------------------------
+1177 |     version: '1.74', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+
+app.js
+【修改前 1.73】第 1183 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.73.json')]);
+------------------------------------------------------------------------------
+【修改后 1.74】第 1183 行
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.74.json')]);
+------------------------------------------------------------------------------
+
+■ source/ui/index.html：版本号与日期（功能修改之外的差异）
+
+index.html
+【修改前 1.73】第 33 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.73 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.74】第 33 行
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.74 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.html：版本号与日期（功能修改之外的差异）
+
+help/guide.html
+【修改前 1.73】第 16 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.73 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.74】第 16 行
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.74 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+help/guide.html
+【修改前 1.73】第 120 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.73 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.74】第 120 行
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.74 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.en.html：版本号与日期（功能修改之外的差异）
+
+help/guide.en.html
+【修改前 1.73】第 6 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.73 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.74】第 6 行
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.74 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+■ Readme.txt
+
+Readme.txt
+【修改前 1.73】第 1 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.73 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.74】第 1–2 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.74 · 鼓谱工作台 · Windows 11 x64
+2 | 1.74 更新：Android 版的「分享鼓谱…」（谱库卡片菜单和编辑器「⋯」菜单）直接打开系统分享面板，可把鼓谱文件发到微信、QQ、邮件、网盘等应用；对方用 RhythmDesk 打开即可加入谱库。Windows 11 与 iPhone 版功能不变。
+------------------------------------------------------------------------------
+
+■ source/Readme-Win11.txt
+
+Readme-Win11.txt
+【修改前 1.73】第 1 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.73 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.74】第 1–2 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.74 · 鼓谱工作台 · Windows 11 x64
+2 | 1.74 更新：Android 版的「分享鼓谱…」（谱库卡片菜单和编辑器「⋯」菜单）直接打开系统分享面板，可把鼓谱文件发到微信、QQ、邮件、网盘等应用；对方用 RhythmDesk 打开即可加入谱库。Windows 11 与 iPhone 版功能不变。
+------------------------------------------------------------------------------
+
+■ source/build_web.py
+
+build_web.py
+【修改前 1.73】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.73'
+------------------------------------------------------------------------------
+【修改后 1.74】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.74'
+------------------------------------------------------------------------------
+
+■ source/tests/interaction174.cjs（由 interaction173.cjs 改名）
+
+interaction174.cjs
+【修改前 1.73】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.73');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+【修改后 1.74】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.74');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+
+■ source/tests/offline174.cjs（由 offline173.cjs 改名）
+
+offline174.cjs
+【修改前 1.73】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.73',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.73 integrity check.');
+------------------------------------------------------------------------------
+【修改后 1.74】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.74',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.74 integrity check.');
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/sw.js
+
+sw.js
+【修改前 1.73】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.73', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+【修改后 1.74】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.74', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/install.html
+
+install.html
+【修改前 1.73】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.73 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.73 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+【修改后 1.74】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.74 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.74 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.73】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.73 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.73 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+【修改后 1.74】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.74 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.74 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.73】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.73' && result.ready === true;
+------------------------------------------------------------------------------
+【修改后 1.74】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.74' && result.ready === true;
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/local-fallback.html
+
+local-fallback.html
+【修改前 1.73】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.73 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.73 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.73 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+【修改后 1.74】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.74 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.74 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.74 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/Readme.txt
+
+Readme.txt
+【修改前 1.73】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.73 · iPhone 离线版
+------------------------------------------------------------------------------
+【修改后 1.74】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.74 · iPhone 离线版
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.73】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.73 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.74】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.74 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.73】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.73 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.74】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.74 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.73】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.73 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+【修改后 1.74】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.74 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+
+■ tools/android_manifest.py
+
+android_manifest.py
+【修改前 1.73】第 6–8 行
+------------------------------------------------------------------------------
+6 | open in it ("Open with" / "Share"). The launcher activity .Main is unchanged, so home-screen icons keep
+7 | working. With CHECK_OLD_MANIFEST the 1.72 manifest (without .Inbox) is encoded first and must equal that
+8 | file byte for byte, which shows the encoder writes the same format as the original build.
+------------------------------------------------------------------------------
+【修改后 1.74】第 6–10 行
+------------------------------------------------------------------------------
+ 6 | open in it ("Open with" / "Share"). 1.74 adds the Application class .App, which gives the editor page the
+ 7 | share bridge, and the provider .SharedFiles, which serves the score files RhythmDesk shares (not exported;
+ 8 | readable only with the share intent's grant). The launcher activity .Main is unchanged, so home-screen icons
+ 9 | keep working. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION 1.72: the original layout; 1.73: with
+10 | .Inbox) is encoded first and must equal that file byte for byte, which shows the encoder still writes it.
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.73】（第 20 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.74】第 23 行
+------------------------------------------------------------------------------
+23 |     'authorities': 0x01010018, 'grantUriPermissions': 0x0101001b,
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.73】第 25 行
+------------------------------------------------------------------------------
+25 | # Attribute names with resource IDs, in string-pool order: the original nine first, then the 1.73 ones.
+------------------------------------------------------------------------------
+【修改后 1.74】第 28–29 行
+------------------------------------------------------------------------------
+28 | # Attribute names with resource IDs, in string-pool order: the original nine first, then the 1.73 ones,
+29 | # then the 1.74 ones.
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.73】第 27 行
+------------------------------------------------------------------------------
+27 |           'targetSdkVersion', 'theme', 'excludeFromRecents', 'mimeType', 'noHistory']
+------------------------------------------------------------------------------
+【修改后 1.74】第 31–33 行
+------------------------------------------------------------------------------
+31 |           'targetSdkVersion', 'theme', 'excludeFromRecents', 'mimeType', 'noHistory', 'authorities',
+32 |           'grantUriPermissions']
+33 | SHARED_AUTHORITY = 'org.rhythmdesk.app.shared'   # SharedFiles.AUTHORITY
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.73】第 51 行
+------------------------------------------------------------------------------
+51 | def manifest(version, inbox=True):
+------------------------------------------------------------------------------
+【修改后 1.74】第 57 行
+------------------------------------------------------------------------------
+57 | def manifest(version, inbox=True, share=True):
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.73】（第 62 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.74】第 69–73 行
+------------------------------------------------------------------------------
+69 |     application = [('label', Str('RhythmDesk')), ('icon', Ref(APP_ICON))]
+70 |     if share:
+71 |         application.append(('name', Str('.App')))
+72 |         activities.append(('provider', [('name', Str('.SharedFiles')), ('exported', False),
+73 |                                         ('authorities', Str(SHARED_AUTHORITY)), ('grantUriPermissions', True)], []))
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.73】第 66 行
+------------------------------------------------------------------------------
+66 |         ('application', [('label', Str('RhythmDesk')), ('icon', Ref(APP_ICON))], activities)])
+------------------------------------------------------------------------------
+【修改后 1.74】第 77 行
+------------------------------------------------------------------------------
+77 |         ('application', application, activities)])
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.73】第 143 行
+------------------------------------------------------------------------------
+143 |     """The pre-1.73 manifest: same pool order, only the original nine mapped names."""
+------------------------------------------------------------------------------
+【修改后 1.74】第 154 行
+------------------------------------------------------------------------------
+154 |     """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox) or 1.73 (with .Inbox)."""
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.73】第 145 行
+------------------------------------------------------------------------------
+145 |     saved, MAPPED = MAPPED, MAPPED[:9]
+------------------------------------------------------------------------------
+【修改后 1.74】第 156–160 行
+------------------------------------------------------------------------------
+156 |     layouts = {'1.72': (9, False), '1.73': (13, True)}
+157 |     if version not in layouts:
+158 |         raise SystemExit(f'OLD_VERSION must be one of {", ".join(layouts)}')
+159 |     mapped, inbox = layouts[version]
+160 |     saved, MAPPED = MAPPED, MAPPED[:mapped]
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.73】第 147 行
+------------------------------------------------------------------------------
+147 |         return encode(manifest(version, inbox=False))
+------------------------------------------------------------------------------
+【修改后 1.74】第 162 行
+------------------------------------------------------------------------------
+162 |         return encode(manifest(version, inbox=inbox, share=False))
+------------------------------------------------------------------------------
+
+■ tools/build_inbox.py
+
+build_inbox.py
+【修改前 1.73】第 1 行
+------------------------------------------------------------------------------
+1 | """Compile the 1.73 receiving activity (android/shell/src/org/rhythmdesk/app/Inbox.java) into classes2.dex.
+------------------------------------------------------------------------------
+【修改后 1.74】第 1–2 行
+------------------------------------------------------------------------------
+1 | """Compile the Android shell classes in android/shell/src into classes2.dex: the receiving activity Inbox (1.73)
+2 | and the share bridge App, Share and SharedFiles (1.74).
+------------------------------------------------------------------------------
+
+build_inbox.py
+【修改前 1.73】第 9–10 行
+------------------------------------------------------------------------------
+ 9 | The APK's own classes.dex (the editor activity Main and its WebChromeClient) is not rebuilt: the receiver
+10 | is a separate class in a second dex file, which Android 8+ (minSdk 26) loads together with the first.
+------------------------------------------------------------------------------
+【修改后 1.74】第 10–11 行
+------------------------------------------------------------------------------
+10 | The APK's own classes.dex (the editor activity Main and its WebChromeClient) is not rebuilt: these classes
+11 | are in a second dex file, which Android 8+ (minSdk 26) loads together with the first.
+------------------------------------------------------------------------------
+
+■ android/source/app.js：版本号（功能修改之外的差异）
+
+app.js
+【修改前 1.73】第 1176–1177 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1176 |   const data={version:'1.73',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1177 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.73.json');
+------------------------------------------------------------------------------
+【修改后 1.74】第 1176–1177 行
+------------------------------------------------------------------------------
+1176 |   const data={version:'1.74',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1177 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.74.json');
+------------------------------------------------------------------------------
+
+■ 安卓 assets/index.html：版本号与日期（功能修改之外的差异）
+
+assets/index.html
+【修改前 1.73】第 458 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.73 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.74】第 458 行
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.74 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.73】第 871 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+871 |       <p><small>适用版本 1.73 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.74】第 871 行
+------------------------------------------------------------------------------
+871 |       <p><small>适用版本 1.74 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.73】第 972 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+972 |       <p><small>For version 1.73 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.74】第 972 行
+------------------------------------------------------------------------------
+972 |       <p><small>For version 1.74 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.73】第 1077 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1077 |     <p><span data-i18n="browse.release">版本</span> 1.73 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.74】第 1077 行
+------------------------------------------------------------------------------
+1077 |     <p><span data-i18n="browse.release">版本</span> 1.74 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.73】第 5551–5552 行（1.74 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+5551 |   const data={version:'1.73',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5552 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.73.json');
+------------------------------------------------------------------------------
+【修改后 1.74】第 5551–5552 行
+------------------------------------------------------------------------------
+5551 |   const data={version:'1.74',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5552 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.74.json');
+------------------------------------------------------------------------------
+
+■ 安卓 AndroidManifest.xml（二进制 Android XML；下面是解码后的文字形式，属性按文件中的顺序）
+
+AndroidManifest.xml
+【修改前 1.73】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="173" android:versionName="1.73">
+------------------------------------------------------------------------------
+【修改后 1.74】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="174" android:versionName="1.74">
+------------------------------------------------------------------------------
+
+AndroidManifest.xml
+【修改前 1.73】第 3 行
+------------------------------------------------------------------------------
+3 |   <application android:label="RhythmDesk" android:icon="@0x7f010000（App 图标，resources.arsc 中，未改）">
+------------------------------------------------------------------------------
+【修改后 1.74】第 3 行
+------------------------------------------------------------------------------
+3 |   <application android:label="RhythmDesk" android:icon="@0x7f010000（App 图标，resources.arsc 中，未改）" android:name=".App">
+------------------------------------------------------------------------------
+
+AndroidManifest.xml
+【修改前 1.73】（第 33 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.74】第 34 行
+------------------------------------------------------------------------------
+34 |     <provider android:name=".SharedFiles" android:exported="false" android:authorities="org.rhythmdesk.app.shared" android:grantUriPermissions="true" />
+------------------------------------------------------------------------------
+
+【1.74 清单全文（解码）】
+------------------------------------------------------------------------------
+ 1 | <manifest package="org.rhythmdesk.app" android:versionCode="174" android:versionName="1.74">
+ 2 |   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+ 3 |   <application android:label="RhythmDesk" android:icon="@0x7f010000（App 图标，resources.arsc 中，未改）" android:name=".App">
+ 4 |     <activity android:name=".Main" android:exported="true" android:configChanges="0x4a0">
+ 5 |       <intent-filter>
+ 6 |         <action android:name="android.intent.action.MAIN" />
+ 7 |         <category android:name="android.intent.category.LAUNCHER" />
+ 8 |       </intent-filter>
+ 9 |     </activity>
+10 |     <activity android:theme="@android:style/Theme.Translucent.NoTitleBar" android:name=".Inbox" android:exported="true" android:excludeFromRecents="true" android:configChanges="0x4a0" android:noHistory="true">
+11 |       <intent-filter>
+12 |         <action android:name="android.intent.action.VIEW" />
+13 |         <category android:name="android.intent.category.DEFAULT" />
+14 |         <data android:mimeType="application/json" />
+15 |         <data android:mimeType="text/json" />
+16 |         <data android:mimeType="application/octet-stream" />
+17 |         <data android:mimeType="text/plain" />
+18 |       </intent-filter>
+19 |       <intent-filter>
+20 |         <action android:name="android.intent.action.SEND" />
+21 |         <category android:name="android.intent.category.DEFAULT" />
+22 |         <data android:mimeType="application/json" />
+23 |         <data android:mimeType="text/json" />
+24 |         <data android:mimeType="application/octet-stream" />
+25 |       </intent-filter>
+26 |       <intent-filter>
+27 |         <action android:name="android.intent.action.SEND_MULTIPLE" />
+28 |         <category android:name="android.intent.category.DEFAULT" />
+29 |         <data android:mimeType="application/json" />
+30 |         <data android:mimeType="text/json" />
+31 |         <data android:mimeType="application/octet-stream" />
+32 |       </intent-filter>
+33 |     </activity>
+34 |     <provider android:name=".SharedFiles" android:exported="false" android:authorities="org.rhythmdesk.app.shared" android:grantUriPermissions="true" />
+35 |   </application>
+36 | </manifest>
+------------------------------------------------------------------------------
+
+■ 安卓 APK 的条目
+------------------------------------------------------------------------------
+修改前 1.73：21 个条目，classes2.dex 只含接收界面（Inbox 及其内部类，8704 字节）。
+修改后 1.74：21 个条目。AndroidManifest.xml、assets/index.html、classes2.dex 内容改变（classes2.dex 18044 字节，含 Inbox、App、Share、SharedFiles
+             及其内部类，重复编译结果相同）；其余 18 个条目（含 classes.dex、resources.arsc）与 1.73 逐字节相同。签名证书不变。
+------------------------------------------------------------------------------
+
+■ 新增文件（修改前不存在）
+  android/shell/src/org/rhythmdesk/app/App.java  —— 给 Main 的 WebView 加上分享接口，全文见附录 O。
+  android/shell/src/org/rhythmdesk/app/Share.java  —— JavaScript 接口 rhythmDeskShare，打开系统分享面板，全文见附录 P。
+  android/shell/src/org/rhythmdesk/app/SharedFiles.java  —— 只读提供分享文件的 ContentProvider，全文见附录 Q。
+  android/shell/test/org/rhythmdesk/app/SharedFilesTest.java  —— SharedFiles 的命名与路径检查（电脑上的 Java），全文见附录 R。
+  RhythmDesk-Win11/source/tests/editor174.e2e.cjs  —— 1.74 的 Playwright 测试，全文见附录 N。
+  tools/patch174.py。
+  playback173.cjs、tempo173.cjs 改名为 playback174.cjs、tempo174.cjs，内容未变（因此上面没有列出）。
+  android/shell/src/org/rhythmdesk/app/Inbox.java、android/source/bridge.js 本轮未改。
+
+■ 本轮开发中的注意点
+  · 接口出现的时机：addJavascriptInterface 加入的对象在下一次载入页面时出现。App 在 Main.onCreate 刚结束时加入，此时 Main 已调用 loadDataWithBaseURL，
+    但页面要等主线程处理后面的消息才真正载入，所以页面能看到接口。这是按 WebView 的工作方式推断的，没有在真机上验证；
+    万一某些机型上页面没有接口，「分享鼓谱…」会像 1.73 一样保存文件，不会出错。
+  · App 只在 Main 的界面里找第一个 WebView（Main 只有一个）。以后若能重新编译外壳，可直接在 Main 中 addJavascriptInterface(new Share(this), …) 并删去 App。
+  · Main 的 WebView 若打开外部网页，该网页也能调用 rhythmDeskShare.share()，效果只是弹出系统分享面板，由用户决定是否发送，与浏览器的网页分享接口相当。
+  · 分享面板里不会出现 RhythmDesk 自己（排除了 Inbox）。微信等应用收到后显示为文件；对方点文件 →「用其他应用打开」→ RhythmDesk 即可导入。
+  · 清单新增 application 的 android:name 与 provider；android_manifest.py 仍能逐字节重建 1.72 和 1.73 的清单（OLD_VERSION 参数）。
+
+==============================================================================
+十七、后续开发建议
 ==============================================================================
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
   · 安卓专用代码在 android/source/（app.js、说明书条目、保存桥接）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理；
     改动安卓 app.js 时同步更新 android/source/app.js。
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
+  · 1.74 需在安卓真机上验收：覆盖安装 1.73 后，在谱库卡片菜单和编辑器「⋯」菜单点「分享鼓谱…」，应出现系统分享面板（其中没有 RhythmDesk 自己）；
+    分别发到微信、QQ、邮件，确认对方收到的文件名和内容，并用对方手机上的 RhythmDesk 打开。若点了只出现保存窗口，说明页面没有拿到 rhythmDeskShare
+    （见第十六节注意点），需改为更早加入接口，或加入后重新载入页面。
   · 1.73 需在安卓真机上验收：覆盖安装 1.72 后桌面图标照常打开；在微信、QQ、文件管理中对 .rhythm.json 文件「用其他应用打开」和「分享」各试一次，
     编辑器开着和关着两种情况都试；一次分享多个文件；分享不是鼓谱的文件应只提示。列表里没有 RhythmDesk 时检查该应用给文件标的 MIME 类型；
     选择后编辑器打开但没有鼓谱时，检查两个 WebView 是否共用存储（见第十五节注意点）。
@@ -12843,7 +13551,7 @@ AndroidManifest.xml
 ------------------------------------------------------------------------------
 
 ==============================================================================
-附录 L：新增工具 android_manifest.py（1.73）
+附录 L：新增工具 android_manifest.py（1.73 的全文；1.74 的改动见第十六节）
 ==============================================================================
 文件：tools/android_manifest.py
 ------------------------------------------------------------------------------
@@ -13011,7 +13719,7 @@ AndroidManifest.xml
 ------------------------------------------------------------------------------
 
 ==============================================================================
-附录 M：新增工具 build_inbox.py（1.73）
+附录 M：新增工具 build_inbox.py（1.73 的全文；1.74 的改动见第十六节）
 ==============================================================================
 文件：tools/build_inbox.py
 ------------------------------------------------------------------------------
@@ -13049,4 +13757,636 @@ AndroidManifest.xml
 32 | 
 33 | if __name__ == '__main__':
 34 |     build(*sys.argv[1:5])
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 N：新增测试 editor174.e2e.cjs（1.74）
+==============================================================================
+文件：RhythmDesk-Win11/source/tests/editor174.e2e.cjs
+------------------------------------------------------------------------------
+  1 | // 1.74 checks in a real Chromium page (Playwright): Share Rhythm… on Android opens the system share sheet.
+  2 | // The Android page is served at its real origin (https://rhythmdesk.invalid/) with a stand-in for the shell's
+  3 | // JavaScript interface rhythmDeskShare (android/shell/src/org/rhythmdesk/app/Share.java: share(name, text,
+  4 | // title) returns true once the share sheet opens). Checked, from the editor's ⋯ menu and from a library card:
+  5 | // the bridge gets the score file name, the portable score text (the same text the save fallback writes) and the
+  6 | // share-sheet title in the current language, and nothing is saved; when the bridge reports false, throws, or is
+  7 | // missing (an older shell), the file is saved as before and the page says so.
+  8 | // Pages without the bridge (Windows 11, iPhone offline): Share Rhythm… still saves the file as before.
+  9 | // Run:
+ 10 | //   node editor174.e2e.cjs ../../RhythmDesk.html ../../../android/index.html
+ 11 | const assert = require('node:assert/strict');
+ 12 | const fs = require('node:fs');
+ 13 | const path = require('node:path');
+ 14 | const {chromium} = require('playwright');
+ 15 | 
+ 16 | const ORIGIN = 'https://rhythmdesk.invalid/';
+ 17 | const TITLE = '分享 测试 ✓';
+ 18 | 
+ 19 | async function shareFrom(page, where) {
+ 20 |   if (where === 'card') {
+ 21 |     await page.evaluate(() => showBrowser());
+ 22 |     const card = page.locator('.rhythm-card', {hasText: '分享 测试'}).first();
+ 23 |     await card.click({button: 'right'});
+ 24 |   } else {
+ 25 |     await page.evaluate(() => { if (browsing) openDocument(activeId); });
+ 26 |     await page.click('#more');
+ 27 |   }
+ 28 |   const label = await page.evaluate(() => t('share.menu'));
+ 29 |   await page.locator('#menu button', {hasText: label}).click();
+ 30 | }
+ 31 | 
+ 32 | async function newScore(page) {
+ 33 |   await page.evaluate(title => {
+ 34 |     const project = demoProject();
+ 35 |     project.title = title;
+ 36 |     openNewScore(project, '');
+ 37 |   }, TITLE);
+ 38 |   await page.waitForFunction(title => doc?.title === title, TITLE);
+ 39 | }
+ 40 | 
+ 41 | async function androidChecks(browser, file) {
+ 42 |   const html = fs.readFileSync(file, 'utf8');
+ 43 |   const context = await browser.newContext({viewport: {width: 412, height: 860}, hasTouch: true, isMobile: true, locale: 'zh-CN'});
+ 44 |   await context.route('**/*', route => route.request().url() === ORIGIN
+ 45 |     ? route.fulfill({contentType: 'text/html; charset=utf-8', body: html}) : route.abort());
+ 46 |   const errors = [];
+ 47 |   const open = async withBridge => {
+ 48 |     const page = await context.newPage();
+ 49 |     page.on('pageerror', error => errors.push(error.message));
+ 50 |     page.dialogs = [];
+ 51 |     page.on('dialog', dialog => { page.dialogs.push({type: dialog.type(), message: dialog.message(), value: dialog.defaultValue()}); dialog.dismiss(); });
+ 52 |     if (withBridge) await page.addInitScript(() => {
+ 53 |       // What the shell's Share object does, as seen from the page.
+ 54 |       window.shareCalls = [];
+ 55 |       window.shareResult = true;
+ 56 |       window.rhythmDeskShare = {
+ 57 |         share(name, text, title) {
+ 58 |           window.shareCalls.push({name, text, title});
+ 59 |           if (window.shareResult === 'throw') throw new Error('Java exception');
+ 60 |           return window.shareResult;
+ 61 |         }
+ 62 |       };
+ 63 |     });
+ 64 |     await page.goto(ORIGIN);
+ 65 |     await page.waitForSelector('#rhythmGrid');
+ 66 |     return page;
+ 67 |   };
+ 68 | 
+ 69 |   const page = await open(true);
+ 70 |   await newScore(page);
+ 71 |   const expectedName = await page.evaluate(() => safeFileName(doc.title) + '.rhythm.json');
+ 72 |   assert(expectedName.startsWith('分享') && expectedName.endsWith('.rhythm.json'), expectedName);
+ 73 |   await page.evaluate(() => { el.status.textContent = ''; });
+ 74 | 
+ 75 |   // 1. The editor's ⋯ menu.
+ 76 |   await shareFrom(page, 'more');
+ 77 |   let calls = await page.evaluate(() => window.shareCalls);
+ 78 |   assert.equal(calls.length, 1, 'the bridge is called once');
+ 79 |   assert.equal(calls[0].name, expectedName);
+ 80 |   assert.equal(calls[0].title, '分享鼓谱', 'share-sheet title in Chinese');
+ 81 |   const shared = JSON.parse(calls[0].text);
+ 82 |   assert.equal(shared.title, TITLE);
+ 83 |   assert(shared.tracks.every(track => !('preset' in track)), 'the portable file carries no preset links');
+ 84 |   assert.equal(await page.evaluate(text => readProject(JSON.parse(text)).tracks.length, calls[0].text),
+ 85 |     await page.evaluate(() => doc.tracks.length), 'the shared file opens as the same score');
+ 86 |   assert.deepEqual(page.dialogs, [], 'nothing is saved');
+ 87 |   assert.equal(await page.evaluate(() => el.status.textContent), '', 'no "send the file yourself" message');
+ 88 | 
+ 89 |   // 2. A library card's menu shares the saved or draft score the same way.
+ 90 |   await shareFrom(page, 'card');
+ 91 |   calls = await page.evaluate(() => window.shareCalls);
+ 92 |   assert.equal(calls.length, 2);
+ 93 |   assert.equal(calls[1].name, expectedName);
+ 94 |   assert.equal(JSON.parse(calls[1].text).title, TITLE);
+ 95 |   assert.deepEqual(page.dialogs, []);
+ 96 | 
+ 97 |   // 3. The bridge cannot open the sheet: the file is saved instead, with the same text.
+ 98 |   for (const result of [false, 'throw']) {
+ 99 |     await page.evaluate(result => {
+100 |       window.shareResult = result;
+101 |       window.saved = null;
+102 |       el.status.textContent = '';
+103 |       const original = globalThis.rhythmDeskDownload;
+104 |       globalThis.rhythmDeskDownload = async (blob, name) => {
+105 |         window.saved = {name, text: await blob.text()};
+106 |         globalThis.rhythmDeskDownload = original;
+107 |         return original(blob, name);    // the real save bridge: asks the shell with prompt('rhythmdesk-save')
+108 |       };
+109 |     }, result);
+110 |     await shareFrom(page, 'more');
+111 |     await page.waitForFunction(() => window.saved);
+112 |     const saved = await page.evaluate(() => window.saved);
+113 |     calls = await page.evaluate(() => window.shareCalls);
+114 |     assert.equal(saved.name, expectedName);
+115 |     assert.equal(saved.text, calls.at(-1).text, 'the saved file is the file that would have been shared');
+116 |     assert.equal(await page.evaluate(() => el.status.textContent), '请将鼓谱文件发给对方，并在 RhythmDesk 中导入。');
+117 |     assert.deepEqual(page.dialogs.at(-1), {type: 'prompt', message: 'rhythmdesk-save', value: expectedName});
+118 |   }
+119 | 
+120 |   // 4. English: the share sheet is titled in English.
+121 |   await page.evaluate(() => { window.shareResult = true; switchLanguage(); });
+122 |   await shareFrom(page, 'more');
+123 |   calls = await page.evaluate(() => window.shareCalls);
+124 |   assert.equal(calls.at(-1).title, 'Share score');
+125 |   await page.evaluate(() => switchLanguage());
+126 |   await page.close();
+127 | 
+128 |   // 5. An older shell without the bridge: the file is saved as before 1.74.
+129 |   const old = await open(false);
+130 |   await newScore(old);
+131 |   assert.equal(await old.evaluate(() => typeof globalThis.rhythmDeskShare), 'undefined');
+132 |   await shareFrom(old, 'more');
+133 |   await old.waitForFunction(() => el.status.textContent === '请将鼓谱文件发给对方，并在 RhythmDesk 中导入。');
+134 |   assert.deepEqual(old.dialogs.at(-1), {type: 'prompt', message: 'rhythmdesk-save', value: expectedName});
+135 |   await old.close();
+136 |   assert.deepEqual(errors, [], 'no page errors');
+137 |   await context.close();
+138 | }
+139 | 
+140 | // Pages without the Android shell: Share Rhythm… saves the file as before.
+141 | async function plainChecks(browser, file) {
+142 |   const context = await browser.newContext({locale: 'zh-CN', acceptDownloads: true});
+143 |   const page = await context.newPage();
+144 |   const errors = [];
+145 |   page.on('pageerror', error => errors.push(error.message));
+146 |   // The name the page asks for (a file:// page's blob download is saved as "download" by Chromium).
+147 |   await page.addInitScript(() => {
+148 |     window.downloadNames = [];
+149 |     const click = HTMLAnchorElement.prototype.click;
+150 |     HTMLAnchorElement.prototype.click = function () { if (this.download) window.downloadNames.push(this.download); return click.call(this); };
+151 |   });
+152 |   await page.goto('file://' + path.resolve(file));
+153 |   await page.waitForSelector('#rhythmGrid');
+154 |   assert.equal(await page.evaluate(() => typeof globalThis.rhythmDeskShare), 'undefined');
+155 |   await newScore(page);
+156 |   if (await page.evaluate(() => Boolean(navigator.canShare))) throw new Error('this browser has a share sheet; run headless Chromium on Linux');
+157 |   const download = page.waitForEvent('download');
+158 |   await shareFrom(page, 'more');
+159 |   const saved = await download;
+160 |   assert.deepEqual(await page.evaluate(() => window.downloadNames), [await page.evaluate(() => safeFileName(doc.title) + '.rhythm.json')]);
+161 |   assert.equal(JSON.parse(fs.readFileSync(await saved.path(), 'utf8')).title, TITLE);
+162 |   await page.waitForFunction(() => el.status.textContent === '请将鼓谱文件发给对方，并在 RhythmDesk 中导入。');
+163 |   assert.deepEqual(errors, []);
+164 |   await context.close();
+165 | }
+166 | 
+167 | (async () => {
+168 |   const args = process.argv.slice(2);
+169 |   if (!args.length) throw new Error('usage: node editor174.e2e.cjs PAGE.html …');
+170 |   const browser = await chromium.launch();
+171 |   try {
+172 |     for (const file of args) {
+173 |       const android = fs.readFileSync(file, 'utf8').includes('globalThis.rhythmDeskAndroid = true');
+174 |       if (android) await androidChecks(browser, file);
+175 |       else await plainChecks(browser, file);
+176 |       console.log(`  PASS ${android ? 'share sheet through the Android shell, and the save fallback' : 'share saves the file'}: ${path.resolve(file)}`);
+177 |     }
+178 |   } finally { await browser.close(); }
+179 |   console.log('PASS 1.74 checks on ' + args.length + ' page(s).');
+180 | })().catch(error => { console.error(error); process.exitCode = 1; });
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 O：新增 App.java（1.74）
+==============================================================================
+文件：android/shell/src/org/rhythmdesk/app/App.java
+------------------------------------------------------------------------------
+ 1 | package org.rhythmdesk.app;
+ 2 | 
+ 3 | import android.app.Activity;
+ 4 | import android.app.Application;
+ 5 | import android.os.Bundle;
+ 6 | import android.view.View;
+ 7 | import android.view.ViewGroup;
+ 8 | import android.webkit.WebView;
+ 9 | 
+10 | import java.util.Collections;
+11 | import java.util.Set;
+12 | import java.util.WeakHashMap;
+13 | 
+14 | /**
+15 |  * 1.74: lets the editor page share a score with other apps (see Share).
+16 |  *
+17 |  * The editor activity (Main, in classes.dex) is not changed. As soon as Main has built its WebView, this
+18 |  * Application adds the JavaScript interface rhythmDeskShare to it. That happens before the editor page has
+19 |  * been loaded into the WebView (right after Main.onCreate on Android 10+, in onStart on Android 8 and 9, both
+20 |  * in the same main-thread step as onCreate), so the page finds the interface when it starts. If it is ever
+21 |  * missing, the page saves the file instead, as before 1.74.
+22 |  */
+23 | public final class App extends Application {
+24 |     static final String MAIN = "org.rhythmdesk.app.Main";
+25 | 
+26 |     private final Set<WebView> attached = Collections.newSetFromMap(new WeakHashMap<WebView, Boolean>());
+27 | 
+28 |     @Override
+29 |     public void onCreate() {
+30 |         super.onCreate();
+31 |         registerActivityLifecycleCallbacks(new Hook());
+32 |     }
+33 | 
+34 |     void attach(Activity activity) {
+35 |         if (!MAIN.equals(activity.getClass().getName()) || activity.getWindow() == null) return;
+36 |         WebView view = find(activity.getWindow().getDecorView());
+37 |         if (view == null || !attached.add(view)) return;
+38 |         view.addJavascriptInterface(new Share(activity), Share.NAME);
+39 |     }
+40 | 
+41 |     /** The first WebView in a view tree (Main has one, below its title bar). */
+42 |     static WebView find(View view) {
+43 |         if (view instanceof WebView) return (WebView) view;
+44 |         if (view instanceof ViewGroup) {
+45 |             ViewGroup group = (ViewGroup) view;
+46 |             for (int i = 0; i < group.getChildCount(); i++) {
+47 |                 WebView found = find(group.getChildAt(i));
+48 |                 if (found != null) return found;
+49 |             }
+50 |         }
+51 |         return null;
+52 |     }
+53 | 
+54 |     private final class Hook implements ActivityLifecycleCallbacks {
+55 |         @Override
+56 |         public void onActivityPostCreated(Activity activity, Bundle state) {   // Android 10 and later
+57 |             attach(activity);
+58 |         }
+59 | 
+60 |         @Override
+61 |         public void onActivityStarted(Activity activity) {                     // Android 8 and 9
+62 |             attach(activity);
+63 |         }
+64 | 
+65 |         @Override
+66 |         public void onActivityCreated(Activity activity, Bundle state) {
+67 |         }
+68 | 
+69 |         @Override
+70 |         public void onActivityResumed(Activity activity) {
+71 |         }
+72 | 
+73 |         @Override
+74 |         public void onActivityPaused(Activity activity) {
+75 |         }
+76 | 
+77 |         @Override
+78 |         public void onActivityStopped(Activity activity) {
+79 |         }
+80 | 
+81 |         @Override
+82 |         public void onActivitySaveInstanceState(Activity activity, Bundle state) {
+83 |         }
+84 | 
+85 |         @Override
+86 |         public void onActivityDestroyed(Activity activity) {
+87 |         }
+88 |     }
+89 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 P：新增 Share.java（1.74）
+==============================================================================
+文件：android/shell/src/org/rhythmdesk/app/Share.java
+------------------------------------------------------------------------------
+ 1 | package org.rhythmdesk.app;
+ 2 | 
+ 3 | import android.app.Activity;
+ 4 | import android.content.ClipData;
+ 5 | import android.content.ComponentName;
+ 6 | import android.content.Intent;
+ 7 | import android.net.Uri;
+ 8 | import android.webkit.JavascriptInterface;
+ 9 | 
+10 | import java.io.IOException;
+11 | import java.util.concurrent.CountDownLatch;
+12 | import java.util.concurrent.TimeUnit;
+13 | import java.util.concurrent.atomic.AtomicBoolean;
+14 | import java.util.concurrent.atomic.AtomicInteger;
+15 | 
+16 | /**
+17 |  * 1.74: the JavaScript interface rhythmDeskShare of the editor page (App adds it to Main's WebView).
+18 |  *
+19 |  * share(name, text, title) writes the score file into the app's cache and opens the system share sheet
+20 |  * (ACTION_SEND with the file, read through SharedFiles), so the user can send it to a chat app, email,
+21 |  * a cloud drive and so on. The receiving app may read only that file. It returns true once the share sheet
+22 |  * is opening, and false when the file could not be written or the sheet could not be opened, so the page can
+23 |  * save the file instead.
+24 |  */
+25 | final class Share {
+26 |     static final String NAME = "rhythmDeskShare";
+27 |     static final String TYPE = "application/json";
+28 |     static final int MAX_CHARS = 32 * 1024 * 1024;          // the page's scores are far smaller
+29 |     static final long KEEP_MS = 24L * 60 * 60 * 1000;      // shared copies older than a day are deleted
+30 |     static final long OPEN_TIMEOUT_MS = 5000;
+31 | 
+32 |     private static final int WAITING = 0, OPENING = 1, ABANDONED = 2;
+33 | 
+34 |     private final Activity activity;
+35 | 
+36 |     Share(Activity activity) {
+37 |         this.activity = activity;
+38 |     }
+39 | 
+40 |     /** Called by the page on the WebView's bridge thread; the share sheet opens on the main thread. */
+41 |     @JavascriptInterface
+42 |     public boolean share(String name, String text, String title) {
+43 |         if (text == null || text.length() > MAX_CHARS) return false;
+44 |         final Uri uri;
+45 |         try {
+46 |             uri = SharedFiles.write(activity, name, text);
+47 |         } catch (IOException | RuntimeException error) {
+48 |             return false;
+49 |         }
+50 |         Intent send = new Intent(Intent.ACTION_SEND);
+51 |         send.setType(TYPE);
+52 |         send.putExtra(Intent.EXTRA_STREAM, uri);
+53 |         send.setClipData(new ClipData(uri.getLastPathSegment(), new String[] {TYPE}, new ClipData.Item(uri)));
+54 |         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+55 |         final Intent chooser = Intent.createChooser(send, title == null || title.isEmpty() ? null : title);
+56 |         // RhythmDesk itself accepts score files (Inbox); sending a score to itself is not useful.
+57 |         chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] {new ComponentName(activity, Inbox.class)});
+58 | 
+59 |         final AtomicInteger state = new AtomicInteger(WAITING);
+60 |         final AtomicBoolean opened = new AtomicBoolean();
+61 |         final CountDownLatch done = new CountDownLatch(1);
+62 |         activity.runOnUiThread(new Runnable() {
+63 |             @Override
+64 |             public void run() {
+65 |                 try {
+66 |                     if (!state.compareAndSet(WAITING, OPENING) || activity.isFinishing()) return;
+67 |                     activity.startActivity(chooser);
+68 |                     opened.set(true);
+69 |                 } catch (RuntimeException error) {
+70 |                     opened.set(false);
+71 |                 } finally {
+72 |                     done.countDown();
+73 |                 }
+74 |             }
+75 |         });
+76 |         try {
+77 |             if (!done.await(OPEN_TIMEOUT_MS, TimeUnit.MILLISECONDS) && state.compareAndSet(WAITING, ABANDONED)) {
+78 |                 return false;   // the main thread did not get to it: the page saves the file instead
+79 |             }
+80 |             done.await();       // the sheet is being opened right now
+81 |         } catch (InterruptedException error) {
+82 |             Thread.currentThread().interrupt();
+83 |             return state.compareAndSet(WAITING, ABANDONED) ? false : opened.get();
+84 |         }
+85 |         return opened.get();
+86 |     }
+87 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 Q：新增 SharedFiles.java（1.74）
+==============================================================================
+文件：android/shell/src/org/rhythmdesk/app/SharedFiles.java
+------------------------------------------------------------------------------
+  1 | package org.rhythmdesk.app;
+  2 | 
+  3 | import android.content.ContentProvider;
+  4 | import android.content.ContentValues;
+  5 | import android.content.Context;
+  6 | import android.database.Cursor;
+  7 | import android.database.MatrixCursor;
+  8 | import android.net.Uri;
+  9 | import android.os.ParcelFileDescriptor;
+ 10 | import android.provider.OpenableColumns;
+ 11 | 
+ 12 | import java.io.File;
+ 13 | import java.io.FileNotFoundException;
+ 14 | import java.io.FileOutputStream;
+ 15 | import java.io.IOException;
+ 16 | import java.io.OutputStream;
+ 17 | import java.nio.charset.StandardCharsets;
+ 18 | import java.util.ArrayList;
+ 19 | import java.util.List;
+ 20 | import java.util.UUID;
+ 21 | 
+ 22 | /**
+ 23 |  * 1.74: serves the score files RhythmDesk shares (see Share) to the app the user sends them to.
+ 24 |  *
+ 25 |  * Each shared file is cache/shared/ID/NAME, named content://org.rhythmdesk.app.shared/ID/NAME. The provider is
+ 26 |  * not exported: another app can read a file only with the read grant of the share intent, and only that file.
+ 27 |  * Nothing can be written. Copies older than a day are deleted at the next share.
+ 28 |  */
+ 29 | public final class SharedFiles extends ContentProvider {
+ 30 |     static final String AUTHORITY = "org.rhythmdesk.app.shared";
+ 31 |     static final String FOLDER = "shared";
+ 32 |     static final String DEFAULT_NAME = "score.rhythm.json";
+ 33 |     static final String SUFFIX = ".rhythm.json";
+ 34 |     static final int MAX_NAME_BYTES = 200;                 // file systems allow 255 bytes per name
+ 35 |     private static final String[] COLUMNS = {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
+ 36 | 
+ 37 |     /** Writes a score into a new share folder and returns its content URI. */
+ 38 |     static Uri write(Context context, String name, String text) throws IOException {
+ 39 |         File root = new File(context.getCacheDir(), FOLDER);
+ 40 |         clean(root, System.currentTimeMillis() - Share.KEEP_MS);
+ 41 |         String id = UUID.randomUUID().toString();
+ 42 |         File folder = new File(root, id);
+ 43 |         if (!folder.mkdirs()) throw new IOException("cannot create " + folder);
+ 44 |         String safe = safeName(name);
+ 45 |         try (OutputStream out = new FileOutputStream(new File(folder, safe))) {
+ 46 |             out.write(text.getBytes(StandardCharsets.UTF_8));
+ 47 |         }
+ 48 |         return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(id).appendPath(safe).build();
+ 49 |     }
+ 50 | 
+ 51 |     /** A file name that every file system accepts; keeps the .rhythm.json suffix when it has to shorten it. */
+ 52 |     static String safeName(String name) {
+ 53 |         String safe = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
+ 54 |         while (safe.startsWith(".")) safe = safe.substring(1);
+ 55 |         if (safe.isEmpty()) return DEFAULT_NAME;
+ 56 |         if (bytes(safe) <= MAX_NAME_BYTES) return safe;
+ 57 |         String suffix = safe.endsWith(SUFFIX) ? SUFFIX : "";
+ 58 |         String base = safe.substring(0, safe.length() - suffix.length());
+ 59 |         while (!base.isEmpty() && bytes(base + suffix) > MAX_NAME_BYTES) {
+ 60 |             base = base.substring(0, base.offsetByCodePoints(base.length(), -1));   // drop the last character
+ 61 |         }
+ 62 |         base = base.trim();
+ 63 |         return base.isEmpty() ? DEFAULT_NAME : base + suffix;
+ 64 |     }
+ 65 | 
+ 66 |     private static int bytes(String text) {
+ 67 |         return text.getBytes(StandardCharsets.UTF_8).length;
+ 68 |     }
+ 69 | 
+ 70 |     /** The shared file a URI's path names (ID/NAME), or null for anything else. */
+ 71 |     static File resolve(File root, List<String> segments) {
+ 72 |         if (segments == null || segments.size() != 2) return null;
+ 73 |         String id = segments.get(0), name = segments.get(1);
+ 74 |         if (!id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) return null;
+ 75 |         if (!name.equals(safeName(name)) || name.equals("..")) return null;
+ 76 |         File file = new File(new File(root, id), name);
+ 77 |         return file.isFile() ? file : null;
+ 78 |     }
+ 79 | 
+ 80 |     /** Deletes share folders last changed before the given time. */
+ 81 |     static void clean(File root, long before) {
+ 82 |         File[] folders = root.listFiles();
+ 83 |         if (folders == null) return;
+ 84 |         for (File folder : folders) {
+ 85 |             if (folder.lastModified() >= before) continue;
+ 86 |             File[] files = folder.listFiles();
+ 87 |             if (files != null) for (File file : files) file.delete();
+ 88 |             folder.delete();
+ 89 |         }
+ 90 |     }
+ 91 | 
+ 92 |     private File file(Uri uri) throws FileNotFoundException {
+ 93 |         Context context = getContext();
+ 94 |         File file = context == null ? null : resolve(new File(context.getCacheDir(), FOLDER), uri.getPathSegments());
+ 95 |         if (file == null) throw new FileNotFoundException(uri.toString());
+ 96 |         return file;
+ 97 |     }
+ 98 | 
+ 99 |     @Override
+100 |     public boolean onCreate() {
+101 |         return true;
+102 |     }
+103 | 
+104 |     @Override
+105 |     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+106 |         if (!"r".equals(mode)) throw new FileNotFoundException("read only: " + uri);
+107 |         return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY);
+108 |     }
+109 | 
+110 |     @Override
+111 |     public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
+112 |         File file;
+113 |         try {
+114 |             file = file(uri);
+115 |         } catch (FileNotFoundException error) {
+116 |             return null;
+117 |         }
+118 |         List<String> names = new ArrayList<>();
+119 |         List<Object> values = new ArrayList<>();
+120 |         for (String column : projection == null ? COLUMNS : projection) {
+121 |             if (OpenableColumns.DISPLAY_NAME.equals(column)) {
+122 |                 names.add(column);
+123 |                 values.add(file.getName());
+124 |             } else if (OpenableColumns.SIZE.equals(column)) {
+125 |                 names.add(column);
+126 |                 values.add(file.length());
+127 |             }
+128 |         }
+129 |         MatrixCursor cursor = new MatrixCursor(names.toArray(new String[0]), 1);
+130 |         cursor.addRow(values.toArray());
+131 |         return cursor;
+132 |     }
+133 | 
+134 |     @Override
+135 |     public String getType(Uri uri) {
+136 |         return Share.TYPE;
+137 |     }
+138 | 
+139 |     @Override
+140 |     public Uri insert(Uri uri, ContentValues values) {
+141 |         throw new UnsupportedOperationException("read only");
+142 |     }
+143 | 
+144 |     @Override
+145 |     public int delete(Uri uri, String selection, String[] selectionArgs) {
+146 |         return 0;
+147 |     }
+148 | 
+149 |     @Override
+150 |     public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
+151 |         return 0;
+152 |     }
+153 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 R：新增测试 SharedFilesTest.java（1.74）
+==============================================================================
+文件：android/shell/test/org/rhythmdesk/app/SharedFilesTest.java
+------------------------------------------------------------------------------
+ 1 | package org.rhythmdesk.app;
+ 2 | 
+ 3 | import java.io.File;
+ 4 | import java.io.IOException;
+ 5 | import java.nio.charset.StandardCharsets;
+ 6 | import java.nio.file.Files;
+ 7 | import java.util.Arrays;
+ 8 | import java.util.UUID;
+ 9 | 
+10 | /**
+11 |  * 1.74: checks the parts of SharedFiles that decide which file another app may read. They use only java.*,
+12 |  * so they run on a desktop JVM with android.jar on the class path (the Android classes are only loaded):
+13 |  *
+14 |  *   javac -d out -cp android.jar android/shell/src/org/rhythmdesk/app/*.java android/shell/test/org/rhythmdesk/app/SharedFilesTest.java
+15 |  *   LC_ALL=C.UTF-8 java -cp out:android.jar org.rhythmdesk.app.SharedFilesTest   (Android names files in UTF-8)
+16 |  */
+17 | public final class SharedFilesTest {
+18 |     private static int checks;
+19 | 
+20 |     private static void check(boolean ok, String what) {
+21 |         checks++;
+22 |         if (!ok) throw new AssertionError(what);
+23 |     }
+24 | 
+25 |     private static void name(String input, String expected) {
+26 |         String safe = SharedFiles.safeName(input);
+27 |         check(safe.equals(expected), "safeName(" + input + ") = " + safe + ", expected " + expected);
+28 |         check(SharedFiles.safeName(safe).equals(safe), "safeName is stable for " + safe);
+29 |     }
+30 | 
+31 |     public static void main(String[] args) throws IOException {
+32 |         name("鼓谱 A.rhythm.json", "鼓谱 A.rhythm.json");
+33 |         name("a/b\\c:d*e?f\"g<h>i|j.rhythm.json", "a_b_c_d_e_f_g_h_i_j.rhythm.json");
+34 |         name("tab\there\u0000.rhythm.json", "tab_here_.rhythm.json");
+35 |         name("..hidden.rhythm.json", "hidden.rhythm.json");
+36 |         name("  spaced  ", "spaced");
+37 |         name("", SharedFiles.DEFAULT_NAME);
+38 |         name(null, SharedFiles.DEFAULT_NAME);
+39 |         name("...", SharedFiles.DEFAULT_NAME);
+40 |         name("../../etc/passwd", "_.._etc_passwd");
+41 | 
+42 |         char[] han = new char[120];
+43 |         Arrays.fill(han, '鼓');                                   // 3 bytes each in UTF-8
+44 |         String long1 = SharedFiles.safeName(new String(han) + SharedFiles.SUFFIX);
+45 |         check(long1.getBytes(StandardCharsets.UTF_8).length <= SharedFiles.MAX_NAME_BYTES, "long name fits");
+46 |         check(long1.endsWith(SharedFiles.SUFFIX) && long1.startsWith("鼓鼓鼓"), "long name keeps its suffix: " + long1);
+47 |         check(SharedFiles.safeName(long1).equals(long1), "shortened name is stable");
+48 |         StringBuilder emoji = new StringBuilder();
+49 |         for (int i = 0; i < 80; i++) emoji.appendCodePoint(0x1F941);   // drum emoji, a surrogate pair
+50 |         String long2 = SharedFiles.safeName(emoji + SharedFiles.SUFFIX);
+51 |         check(long2.getBytes(StandardCharsets.UTF_8).length <= SharedFiles.MAX_NAME_BYTES, "emoji name fits");
+52 |         check(new String(long2.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8).equals(long2),
+53 |             "no character is cut in half");
+54 |         check(long2.endsWith(SharedFiles.SUFFIX), "emoji name keeps its suffix");
+55 |         char[] latin = new char[400];
+56 |         Arrays.fill(latin, 'x');
+57 |         String long3 = SharedFiles.safeName(new String(latin));
+58 |         check(long3.length() == SharedFiles.MAX_NAME_BYTES, "a name without the suffix is cut to the limit");
+59 | 
+60 |         File root = Files.createTempDirectory("shared").toFile();
+61 |         String id = UUID.randomUUID().toString();
+62 |         File folder = new File(root, id);
+63 |         check(folder.mkdirs(), "mkdirs");
+64 |         File score = new File(folder, "鼓谱 A.rhythm.json");
+65 |         Files.write(score.toPath(), "{}".getBytes(StandardCharsets.UTF_8));
+66 |         check(score.equals(SharedFiles.resolve(root, Arrays.asList(id, "鼓谱 A.rhythm.json"))), "a shared file resolves");
+67 |         check(SharedFiles.resolve(root, Arrays.asList(id, "other.rhythm.json")) == null, "a missing file does not");
+68 |         check(SharedFiles.resolve(root, Arrays.asList(id, "..")) == null, "..");
+69 |         check(SharedFiles.resolve(root, Arrays.asList(id, "../" + id + "/鼓谱 A.rhythm.json")) == null, "path in a name");
+70 |         check(SharedFiles.resolve(root, Arrays.asList("..", id)) == null, "parent as ID");
+71 |         check(SharedFiles.resolve(root, Arrays.asList(id.toUpperCase(), "鼓谱 A.rhythm.json")) == null, "ID format");
+72 |         check(SharedFiles.resolve(root, Arrays.asList(id)) == null, "one segment");
+73 |         check(SharedFiles.resolve(root, Arrays.asList(id, "鼓谱 A.rhythm.json", "x")) == null, "three segments");
+74 |         check(SharedFiles.resolve(root, null) == null, "no path");
+75 |         check(SharedFiles.resolve(root, Arrays.asList(id, "")) == null, "empty name");
+76 | 
+77 |         File old = new File(root, UUID.randomUUID().toString());
+78 |         check(old.mkdirs(), "mkdirs old");
+79 |         Files.write(new File(old, "old.rhythm.json").toPath(), "{}".getBytes(StandardCharsets.UTF_8));
+80 |         check(old.setLastModified(System.currentTimeMillis() - Share.KEEP_MS - 60000), "age the old folder");
+81 |         SharedFiles.clean(root, System.currentTimeMillis() - Share.KEEP_MS);
+82 |         check(!old.exists(), "a folder older than a day is deleted");
+83 |         check(score.isFile(), "a new share is kept");
+84 |         SharedFiles.clean(new File(root, "missing"), 0);
+85 |         check(score.delete() && folder.delete() && root.delete(), "clean up");
+86 |         System.out.println("PASS SharedFiles checks (" + checks + ").");
+87 |     }
+88 | }
 ------------------------------------------------------------------------------

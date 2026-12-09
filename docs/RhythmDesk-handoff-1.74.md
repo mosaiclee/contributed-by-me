@@ -1,12 +1,174 @@
-# Rhythm Desk 鼓谱工作台 1.73 开发接续记录
+# Rhythm Desk 鼓谱工作台 1.74 开发接续记录
+
+2026 年 12 月 9 日。1.74 在 1.73 上修改。
+
+内容：Android 版的「分享鼓谱…」直接打开系统分享面板，可以把鼓谱发到微信、QQ、邮件、网盘等应用。Win11 和 iPhone 版功能不变。
+
+1.73、1.72、1.71 和 1.70 的接续记录附在本文末尾。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.74.txt》第十六节。
+
+## 怎样使用
+
+1. 在谱库里长按鼓谱卡片，或在编辑器顶栏点「⋯」。
+2. 点「分享鼓谱…」。
+3. 系统分享面板打开，选择微信、QQ、邮件、网盘等应用，按那个应用的步骤发送。
+4. 对方收到 `.rhythm.json` 文件后，点文件 →「用其他应用打开」→ RhythmDesk，鼓谱就加入对方的谱库（1.73 的功能）。
+
+- 分享的文件与以前「分享」保存的文件相同：会尝试携带编号预设录音，超出采样预算时先请你确认。
+- 分享面板里不会出现 RhythmDesk 自己。
+- 分享面板打不开时，会像以前一样打开系统保存窗口，并提示「请将鼓谱文件发给对方，并在 RhythmDesk 中导入。」
+
+## 为什么以前不能直接分享
+
+- 页面用的网页分享接口（`navigator.share`）在安卓的 WebView 里不存在。
+- 原来的外壳 `classes.dex` 只给页面提供了保存窗口（`prompt('rhythmdesk-save', …)`），没有分享。
+- 所以 1.73 及以前，安卓 App 的「分享鼓谱…」只能保存文件，再让用户自己发送。
+
+## 安卓外壳的改动
+
+原来的 `classes.dex`（`Main` 和 `Chrome`）仍然没有修改、没有反汇编，与 1.73 逐字节相同。`classes2.dex` 新加三个类，源码在 `android/shell/src/org/rhythmdesk/app/`：
+
+- **`App`**（`Application` 子类，清单 `<application android:name=".App">`）：
+  - `Main` 建好界面后，在它的界面里找到 WebView，加上 JavaScript 接口 `rhythmDeskShare`。
+  - 加入的时机：Android 10 起在 `onActivityPostCreated`，Android 8、9 在 `onActivityStarted`。两者都在页面真正载入之前，所以页面一启动就能看到接口。
+- **`Share`**（接口 `rhythmDeskShare` 的实现）：`share(文件名, 文本, 标题)`：
+  - 把鼓谱写进 App 的缓存（`cache/shared/随机编号/文件名`）；
+  - 打开系统分享面板：`ACTION_SEND`，类型 `application/json`，附上文件，并临时允许接收的应用读取它；
+  - 面板标题由页面按当前语言传入（「分享鼓谱」／「Share score」）；排除 RhythmDesk 自己的接收界面；
+  - 面板开始打开时返回 `true`；写不进文件、面板打不开或主线程 5 秒内没处理时返回 `false`，页面就改为保存。
+- **`SharedFiles`**（`ContentProvider`，authority `org.rhythmdesk.app.shared`）：
+  - 不对外公开（`exported=false`），只读；其他应用只能凭分享时的临时授权读取那一个文件。
+  - 只接受「36 位编号/安全文件名」形式的路径，其他一律找不到。
+  - 提供文件名和大小（`DISPLAY_NAME`、`SIZE`），类型为 `application/json`。
+  - 文件名去掉不允许的字符，超过 200 字节时保留 `.rhythm.json` 后缀截短；超过一天的旧分享在下一次分享时删除。
+
+**清单**：`tools/android_manifest.py` 新增 `application` 的 `android:name=".App"` 和 `provider`。它仍能逐字节重建 1.72 和 1.73 的清单作核对。
+
+## 涉及的源码
+
+- **新增**：
+  - `android/shell/src/org/rhythmdesk/app/App.java`、`Share.java`、`SharedFiles.java`；
+  - `android/shell/test/org/rhythmdesk/app/SharedFilesTest.java`：在电脑的 Java 上检查文件名和路径的规则；
+  - `RhythmDesk-Win11/source/tests/editor174.e2e.cjs`：页面一侧的测试；
+  - `tools/patch174.py`。
+- **`source/ui/app.js`**（各平台共用）的 `shareScore()`：
+  - 有 `rhythmDeskShare` 时先用它分享；
+  - 返回 `false`、出错或没有这个接口（旧外壳）时，按原来的方式保存文件。
+- **`source/ui/i18n.js`**：新增 `share.chooser`（分享面板标题，中英文），并更新关于页「本版更新」。
+- **安卓说明书**：`android/source/guide-entries.json` 中「保存鼓谱／下载备份／分享」一条（中英文）改写了分享的说明。
+- **工具**：`tools/android_manifest.py`（新增 App 和 provider）、`tools/build_inbox.py`（说明文字；仍把 `android/shell/src` 编译成 `classes2.dex`）。
+- **未改**：`Inbox.java`、`android/source/bridge.js`。
+- 安卓页面仍有两条生成路径，两者逐字节相同：
+  - 用 `patch174.py` 直接修改 1.73 APK 页面；
+  - 用 `build_android_page.py` 从 1.74 源码重建。
+
+## 交付与签名
+
+| 平台 | 交付文件 |
+| --- | --- |
+| Android | `RhythmDesk-Android-1.74.apk`，包名 `org.rhythmdesk.app`，versionCode 174，versionName 1.74 |
+| Windows 11 | `RhythmDesk-Win11-1.74.zip`，保留目录结构解压，从 RhythmDesk.exe 启动 |
+| iPhone／电脑在线版 | `RhythmDesk-iPhone-Web-1.74.zip`，需上传到原托管站点（地址见 1.70 记录） |
+| iPhone／电脑离线单文件 | `RhythmDesk-iPhone-Offline-1.74.html`，已内嵌编辑器和音色 |
+| iPhone 主屏幕离线版 | `RhythmDesk-iPhone-Offline-PWA-1.74.zip`，从站点的「离线使用」进入，联网看到 1.74 离线校验完成后即可离线重开 |
+
+**托管站点**：这次没有部署。
+
+### 安卓包的生成与签名
+
+- **生成**：以 1.73 APK 为基础，替换 `assets/index.html`、`AndroidManifest.xml` 和 `classes2.dex`（18044 字节，含 Inbox、App、Share、SharedFiles），共 21 个条目。其余 18 个条目（包括 `classes.dex`）与 1.73 APK 逐字节相同。
+- **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
+- **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与之前各版相同，可直接覆盖安装。
+- **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
+
+### SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| RhythmDesk-Android-1.74.apk | `960c1bcf953ba4cbb09d356dab8603c6a4a544de03b062d543f39cc00d3afcea` |
+| RhythmDesk-Win11-1.74.zip | `e55ebd03b5beb0c248f6a98fb5f016ea89c9acf254c57d60247ff4a842410366` |
+| RhythmDesk-iPhone-Web-1.74.zip | `ce928a263afb9bc7e09474b3d7c977a6af5bb3c5f374c46a6ce199472cd56399` |
+| RhythmDesk-iPhone-Offline-1.74.html | `adae2294e7c5236555185e361e873ae5cbe043144ecb7a4e9bd01b29f41a8e2f` |
+| RhythmDesk-iPhone-Offline-PWA-1.74.zip | `8b60fd559f10ed6476f5f93cdb0906e311e52e295b62d37cc4792ea69cf7e842` |
+
+## 复测记录
+
+| 实际操作或检查 | 结果 |
+| --- | --- |
+| `build_inbox.py` 编译两次 | 结果相同；javac 开 `-Xlint:all -Werror` 无警告 |
+| `SharedFilesTest.java`：文件名清理与截短（含中文、表情符号）、路径解析（拒绝 `..`、多余路径段、错误编号、不存在的文件）、过期清理 | 41 项全部通过 |
+| `android_manifest.py` 重新编码 1.72 和 1.73 的清单 | 都与原文件逐字节相同 |
+| 解码 1.74 清单 | `application` 带 `android:name=".App"`；`provider` 的属性按资源 ID 排序；`.Main`、`.Inbox` 不变 |
+| 与 1.73 APK 逐条目对比 | 只有清单、页面和 `classes2.dex` 改变；`classes.dex` 不变 |
+| 签名校验（apksig、`verify_v2.py`） | 有效，证书与之前各版相同 |
+| Chromium 中在 `https://rhythmdesk.invalid/` 载入 APK 页面，模拟 `rhythmDeskShare`，从「⋯」菜单分享 | 接口收到文件名「分享 测试 ✓.rhythm.json」、能读回为同一鼓谱的文本、标题「分享鼓谱」；没有弹出保存窗口 |
+| 从谱库卡片菜单分享 | 同上 |
+| 接口返回 `false`、接口抛错 | 改为保存；保存的文本与要分享的文本相同；提示「请将鼓谱文件发给对方…」 |
+| 切换到英文后分享 | 标题为「Share score」 |
+| 没有接口（相当于 1.73 外壳） | 与 1.73 相同：保存文件 |
+| Win11 页面、iPhone 离线单文件分享 | 与 1.73 相同：保存文件 |
+| 同一测试在 1.73 安卓页面上运行 | 失败（接口没有被调用），说明测试能发现原问题 |
+| `editor174.e2e.cjs`、`editor173`、`editor172` 和 1.60–1.71 全部回归，以及 `interaction174`、`playback174`、`tempo174`、`offline174` | 全部通过 |
+
+**未实测**：
+
+- 没有在安卓手机或模拟器上安装测试。本环境不能运行安卓系统，外壳部分只做了上面的编译、清单和电脑上的检查。
+- 页面能否拿到 `rhythmDeskShare`，取决于接口在页面载入前加上。这是按 WebView 的工作方式推断的，没有在真机上验证。拿不到时，「分享鼓谱…」会像 1.73 一样保存文件，不会出错。
+- 新清单同样没有用 aapt2 等官方工具检查（理由见 1.73 记录）。
+
+**请在真机上验收**：
+
+1. 覆盖安装 1.73，确认桌面图标照常打开、谱库还在。
+2. 在谱库卡片菜单和编辑器「⋯」菜单分别点「分享鼓谱…」，应出现系统分享面板，其中没有 RhythmDesk 自己。
+3. 分别发到微信、QQ、邮件，确认对方收到的文件名和内容。
+4. 在对方手机上用 RhythmDesk 打开收到的文件。
+
+**出问题时**：
+
+- 点了只出现保存窗口：页面没有拿到 `rhythmDeskShare`，需要改为更早加入接口，或加入后重新载入页面。
+- 对方收到的文件打不开：检查接收的应用是否把文件名或内容改了。
+- 安装失败：系统不接受新清单，需要在装有 Android SDK 的电脑上用 aapt2 检查。
+
+## 从备份接续
+
+用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在收到的文件里，本轮没有改动它们。
+
+**同步到备份**：
+
+1. 把 `RhythmDesk-Win11/source`（含 `ui`、`tests`、`iphone-offline`、`build_web.py`）覆盖到备份中的对应位置。
+2. 把安卓 `android/source/app.js` 覆盖到备份的 `Android/app.js`；`guide-entries.json` 本轮也改了，备份里有对应文件时一并覆盖。
+3. 把 `android/shell`（`src` 与 `test`）以及 `tools/android_manifest.py`、`tools/build_inbox.py` 放进备份。重建 APK 时按下面的命令加入 `classes2.dex` 和新清单。
+4. 把五个 1.74 成品放入 `releases`。
+5. 运行 `python -B verify.py --rebuild` 和 `python -B backup.py`。
+
+**在代码仓库中重建**：
+
+```sh
+python3 RhythmDesk-Win11/source/build_ui.py                                          # Win11 页面
+python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html # 安卓页面
+python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist web --downloads downloads   # iPhone 三件
+python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex        # 外壳新增的类（Android SDK 34 的 android.jar，r8 8.13.25）
+python3 tools/android_manifest.py 1.74 AndroidManifest.xml                             # 清单
+python3 tools/repack_apk.py RhythmDesk-Android-1.73.apk android/index.html unsigned.apk 1.74 \
+     --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
+java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
+     --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java \
+     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.74.apk
+python3 tools/verify_v2.py RhythmDesk-Android-1.74.apk
+```
+
+测试命令见 README 的 Tests 一节。
+
+---
+
+## 附：1.73 接续记录
 
 2026 年 12 月 9 日。1.73 在 1.72 上修改。
 
 内容：安卓版可以从其他应用直接打开鼓谱。在微信、QQ、文件管理等应用里，对鼓谱文件点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱就作为新鼓谱加入本地谱库并打开。Win11 和 iPhone 版功能不变，它们的「导入」改用与安卓接收相同的函数。
 
-1.72、1.71 和 1.70 的接续记录附在本文末尾。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.73.txt》第十五节。
+逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.74.txt》第十五节。
 
-## 怎样使用
+### 怎样使用
 
 1. 在微信、QQ、文件管理、网盘等应用里找到鼓谱文件（`.rhythm.json`）。
 2. 点「用其他应用打开」（有的应用叫「打开方式」），或点「分享」。
@@ -26,7 +188,7 @@
 
 分享不包括 `text/plain`，否则任何应用分享一段文字时都会出现 RhythmDesk。各应用给 `.rhythm.json` 标的类型不同；如果某个应用的列表里没有 RhythmDesk，要先查它用的类型，再加进清单。
 
-## 安卓外壳的改动
+### 安卓外壳的改动
 
 原来的 `classes.dex`（`Main` 和 `Chrome` 两个类）没有源码。本轮没有修改，也没有反汇编，它与 1.72 逐字节相同。新加的部分如下。
 
@@ -43,7 +205,7 @@
   - `--manifest`：换入完整的清单。
   - `--add`：加入 `classes2.dex`，放在 `classes.dex` 之后。
 
-### 文件怎样交给编辑器
+#### 文件怎样交给编辑器
 
 编辑器的 WebView 在不能修改的 `Main` 里，所以 Inbox 不能直接调用它。不过，同一个 App 进程里的两个 WebView，以同一个地址 `https://rhythmdesk.invalid/` 载入页面时，共用网页存储。传递分四步：
 
@@ -52,7 +214,7 @@
 3. Inbox 像点桌面图标一样启动编辑器（编辑器已在运行时回到前台），然后关闭自己。如果 15 秒内没写完，也会打开编辑器。
 4. 编辑器页面在加载完成、回到前台、收到通知时，取出并删除等待的文件，逐个交给与「导入」相同的函数 `openScoreText()`。
 
-## 涉及的源码
+### 涉及的源码
 
 - **`android/shell/src/org/rhythmdesk/app/Inbox.java`**（新增）：接收界面和写入页面。
 - **`android/source/bridge.js`**（安卓专用的页面代码）：
@@ -69,7 +231,7 @@
   - 用 `patch173.py` 直接修改 1.72 APK 页面；
   - 用 `build_android_page.py` 从 1.73 源码重建。
 
-## 交付与签名
+### 交付与签名
 
 | 平台 | 交付文件 |
 | --- | --- |
@@ -81,14 +243,14 @@
 
 **托管站点**：这次没有部署。
 
-### 安卓包的生成与签名
+#### 安卓包的生成与签名
 
 - **生成**：以 1.72 APK 为基础，替换 `assets/index.html` 和 `AndroidManifest.xml`，新增 `classes2.dex`（8704 字节），共 21 个条目。其余 18 个条目（包括 `classes.dex`）与 1.72 APK 逐字节相同。
 - **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
 - **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与之前各版相同，可直接覆盖安装。
 - **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
 
-### SHA-256
+#### SHA-256
 
 | 文件 | SHA-256 |
 | --- | --- |
@@ -98,7 +260,7 @@
 | RhythmDesk-iPhone-Offline-1.73.html | `37838e13e28a4b16d8b77e34ed39e4446a97064b461264fd1952009bf0d636da` |
 | RhythmDesk-iPhone-Offline-PWA-1.73.zip | `ff78d5309dbc6d4fc14861444b326c5f3a4f87f53a2f0b89ca169458080c7d2c` |
 
-## 复测记录
+### 复测记录
 
 | 实际操作或检查 | 结果 |
 | --- | --- |
@@ -134,7 +296,7 @@
 - 选择后编辑器打开了，但没有出现鼓谱：检查两个 WebView 是否共用存储。
 - 安装失败：说明系统不接受新清单，需要在装有 Android SDK 的电脑上用 aapt2 检查。
 
-## 从备份接续
+### 从备份接续
 
 用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在收到的文件里，本轮没有改动它们。
 
@@ -172,7 +334,7 @@ python3 tools/verify_v2.py RhythmDesk-Android-1.73.apk
 
 内容：在手机或平板上点速度弹窗的 BPM 数字输入时，弹窗移到屏幕上方，不再被输入键盘遮住。
 
-逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.73.txt》第十四节。
+逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.74.txt》第十四节。
 
 ### 问题和原因
 
@@ -308,7 +470,7 @@ python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
 
 内容：速度比例只在手动调整时锁定；新增「小数点后三位」精调；新增 8/8、12/8 拍号；拍号按钮缩小后排成一行。
 
-1.70 的原始接续记录附在本文末尾（下一个附录）。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.73.txt》第十三节。
+1.70 的原始接续记录附在本文末尾（下一个附录）。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.74.txt》第十三节。
 
 ### 这一版怎样调速
 

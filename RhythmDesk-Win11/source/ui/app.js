@@ -1174,13 +1174,13 @@ async function exportFollowDiagnostics() {
   const pause = engine.running && !engine.paused ? togglePlayback() : Promise.resolve();
   logFollow('export');
   const data = {
-    version: '1.73', userAgent: navigator.userAgent,
+    version: '1.74', userAgent: navigator.userAgent,
     viewport: {width: el.paper.clientWidth, height: el.paper.clientHeight},
     events: followEvents.slice()
   };
   const file = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
   try {
-    const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.73.json')]);
+    const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.74.json')]);
     if (name) notify(t('msg.download', {name}));
   } catch (error) {
     if (error.name !== 'AbortError') notify(t('scoreExport.failed'));
@@ -2970,7 +2970,14 @@ async function shareScore(project) {
   });
   const shared = portable;
   const name = safeFileName(shared.title) + '.rhythm.json';
-  const file = new File([JSON.stringify(shared)], name, {type: 'application/json'});
+  const text = JSON.stringify(shared);
+  // 1.74: the Android app opens the system share sheet through its shell (rhythmDeskShare, see android/shell);
+  // when that is missing or cannot open, the file is saved as before.
+  if (globalThis.rhythmDeskShare?.share) {
+    try { if (globalThis.rhythmDeskShare.share(name, text, t('share.chooser'))) return; }
+    catch { /* save the file below */ }
+  }
+  const file = new File([text], name, {type: 'application/json'});
   if (navigator.canShare?.({files: [file]})) {
     try {
       await navigator.share({files: [file]});

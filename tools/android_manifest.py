@@ -3,9 +3,11 @@
 Usage: python3 android_manifest.py VERSION OUT.xml [CHECK_OLD_MANIFEST OLD_VERSION]
 
 1.73 adds the activity .Inbox, which receives score files that other apps share with RhythmDesk or
-open in it ("Open with" / "Share"). The launcher activity .Main is unchanged, so home-screen icons keep
-working. With CHECK_OLD_MANIFEST the 1.72 manifest (without .Inbox) is encoded first and must equal that
-file byte for byte, which shows the encoder writes the same format as the original build.
+open in it ("Open with" / "Share"). 1.74 adds the Application class .App, which gives the editor page the
+share bridge, and the provider .SharedFiles, which serves the score files RhythmDesk shares (not exported;
+readable only with the share intent's grant). The launcher activity .Main is unchanged, so home-screen icons
+keep working. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION 1.72: the original layout; 1.73: with
+.Inbox) is encoded first and must equal that file byte for byte, which shows the encoder still writes it.
 """
 import struct
 import sys
@@ -18,13 +20,17 @@ ATTR = {
     'exported': 0x01010010, 'excludeFromRecents': 0x01010017, 'configChanges': 0x0101001f,
     'mimeType': 0x01010026, 'minSdkVersion': 0x0101020c, 'versionCode': 0x0101021b,
     'versionName': 0x0101021c, 'noHistory': 0x0101022d, 'targetSdkVersion': 0x01010270,
+    'authorities': 0x01010018, 'grantUriPermissions': 0x0101001b,
 }
 THEME_TRANSLUCENT_NO_TITLE_BAR = 0x01030010
 APP_ICON = 0x7f010000            # the launcher icon in resources.arsc (unchanged)
 CONFIG_CHANGES = 0x4a0           # keyboardHidden | orientation | screenSize, as before
-# Attribute names with resource IDs, in string-pool order: the original nine first, then the 1.73 ones.
+# Attribute names with resource IDs, in string-pool order: the original nine first, then the 1.73 ones,
+# then the 1.74 ones.
 MAPPED = ['icon', 'label', 'name', 'exported', 'configChanges', 'minSdkVersion', 'versionCode', 'versionName',
-          'targetSdkVersion', 'theme', 'excludeFromRecents', 'mimeType', 'noHistory']
+          'targetSdkVersion', 'theme', 'excludeFromRecents', 'mimeType', 'noHistory', 'authorities',
+          'grantUriPermissions']
+SHARED_AUTHORITY = 'org.rhythmdesk.app.shared'   # SharedFiles.AUTHORITY
 # Score files are JSON (.rhythm.json, older .djjson). Apps label them differently, so accept the common labels.
 OPEN_TYPES = ['application/json', 'text/json', 'application/octet-stream', 'text/plain']
 SHARE_TYPES = ['application/json', 'text/json', 'application/octet-stream']  # not text/plain: every text share
@@ -48,7 +54,7 @@ def filter_(action, types):
             + [('data', [('mimeType', Str(kind))], []) for kind in types])
 
 
-def manifest(version, inbox=True):
+def manifest(version, inbox=True, share=True):
     main = ('activity', [('name', Str('.Main')), ('exported', True), ('configChanges', Hex(CONFIG_CHANGES))], [
         ('intent-filter', [], [('action', [('name', Str('android.intent.action.MAIN'))], []),
                                ('category', [('name', Str('android.intent.category.LAUNCHER'))], [])])])
@@ -60,10 +66,15 @@ def manifest(version, inbox=True):
             filter_('android.intent.action.VIEW', OPEN_TYPES),
             filter_('android.intent.action.SEND', SHARE_TYPES),
             filter_('android.intent.action.SEND_MULTIPLE', SHARE_TYPES)]))
+    application = [('label', Str('RhythmDesk')), ('icon', Ref(APP_ICON))]
+    if share:
+        application.append(('name', Str('.App')))
+        activities.append(('provider', [('name', Str('.SharedFiles')), ('exported', False),
+                                        ('authorities', Str(SHARED_AUTHORITY)), ('grantUriPermissions', True)], []))
     return ('manifest', [('package', Str('org.rhythmdesk.app')), ('versionCode', int(version.replace('.', ''))),
                          ('versionName', Str(version))], [
         ('uses-sdk', [('minSdkVersion', 26), ('targetSdkVersion', 34)], []),
-        ('application', [('label', Str('RhythmDesk')), ('icon', Ref(APP_ICON))], activities)])
+        ('application', application, activities)])
 
 
 def chunk(kind, header, body):
@@ -140,11 +151,15 @@ def encode(root):
 
 
 def encode_old(version):
-    """The pre-1.73 manifest: same pool order, only the original nine mapped names."""
+    """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox) or 1.73 (with .Inbox)."""
     global MAPPED
-    saved, MAPPED = MAPPED, MAPPED[:9]
+    layouts = {'1.72': (9, False), '1.73': (13, True)}
+    if version not in layouts:
+        raise SystemExit(f'OLD_VERSION must be one of {", ".join(layouts)}')
+    mapped, inbox = layouts[version]
+    saved, MAPPED = MAPPED, MAPPED[:mapped]
     try:
-        return encode(manifest(version, inbox=False))
+        return encode(manifest(version, inbox=inbox, share=False))
     finally:
         MAPPED = saved
 

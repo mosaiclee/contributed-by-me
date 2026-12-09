@@ -1,4 +1,5 @@
-"""Compile the 1.73 receiving activity (android/shell/src/org/rhythmdesk/app/Inbox.java) into classes2.dex.
+"""Compile the Android shell classes in android/shell/src into classes2.dex: the receiving activity Inbox (1.73)
+and the share bridge App, Share and SharedFiles (1.74).
 
 Usage: python3 build_inbox.py SHELL_SRC_DIR ANDROID_JAR R8_JAR OUT_classes2.dex
 
@@ -6,8 +7,8 @@ Usage: python3 build_inbox.py SHELL_SRC_DIR ANDROID_JAR R8_JAR OUT_classes2.dex
                (https://dl.google.com/android/repository/, SHA-1 1f2e9478d6a7601425ceaa553311dc43191f103d)
   R8_JAR       com.android.tools:r8:8.13.25 from Google's Maven repository (contains d8)
 
-The APK's own classes.dex (the editor activity Main and its WebChromeClient) is not rebuilt: the receiver
-is a separate class in a second dex file, which Android 8+ (minSdk 26) loads together with the first.
+The APK's own classes.dex (the editor activity Main and its WebChromeClient) is not rebuilt: these classes
+are in a second dex file, which Android 8+ (minSdk 26) loads together with the first.
 """
 import subprocess
 import sys

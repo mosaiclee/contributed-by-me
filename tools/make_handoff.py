@@ -1,13 +1,14 @@
-"""Generate the RhythmDesk developer handoff document (1.59 -> 1.60 -> … -> 1.68, 1.70 -> 1.71 -> 1.72 -> 1.73).
+"""Generate the RhythmDesk developer handoff document (1.59 -> 1.60 -> … -> 1.68, 1.70 -> 1.71 -> 1.72 -> 1.73 -> 1.74).
 
-Usage: python3 make_handoff.py V159_DIR … V168_DIR V170_DIR V171_DIR V172_DIR V173_DIR OUT.txt  (fourteen version folders, oldest first)
+Usage: python3 make_handoff.py V159_DIR … V168_DIR V170_DIR V171_DIR V172_DIR V173_DIR V174_DIR OUT.txt  (fifteen version folders, oldest first)
   each Vxxx_DIR holds RhythmDesk-Win11/ (the Win11 package) and index.html (the Android page).
-  V172_DIR and V173_DIR also hold android-source/ (android/source), AndroidManifest.xml (binary) and
-  tools/repack_apk.py; V173_DIR holds android-shell/src/org/rhythmdesk/app/Inbox.java.
+  V172_DIR … V174_DIR also hold android-source/ (android/source), AndroidManifest.xml (binary) and
+  tools/repack_apk.py; V173_DIR and V174_DIR hold android-shell/src (the Java shell classes) and
+  tools/android_manifest.py, tools/build_inbox.py; V174_DIR holds android-shell/test.
   1.69 and 1.70 were made by another developer; V170_DIR is the package and APK page the user supplied.
 
 Every before/after code block is taken from the real files: the edit lists of patch160.py and
-patch161.py … patch168.py, patch171.py, patch172.py, patch173.py give the changed passages; their line numbers are looked up in the version before and
+patch161.py … patch168.py, patch171.py … patch174.py give the changed passages; their line numbers are looked up in the version before and
 after the round. Changes outside the patch lists (version strings, readmes, tests, iPhone files)
 are listed from a line diff.
 """
@@ -30,8 +31,9 @@ import patch168  # noqa: E402
 import patch171  # noqa: E402
 import patch172  # noqa: E402
 import patch173  # noqa: E402
+import patch174  # noqa: E402
 
-V159, V160, V161, V162, V163, V164, V165, V166, V167, V168, V170, V171, V172, V173, OUT = (Path(arg) for arg in sys.argv[1:16])
+V159, V160, V161, V162, V163, V164, V165, V166, V167, V168, V170, V171, V172, V173, V174, OUT = (Path(arg) for arg in sys.argv[1:17])
 RULE = '-' * 78
 HEAVY = '=' * 78
 UI = 'RhythmDesk-Win11/source/ui/'
@@ -417,6 +419,37 @@ SUMMARY_12 = {
 }
 
 
+PROMPT_13 = '再增加一个从RhythmDesk直接分享鼓谱到其他软件的功能'
+
+SUMMARY_13 = {
+    'share': """在 Android 版的谱库卡片菜单或编辑器「⋯」菜单中点「分享鼓谱…」，直接打开系统分享面板，选择微信、QQ、邮件、网盘等应用即可把鼓谱文件
+  （.rhythm.json）发出去；对方用 RhythmDesk 打开（1.73 的接收功能）即可加入谱库。
+  · 原因：1.73 及以前，安卓 App 里的「分享鼓谱…」只能保存文件，再提示「请将鼓谱文件发给对方」。页面使用的网页分享接口 navigator.share 在安卓 WebView 里不存在，
+    外壳 classes.dex 也只提供保存窗口的桥接（prompt('rhythmdesk-save', …) 等）。
+  · 原有外壳 classes.dex（Main、Chrome）仍未改动、未反汇编。classes2.dex 新增三个类（android/shell/src，全文见附录 O、P、Q）：
+    - App（Application 子类，清单 application 的 android:name=".App"）：注册 ActivityLifecycleCallbacks。Main 建好界面后（Android 10 起在 onActivityPostCreated，
+      Android 8、9 在 onActivityStarted，两者都与 Main.onCreate 在主线程的同一步里、页面真正载入之前），在 Main 的界面树里找到 WebView，
+      用 addJavascriptInterface 加上 JavaScript 接口 rhythmDeskShare（每个 WebView 只加一次）。页面因此一启动就能看到这个接口。
+    - Share（rhythmDeskShare 的实现）：share(name, text, title) 在 WebView 的桥接线程上把鼓谱写入 App 缓存（cache/shared/随机编号/文件名，UTF-8），
+      然后在主线程打开系统分享面板：Intent.createChooser(ACTION_SEND，类型 application/json，EXTRA_STREAM 和 ClipData 都是文件的 content URI，
+      FLAG_GRANT_READ_URI_PERMISSION)，面板标题由页面按当前语言传入；EXTRA_EXCLUDE_COMPONENTS 排除 RhythmDesk 自己的接收界面 Inbox。
+      面板开始打开时返回 true；文件写不进、面板打不开、或主线程 5 秒内没处理时返回 false（超时后不再打开）。文本上限 3200 万字符。
+    - SharedFiles（ContentProvider，authority org.rhythmdesk.app.shared，exported=false，grantUriPermissions=true）：只读地提供这些文件。
+      其他应用只有凭分享 Intent 给的临时授权才能读，而且只能读那一个文件；路径必须是「36 位小写编号/安全文件名」，否则一律找不到；
+      query 返回 DISPLAY_NAME 与 SIZE，getType 为 application/json，不能写入。文件名去掉 \\ / : * ? " < > | 、控制字符和开头的点，
+      超过 200 字节时保留 .rhythm.json 后缀截短。超过一天的旧分享在下一次分享时删除。
+  · 页面（共用代码 app.js 的 shareScore()）：生成便携鼓谱文本后，如果有 rhythmDeskShare，就调用 share(文件名, 文本, t('share.chooser'))，返回 true 即结束。
+    返回 false、抛出错误或接口不存在（旧外壳）时，按原来的方式保存文件并提示「请将鼓谱文件发给对方，并在 RhythmDesk 中导入。」。
+    分享的文本与原来保存的文件完全相同（同样去掉编号预设链接、携带编号预设录音，超出采样预算时先确认）。Win11 与 iPhone 版没有这个接口，行为不变。
+  · i18n.js 新增 share.chooser（中文「分享鼓谱」，英文「Share score」），作分享面板的标题。
+  · 测试：editor174.e2e.cjs（附录 N）在 https://rhythmdesk.invalid/ 载入 APK 页面，用脚本模拟 rhythmDeskShare：从「⋯」菜单和谱库卡片菜单分享时，
+    接口收到正确的文件名、便携鼓谱文本（能读回为同一鼓谱，不含 preset）和中文／英文标题，并且不弹出保存窗口；接口返回 false 或抛错时改为保存，
+    保存的文本与要分享的文本相同；没有接口时与 1.73 相同。Win11 页面与 iPhone 离线单文件上仍保存文件。同一测试在 1.73 的安卓页面上失败（接口没有被调用）。
+    SharedFilesTest.java（附录 R）在电脑的 Java 上检查文件名清理与截短、路径解析（拒绝 ..、多余的路径段、错误的编号）和过期清理，共 41 项。""",
+    'common': """安卓说明书「保存鼓谱／下载备份／分享」一条（中英文，android/source/guide-entries.json）改写分享的说明；关于页「本版更新」（help.aboutUpdate）
+  改为 1.74 的内容并保留 1.73 的摘要；Readme 首行改为 1.74 并新增「1.74 更新」。发布日期与 1.73 同为 2026-12-09，日期字符串未改。""",
+}
+
 def foreign_round(before_dir, after_dir):
     """File-level summary of 1.68 -> 1.70, which another developer made outside these patch lists."""
     out = []
@@ -689,8 +722,8 @@ def appendix_files(files):
 def main():
     out = [
         'RhythmDesk（鼓谱工作台）开发交接文档',
-        f'覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）',
-        '编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73',
+        f'覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）',
+        '编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74',
         '',
         HEAVY, '一、项目结构与两个平台的关系', HEAVY, """
 1. Windows 11 版（RhythmDesk-Win11/）
@@ -700,23 +733,25 @@ def main():
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.73 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.74 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
    · 外壳 classes.dex（WebView，Main 与 Chrome 两个类，没有源码）一直未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
      另含安卓专用代码（rhythmDeskAndroid 标志、系统保存窗口桥接、androidFollow* 跟随实现、内嵌音色数据、安卓版说明书文字，1.73 起还有接收鼓谱的代码）。
    · 1.73 新增 classes2.dex：接收界面 org.rhythmdesk.app.Inbox（源码 android/shell/src/org/rhythmdesk/app/Inbox.java，tools/build_inbox.py 编译），
-     处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72 的清单）。详见第十五节。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch173.py），
+     处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72、1.73 的清单）。详见第十五节。
+   · 1.74 在 classes2.dex 中再加 App（Application，给 Main 的 WebView 加上 JavaScript 接口 rhythmDeskShare）、Share（打开系统分享面板）和
+     SharedFiles（只读提供分享文件的 ContentProvider），让「分享鼓谱…」直接分享到其他应用。详见第十六节。
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch174.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）同样逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
      versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。1.73 起用 --manifest 换入 android_manifest.py 生成的完整清单，
-     用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放）。
+     用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放；APK 中已有时替换）。
    · 签名：tools/SignApk.java 调用 com.android.tools.build:apksig:2.3.0（Maven Central）以 APK Signature Scheme v2 签名
      （与接手时 1.59 包相同的方案）。私钥 PEM 由项目负责人保管，不在代码仓库中（.gitignore 忽略 *.pem）。
      证书：CN=RhythmDesk Android Releases，SHA-256 指纹
@@ -724,23 +759,23 @@ def main():
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
 3. 构建命令
-   python3 tools/patch173.py RhythmDesk-Win11 android/index.html android/source   （在 1.72 包、1.72 APK 页面和 1.72 android/source 上应用 1.73 修改，已应用过的不要重复执行）
+   python3 tools/patch174.py RhythmDesk-Win11 android/index.html android/source   （在 1.73 包、1.73 APK 页面和 1.73 android/source 上应用 1.74 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
    python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
         （android.jar：Android SDK Platform 34；r8.jar：Google Maven 上的 com.android.tools:r8:8.13.25；javac 需 JDK 17 或更新，本轮用 21）
-   python3 tools/android_manifest.py 1.73 AndroidManifest.xml 1.72的AndroidManifest.xml 1.72   （后两个参数可省略：先逐字节重建 1.72 清单作核对）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.72.apk android/index.html unsigned.apk 1.73 --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
+   python3 tools/android_manifest.py 1.74 AndroidManifest.xml 1.73的AndroidManifest.xml 1.73   （后两个参数可省略：先逐字节重建 1.73（或 1.72）清单作核对）
+   python3 tools/repack_apk.py RhythmDesk-Android-1.73.apk android/index.html unsigned.apk 1.74 --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \\
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.73.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.73.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.74.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.74.apk
 
 4. 测试（RhythmDesk-Win11/source/tests）
-   node interaction173.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback173.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo173.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline173.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+   node interaction174.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback174.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo174.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline174.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -751,8 +786,11 @@ def main():
    node editor171.e2e.cjs 页面...                            （需 Playwright + Chromium）1.71：比例锁定、±0.001 按钮与长按、小数滑轨、整数主滑轨、8/8 与 12/8、拍号一行（14 种尺寸）
    node editor172.e2e.cjs 页面...                            （需 Playwright + Chromium）1.72：触摸 BPM 输入框后速度弹窗移到键盘上方（竖屏、横屏、转屏、页面变矮、放大），鼠标不移动
    node editor173.e2e.cjs --inbox Inbox.java 页面...          （需 Playwright + Chromium）1.73：安卓页面接收其他应用分享／打开的鼓谱（写入页面取自 Inbox.java，地址 https://rhythmdesk.invalid/）；各页面「导入」
-   1.73 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline173 用 iPhone 离线包目录；editor160–171 用前两个页面）；
-   未在安卓真机、iPhone 和 Windows Edge 上实测。1.73 的接收界面（Inbox、清单）只能在安卓系统上运行，未在真机或模拟器上测试。
+   node editor174.e2e.cjs 页面...                            （需 Playwright + Chromium）1.74：安卓页面经 rhythmDeskShare 分享（模拟接口）、失败或没有接口时保存；其他页面保存
+   javac -d out -cp android.jar android/shell/src/org/rhythmdesk/app/*.java android/shell/test/org/rhythmdesk/app/SharedFilesTest.java
+   LC_ALL=C.UTF-8 java -cp out:android.jar org.rhythmdesk.app.SharedFilesTest   1.74：分享文件的命名、路径解析与过期清理（电脑上的 Java，41 项）
+   1.74 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline174 用 iPhone 离线包目录；editor160–171 用前两个页面）；
+   未在安卓真机、iPhone 和 Windows Edge 上实测。安卓外壳部分（1.73 的接收界面、1.74 的分享接口与清单）只能在安卓系统上运行，未在真机或模拟器上测试。
 
 5. 版本记录
    1.59  接手版本（2026-11-17）。安卓 versionCode 159。
@@ -770,6 +808,7 @@ def main():
    1.71  2026-12-04：手动调整才锁定比例（不改数值点「完成」不再写入）；「小数点后三位」精调按钮与滑轨；8/8、12/8 拍号（文件格式 12）；拍号按钮缩小排成一行。versionCode 171。
    1.72  2026-12-04：手机／平板上点速度弹窗的 BPM 输入框时，弹窗移到屏幕上方、不被输入键盘遮住。versionCode 172。
    1.73  2026-12-09：安卓版在其他应用的「用其他应用打开」「分享」中可选择 RhythmDesk，鼓谱加入谱库并打开（新增接收界面 Inbox／classes2.dex）。versionCode 173。
+   1.74  2026-12-09：安卓版「分享鼓谱…」直接打开系统分享面板，可发到微信、QQ、邮件、网盘等应用（classes2.dex 新增 App、Share、SharedFiles）。versionCode 174。
 """.strip('\n'),
         '', HEAVY, '二、提示词汇总', HEAVY,
         '第 1 段提示词（初次接手，产出 1.60）：', PROMPT_1, '',
@@ -828,7 +867,10 @@ def main():
         '  （提示词针对安卓版；弹窗代码是三个平台共用的 tempo-editor.js，因此一起同步。按惯例同步说明书并延续本交接文档。）', '',
         '第 12 段提示词（产出 1.73，并延续本文档）：', PROMPT_12, '',
         '  需求 1：其他应用分享鼓谱文件或请求打开它时（系统的「打开方式」「分享」列表），可以直接选择 RhythmDesk，打开并把鼓谱加入谱库。',
-        '  （提示词针对安卓版。「导入」与接收共用的函数在共用代码中，Win11 与 iPhone 版同步但行为不变。按惯例同步说明书并延续本交接文档。）',
+        '  （提示词针对安卓版。「导入」与接收共用的函数在共用代码中，Win11 与 iPhone 版同步但行为不变。按惯例同步说明书并延续本交接文档。）', '',
+        '第 13 段提示词（产出 1.74，并延续本文档）：', PROMPT_13, '',
+        '  需求 1：在 RhythmDesk 里直接把鼓谱分享到其他应用（系统分享面板：微信、QQ、邮件等）。',
+        '  （提示词针对安卓版：Win11 与 iPhone 版的「分享鼓谱…」已使用系统的保存或分享方式，行为不变。按惯例同步说明书并延续本交接文档。）',
         '',
         HEAVY, '三、第 1 段提示词的程序修改（1.59 → 1.60）', HEAVY,
         '说明：「修改前」取自 1.59 原文件，「修改后」取自 1.60 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/。',
@@ -1138,12 +1180,55 @@ def main():
             '  · 文件名可能被发送的应用改掉（例如去掉 .rhythm.json），页面按内容判断是不是鼓谱，不看文件名和类型。',
             '  · Inbox 的 WebView 只载入 Inbox.java 内置的写入页面，不载入网络内容；JavaScript 接口只提供收到的文件，不提供其他功能。']
 
-    out += ['', HEAVY, '十六、后续开发建议', HEAVY, """
+    out += ['', HEAVY, '十六、第 13 段提示词的程序修改（1.73 → 1.74）', HEAVY,
+            '说明：「修改前」取自 1.73 文件，「修改后」取自 1.74 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/，'
+            'android/source/ 是仓库中的安卓专用页面源码。',
+            f'本轮补丁清单：tools/patch174.py（{len(patch174.EDITS)} 处页面修改）。安卓外壳部分（App、Share、SharedFiles 和清单）不是页面修改，在本节后面列出。']
+    out += edits_section(patch174, '1.73', '1.74', V173, V174, SUMMARY_13)
+    files_13 = ['RhythmDesk-Win11/Readme.txt', 'RhythmDesk-Win11/source/Readme-Win11.txt', 'RhythmDesk-Win11/source/build_web.py',
+                'RhythmDesk-Win11/source/tests/interaction174.cjs', 'RhythmDesk-Win11/source/tests/playback174.cjs',
+                'RhythmDesk-Win11/source/tests/offline174.cjs', 'RhythmDesk-Win11/source/tests/tempo174.cjs',
+                'RhythmDesk-Win11/source/iphone-offline/sw.js', 'RhythmDesk-Win11/source/iphone-offline/install.html',
+                'RhythmDesk-Win11/source/iphone-offline/local-fallback.html', 'RhythmDesk-Win11/source/iphone-offline/Readme.txt',
+                'tools/android_manifest.py', 'tools/build_inbox.py']
+    renamed_13 = {f'RhythmDesk-Win11/source/tests/{n}174.cjs': f'RhythmDesk-Win11/source/tests/{n}173.cjs'
+                  for n in ('interaction', 'playback', 'offline', 'tempo')}
+    out += other_changes(patch174, '1.73', '1.74', V173, V174, files_13, renamed_13)
+    out += android_source_changes(patch174, '1.73', '1.74', V173, V174)
+    out += android_page_extra('1.73', '1.74', V173, V174, patch174)
+    out += manifest_section('1.73', '1.74', V173, V174)
+    out += ['', '■ 安卓 APK 的条目', RULE,
+            '修改前 1.73：21 个条目，classes2.dex 只含接收界面（Inbox 及其内部类，8704 字节）。',
+            '修改后 1.74：21 个条目。AndroidManifest.xml、assets/index.html、classes2.dex 内容改变（classes2.dex 18044 字节，含 Inbox、App、Share、SharedFiles',
+            '             及其内部类，重复编译结果相同）；其余 18 个条目（含 classes.dex、resources.arsc）与 1.73 逐字节相同。签名证书不变。', RULE,
+            '', '■ 新增文件（修改前不存在）',
+            '  android/shell/src/org/rhythmdesk/app/App.java  —— 给 Main 的 WebView 加上分享接口，全文见附录 O。',
+            '  android/shell/src/org/rhythmdesk/app/Share.java  —— JavaScript 接口 rhythmDeskShare，打开系统分享面板，全文见附录 P。',
+            '  android/shell/src/org/rhythmdesk/app/SharedFiles.java  —— 只读提供分享文件的 ContentProvider，全文见附录 Q。',
+            '  android/shell/test/org/rhythmdesk/app/SharedFilesTest.java  —— SharedFiles 的命名与路径检查（电脑上的 Java），全文见附录 R。',
+            '  RhythmDesk-Win11/source/tests/editor174.e2e.cjs  —— 1.74 的 Playwright 测试，全文见附录 N。',
+            '  tools/patch174.py。',
+            '  playback173.cjs、tempo173.cjs 改名为 playback174.cjs、tempo174.cjs，内容未变（因此上面没有列出）。',
+            '  android/shell/src/org/rhythmdesk/app/Inbox.java、android/source/bridge.js 本轮未改。',
+            '',
+            '■ 本轮开发中的注意点',
+            '  · 接口出现的时机：addJavascriptInterface 加入的对象在下一次载入页面时出现。App 在 Main.onCreate 刚结束时加入，此时 Main 已调用 loadDataWithBaseURL，',
+            '    但页面要等主线程处理后面的消息才真正载入，所以页面能看到接口。这是按 WebView 的工作方式推断的，没有在真机上验证；',
+            '    万一某些机型上页面没有接口，「分享鼓谱…」会像 1.73 一样保存文件，不会出错。',
+            '  · App 只在 Main 的界面里找第一个 WebView（Main 只有一个）。以后若能重新编译外壳，可直接在 Main 中 addJavascriptInterface(new Share(this), …) 并删去 App。',
+            '  · Main 的 WebView 若打开外部网页，该网页也能调用 rhythmDeskShare.share()，效果只是弹出系统分享面板，由用户决定是否发送，与浏览器的网页分享接口相当。',
+            '  · 分享面板里不会出现 RhythmDesk 自己（排除了 Inbox）。微信等应用收到后显示为文件；对方点文件 →「用其他应用打开」→ RhythmDesk 即可导入。',
+            '  · 清单新增 application 的 android:name 与 provider；android_manifest.py 仍能逐字节重建 1.72 和 1.73 的清单（OLD_VERSION 参数）。']
+
+    out += ['', HEAVY, '十七、后续开发建议', HEAVY, """
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
   · 安卓专用代码在 android/source/（app.js、说明书条目、保存桥接）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理；
     改动安卓 app.js 时同步更新 android/source/app.js。
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
+  · 1.74 需在安卓真机上验收：覆盖安装 1.73 后，在谱库卡片菜单和编辑器「⋯」菜单点「分享鼓谱…」，应出现系统分享面板（其中没有 RhythmDesk 自己）；
+    分别发到微信、QQ、邮件，确认对方收到的文件名和内容，并用对方手机上的 RhythmDesk 打开。若点了只出现保存窗口，说明页面没有拿到 rhythmDeskShare
+    （见第十六节注意点），需改为更早加入接口，或加入后重新载入页面。
   · 1.73 需在安卓真机上验收：覆盖安装 1.72 后桌面图标照常打开；在微信、QQ、文件管理中对 .rhythm.json 文件「用其他应用打开」和「分享」各试一次，
     编辑器开着和关着两种情况都试；一次分享多个文件；分享不是鼓谱的文件应只提示。列表里没有 RhythmDesk 时检查该应用给文件标的 MIME 类型；
     选择后编辑器打开但没有鼓谱时，检查两个 WebView 是否共用存储（见第十五节注意点）。
@@ -1163,8 +1248,13 @@ def main():
                            (str(V172 / 'RhythmDesk-Win11/source/tests/editor172.e2e.cjs'), '附录 I：新增测试 editor172.e2e.cjs（1.72）'),
                            (str(V173 / 'RhythmDesk-Win11/source/tests/editor173.e2e.cjs'), '附录 J：新增测试 editor173.e2e.cjs（1.73）'),
                            (str(V173 / 'android-shell/src/org/rhythmdesk/app/Inbox.java'), '附录 K：新增接收界面 Inbox.java（1.73）'),
-                           (str(TOOLS / 'android_manifest.py'), '附录 L：新增工具 android_manifest.py（1.73）'),
-                           (str(TOOLS / 'build_inbox.py'), '附录 M：新增工具 build_inbox.py（1.73）')])
+                           (str(V173 / 'tools/android_manifest.py'), '附录 L：新增工具 android_manifest.py（1.73 的全文；1.74 的改动见第十六节）'),
+                           (str(V173 / 'tools/build_inbox.py'), '附录 M：新增工具 build_inbox.py（1.73 的全文；1.74 的改动见第十六节）'),
+                           (str(V174 / 'RhythmDesk-Win11/source/tests/editor174.e2e.cjs'), '附录 N：新增测试 editor174.e2e.cjs（1.74）'),
+                           (str(V174 / 'android-shell/src/org/rhythmdesk/app/App.java'), '附录 O：新增 App.java（1.74）'),
+                           (str(V174 / 'android-shell/src/org/rhythmdesk/app/Share.java'), '附录 P：新增 Share.java（1.74）'),
+                           (str(V174 / 'android-shell/src/org/rhythmdesk/app/SharedFiles.java'), '附录 Q：新增 SharedFiles.java（1.74）'),
+                           (str(V174 / 'android-shell/test/org/rhythmdesk/app/SharedFilesTest.java'), '附录 R：新增测试 SharedFilesTest.java（1.74）')])
     text = '\n'.join(out).replace('\n', '\r\n') + '\r\n'
     OUT.write_bytes(b'\xef\xbb\xbf' + text.encode('utf-8'))
     print(f'Wrote {OUT} ({len(out)} blocks, {text.count(chr(10))} lines)')
