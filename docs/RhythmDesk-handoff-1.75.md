@@ -1,12 +1,238 @@
-# Rhythm Desk 鼓谱工作台 1.74 开发接续记录
+# Rhythm Desk 鼓谱工作台 1.75 开发接续记录
+
+2026 年 12 月 9 日。1.75 在 1.74 上修改。
+
+内容：新增 iOS 应用（iPhone 与 iPad，测试版）。它是未签名的 `.ipa`，用自己的 Apple ID 侧载安装。Windows 11、Android 和 iPhone 网页版只改了版本号和关于页。
+
+1.75 之前还有一轮只要下载链接的对话，没有修改程序，见「下载链接」一节。
+
+1.74、1.73、1.72、1.71 和 1.70 的接续记录附在本文末尾。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.75.txt》：1.75 在第十八节，下载链接在第十七节。
+
+## 本轮提示词（原文）
+
+第 14 段（两条消息，没有修改程序）：
+
+> 我需要新的软件版本链接
+
+> 我直接打不开，你给我一个可以点击后直接下载的吧，主要是要安卓apk版
+
+第 15 段（两条消息，产出 1.75）：
+
+> 我想再制作一版这款软件iOS 系统运行的APP版本你可以完成吗？
+
+> 如果程序编译你可以做的话先把程序编译成.ipa版本，我可以侧载测试
+
+## 怎样安装（侧载）
+
+1. 在电脑上安装侧载工具，例如 Sideloadly（Windows、Mac）或 AltStore。
+2. 用数据线连接 iPhone，把 `RhythmDesk-iOS-1.75.ipa` 交给侧载工具，登录自己的 Apple ID，开始安装。工具会用这个 Apple ID 给 App 签名。
+3. 在 iPhone 上信任开发者：设置 → 通用 → VPN 与设备管理 → 选择自己的 Apple ID → 信任。
+4. iOS 16 起还要打开开发者模式：设置 → 隐私与安全性 → 开发者模式，重启后确认。
+5. 需要 iOS 15.4 或更新的系统。
+
+- 用免费 Apple ID 签名的 App 7 天后会打不开，需要重新签名（AltStore 可以自动续签）；免费 Apple ID 同时最多只能有 3 个侧载 App。
+- 重新签名时，请用同一个工具、同一个 Apple ID 覆盖安装，这样谱库会保留。换工具或 Apple ID 可能装成另一个 App，谱库不共用。
+- 删除 App 会删除它的谱库，删除前先导出鼓谱。
+
+## 怎样使用
+
+编辑和播放与 iPhone 网页版完全相同（同一份页面代码）。App 与网页版不同的地方是文件：
+
+- **保存**：写入 App 自己的本地谱库。
+- **下载**、导出图片／PDF／ZIP／伴奏音频、导出跟随诊断、**分享鼓谱…**：打开 iOS 分享面板。选「存储到文件」并选好位置即可保存；也可以发到微信、QQ、邮件、隔空投送等。关闭面板就不导出。
+- **收到鼓谱**：在微信、QQ、「文件」等应用里对 `.rhythm.json` 文件点「用其他应用打开」或「分享」，选择 RhythmDesk。鼓谱作为新鼓谱加入谱库并打开；一次多个文件时全部加入，打开最后一个；不是鼓谱的文件只提示，不加入。
+- **声音**：静音开关打开时也有声音，可以和其他 App 的声音同时播放。切到后台后播放停止。
+- **谱库**：与 Safari 网页版、主屏幕网页版的谱库互不相通。要迁移，请导出 `.rhythm.json` 再导入。
+- App 内的说明书（「离线使用」「导出跟随诊断」「保存鼓谱／下载备份／分享」三条，中英文）已改为 iOS 应用的写法。
+
+## iOS 应用的组成
+
+- **外壳**：Swift（UIKit）应用 `ios/app`，界面只有一个 WKWebView，载入 App 内的 `index.html`（即 `ios/index.html`）。
+  - 页面地址设为 `https://rhythmdesk.invalid/`，与安卓 App 相同；谱库（localStorage、IndexedDB）属于这个地址，保存在 App 自己的数据中。
+  - 音频会话为 `playback`，与其他声音混合。
+  - 页面的 `alert()`、`confirm()` 改用系统对话框，按钮按系统语言显示中文或英文。
+  - 网页链接和 `target="_blank"` 的链接在 Safari 中打开；编辑器自己不会离开页面。
+  - 网页进程被系统结束时自动重新载入页面。
+- **页面**：`tools/build_ios_page.py` 拼装。
+  - 与 Win11、iPhone 网页版共用 `source/ui` 的全部文件，`app.js` 也是同一份，所以页面不需要单独打补丁。
+  - 换入 6 条 iOS 说明书条目（`ios/source/guide-entries.json`）；去掉两个 apple-touch-icon 链接（图标由 App 提供）。
+  - 内嵌音色数据和 `ios/source/bridge.js`。页面不请求网络。
+- **桥接**（`ios/source/bridge.js`）：只在 App 里（有 `webkit.messageHandlers.rhythmDesk` 时）接管；同一页面在 Safari 中打开时不改变任何行为。
+  - `navigator.share`／`navigator.canShare`：只接受文件，文件交给 App 打开 iOS 分享面板。App 回复「已分享」「已关闭」或「失败」，页面按网页版的方式处理。iPhone 网页版本来就用 `navigator.share` 下载、导出和分享，所以这些功能在 App 里不用改代码就走 iOS 分享面板。
+  - `<a download href="blob:…">`（音频导出等）：同样交给分享面板。
+  - `rhythmDeskOpenFiles()`：App 收到其他应用打开的文件后调用，逐个用 `openScoreText()` 打开（与「导入」相同）。
+- **收文件**：Info.plist 登记了文档类型 `public.json`（Alternate：出现在「用其他应用打开」中，但不抢默认打开方式）。
+  - App 当场读出文件：大于 32 MB 不读，去掉 BOM。
+  - 读完删除 iOS 复制到 `Documents/Inbox` 的副本，页面载入后交给页面。
+- **分享的临时文件**：写在 `tmp/shared/随机编号/`，文件名去掉不允许的字符，过长时保留 `.rhythm.json` 截短；App 下次启动时删除。
+- **编译**：`ios/app/project.yml`（XcodeGen）生成 Xcode 工程。
+  - `.github/workflows/ios.yml` 在 GitHub 的 macOS 机器上不签名编译，产出 `.ipa`。
+  - 推送 `ios/app` 或 `ios/index.html` 时自动运行。
+  - 流程中还会核对 App 里的页面与 `ios/index.html` 完全相同。
+
+## 涉及的源码
+
+- **新增**：
+  - `ios/app/Sources/AppDelegate.swift`、`SceneDelegate.swift`、`EditorViewController.swift`、`SharedFiles.swift`；
+  - `ios/app/Info.plist`、`ios/app/project.yml`、`ios/app/Assets.xcassets`（图标：白底、安卓图标的非洲鼓，1024 像素）；
+  - `ios/source/bridge.js`、`ios/source/guide-entries.json`、`ios/index.html`（生成的页面）；
+  - `tools/build_ios_page.py`、`.github/workflows/ios.yml`；
+  - `RhythmDesk-Win11/source/tests/editor175.e2e.cjs`：页面一侧的测试（模拟 App 的消息通道）；
+  - `tools/patch175.py`。
+- **`source/ui/i18n.js`**：关于页「本版更新」（中英文）改为 1.75 的内容。这是本轮全部的补丁修改（2 处），Win11 源码与安卓页面同样写入。
+- **版本号**：各版本字符串、Readme、iPhone 离线包文件改为 1.75；发布日期与 1.74 相同（2026-12-09）。
+- **工具**：`tools/android_manifest.py` 增加 1.74 清单的逐字节核对（OLD_VERSION 1.74）；清单内容只改版本号。
+- **测试改名**：`interaction174`、`playback174`、`tempo174`、`offline174` 改为 `…175`，只改了其中的版本号。
+- **未改**：安卓外壳（`Inbox`、`App`、`Share`、`SharedFiles`、`classes2.dex`）、`android/source/bridge.js`、`guide-entries.json`、`tools/build_android_page.py`。
+- 安卓页面仍有两条生成路径，两者逐字节相同：用 `patch175.py` 直接修改 1.74 APK 页面；用 `build_android_page.py` 从 1.75 源码重建。
+
+## 交付与签名
+
+| 平台 | 交付文件 |
+| --- | --- |
+| iOS（测试版） | `RhythmDesk-iOS-1.75.ipa`，包标识 `org.rhythmdesk.app`，版本 1.75（175），iOS 15.4 起，iPhone 与 iPad，未签名 |
+| Android | `RhythmDesk-Android-1.75.apk`，包名 `org.rhythmdesk.app`，versionCode 175，versionName 1.75 |
+| Windows 11 | `RhythmDesk-Win11-1.75.zip`，保留目录结构解压，从 RhythmDesk.exe 启动 |
+| iPhone／电脑在线版 | `RhythmDesk-iPhone-Web-1.75.zip`，需上传到原托管站点（地址见 1.70 记录） |
+| iPhone／电脑离线单文件 | `RhythmDesk-iPhone-Offline-1.75.html`，已内嵌编辑器和音色 |
+| iPhone 主屏幕离线版 | `RhythmDesk-iPhone-Offline-PWA-1.75.zip`，从站点的「离线使用」进入，联网看到 1.75 离线校验完成后即可离线重开 |
+
+**托管站点**：这次没有部署。
+
+**仓库位置**：`.ipa` 在 `ios/`，APK 在 `android/`，其余四个文件在 `releases/`（`SHA256SUMS.txt` 列出全部六个文件）。
+
+### iOS 包的生成
+
+- GitHub Actions 运行 48403998568（提交 `371706f`）：macOS 15，Xcode 16.4，iOS 18.5 SDK，Release 配置，不签名。编译没有 Swift 警告。
+- `.ipa` 中 `Payload/RhythmDesk.app` 共 7 个文件：可执行文件 `RhythmDesk`（arm64）、`index.html`、`Assets.car`、两个图标 PNG、`Info.plist`、`PkgInfo`。
+- 下载后核对：
+  - `.ipa` 的 SHA-256 与编译日志一致；
+  - `Info.plist` 为 1.75（175）、`org.rhythmdesk.app`、最低 iOS 15.4；
+  - App 里的 `index.html` 与 `ios/index.html` 逐字节相同。
+- 没有签名：安装时由侧载工具用安装者的 Apple ID 签名。正式发布（TestFlight、App Store）需要 Apple 开发者账号。
+
+### 安卓包的生成与签名
+
+- **生成**：以 1.74 APK 为基础，只替换 `assets/index.html` 和 `AndroidManifest.xml`（只改版本号），共 21 个条目。其余 19 个条目（包括 `classes.dex`、`classes2.dex`）与 1.74 APK 逐字节相同。
+- **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
+- **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与之前各版相同，可直接覆盖安装。
+- **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
+
+### SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| RhythmDesk-iOS-1.75.ipa | `2faaed4d822f907d17849473a663f4193a844767962392d917651683c141c082` |
+| RhythmDesk-Android-1.75.apk | `f9018c8345893701ab1d75bfcf412cfbc89549e1862ee37e1efd16e5c7a84419` |
+| RhythmDesk-Win11-1.75.zip | `b475635bbb01026dba3cefb563084fc7e17dbe45ca4357f15c2b190a533bd816` |
+| RhythmDesk-iPhone-Web-1.75.zip | `1daa276b9f3e69894f63dd9b7862bf5ed6fb028869a536f7eced3611a7e70262` |
+| RhythmDesk-iPhone-Offline-1.75.html | `6c356b6121e0e5b3455993bf4b6c3a58883e76f7159612a65ebf4116cf021034` |
+| RhythmDesk-iPhone-Offline-PWA-1.75.zip | `d8ab23ddbe8184f7a8e4873b758ea5c7b56bf6096b552888bde1b82035d687dc` |
+
+## 复测记录
+
+| 实际操作或检查 | 结果 |
+| --- | --- |
+| GitHub macOS 机器上编译 iOS 应用（Xcode 16.4，iOS 18.5 SDK） | 编译成功，没有 Swift 警告；委托方法写法检查（「nearly matches」）通过 |
+| 下载 `.ipa` 后检查结构、`Info.plist`、可执行文件架构 | 1.75（175）、`org.rhythmdesk.app`、iOS 15.4 起、arm64；App 内页面与 `ios/index.html` 相同 |
+| Chromium 中在 `https://rhythmdesk.invalid/` 载入 iOS 页面，模拟 App 的消息通道，从「⋯」菜单和谱库卡片「分享鼓谱…」 | App 收到一个文件：文件名正确，内容（base64）与网页版分享的文本相同 |
+| 「下载」 | App 收到与网页版下载相同的 `.rhythm.json` 文本；提示「已发起下载」 |
+| 关闭分享面板（App 回复 cancelled） | 不再提示、不另存 |
+| 分享失败（App 回复 failed） | 与网页版相同：改为保存并提示「请将鼓谱文件发给对方…」；保存也失败时提示「无法生成或保存鼓谱，请重试。」；下载失败同样提示 |
+| 音频导出（`<a download>` 的 blob 链接） | 交给 App，文件名和内容正确；关闭面板不提示；失败时提示「导出失败，请缩短时长后重试。」；普通链接不受影响 |
+| `navigator.canShare`、`navigator.share` | 只接受文件 |
+| `rhythmDeskOpenFiles` 一次传入 4 个文件（2 个鼓谱、1 个非鼓谱、1 个读不到） | 2 个鼓谱加入谱库，最后一个保持打开；另两个没有加入；打开的弹窗被关闭 |
+| iOS 页面的说明书 | 6 条换成 iOS 应用的写法 |
+| iOS 页面运行中的网络请求、页面错误 | 没有 |
+| Win11 页面、APK 页面、iPhone 离线单文件 | 没有 iOS 桥接（`rhythmDeskIOS`、`rhythmDeskOpenFiles` 不存在） |
+| `editor160` 至 `editor174` 全部回归（Win11 页面、APK 页面、iOS 页面；`editor172`–`editor174` 另在 iPhone 离线单文件上） | 全部通过 |
+| `interaction175`、`playback175`、`tempo175`（三个页面）、`offline175` | 全部通过 |
+| `patch175.py` 修改的 APK 页面与 `build_android_page.py` 重建的页面 | 逐字节相同 |
+| `android_manifest.py` 重新编码 1.74 清单；1.75 清单解码 | 与 1.74 原文件逐字节相同；1.75 只有 versionCode、versionName 不同 |
+| 与 1.74 APK 逐条目对比；签名校验（apksig、`verify_v2.py`） | 只有清单和页面改变；签名有效，证书与之前各版相同 |
+
+**未实测**：
+
+- 没有在 iPhone、iPad 或 iOS 模拟器上运行。本环境是 Linux，iOS 应用只在 GitHub 的 macOS 机器上编译；页面一侧的桥接在 Chromium 里用模拟的 App 检查。
+- 真机上才能确认的：
+  - 静音开关打开时的声音；
+  - 分享面板和「存储到文件」；
+  - 微信、QQ 的「用其他应用打开」；
+  - 谱库在 App 重启后是否保留，以及 WKWebView 的数据会不会在存储紧张时被系统清理；
+  - 刘海和底部横条处的显示、iPad 分屏。
+- 安卓和 Windows 11 版这一轮只改了版本号和关于页，同样没有在真机上测试。
+
+**请在 iPhone 上验收**：
+
+1. 侧载安装后打开 App，新建一个鼓谱，编辑、播放；打开静音开关再播放一次。
+2. 点「保存」，从后台划掉 App 再打开，确认鼓谱还在。
+3. 点「下载」，在分享面板中选「存储到文件」，到「文件」App 里确认文件名和内容。
+4. 导出一次图片、PDF 和音频，再用「分享鼓谱…」发到微信。
+5. 在微信里点收到的 `.rhythm.json` →「用其他应用打开」→ RhythmDesk。App 开着和关着各试一次，再试一次多个文件。
+6. 横屏、竖屏各看一次；用 iPad 时再试分屏。
+
+**出问题时**：
+
+- 侧载工具报错或 App 闪退：先确认 iOS 版本（15.4 起）和开发者模式；可在 Mac 上用 Xcode 的「设备与模拟器」窗口查看 App 的崩溃记录。
+- 点下载／分享没有反应：页面没有收到 App 的消息通道。在 Mac 的 Safari「开发」菜单中可以直接调试 App 里的页面（iOS 16.4 起），检查 `webkit.messageHandlers.rhythmDesk`。
+- 「用其他应用打开」列表里没有 RhythmDesk：发送的应用可能改了文件扩展名。可在 `Info.plist` 的 `CFBundleDocumentTypes` 中加入它使用的类型。
+- 重开 App 后谱库空了：检查是否装成了另一个 App（包标识变了），或换了 Apple ID 签名。
+
+## 下载链接（第 14 段提示词，没有修改程序）
+
+- 第一条消息要新版的链接：在仓库中新增 `releases/` 文件夹，放入 1.74 的 Windows 11 压缩包、三个 iPhone 文件和 `SHA256SUMS.txt`（提交 `0462cd7`），给出 GitHub 文件链接。
+- 第二条消息说打不开，要点击就能下载的链接，主要是安卓 APK：改给 jsDelivr 链接，固定到提交 `0462cd79a2a87bd6abb33d7e40407297616ca92f`，并给出 fastly、gcore、cdn、testingcf 四个节点。例如：
+  `https://fastly.jsdelivr.net/gh/mosaiclee/contributed-by-me@0462cd79a2a87bd6abb33d7e40407297616ca92f/android/RhythmDesk-Android-1.74.apk`
+- 链接固定到提交，以后仓库更新不会改变它指向的文件。1.75 的链接固定到 1.75 的提交。
+- jsDelivr 对单个文件有大小上限（约 20 MB），目前最大的文件（iPhone 在线版压缩包约 18.7 MB）在上限内。
+
+## 从备份接续
+
+用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在收到的文件里，本轮没有改动它们。
+
+**同步到备份**：
+
+1. 把 `RhythmDesk-Win11/source`（含 `ui`、`tests`、`iphone-offline`、`build_web.py`）覆盖到备份中的对应位置。
+2. 把安卓 `android/source/app.js` 覆盖到备份的 `Android/app.js`。
+3. 把 `tools/android_manifest.py` 覆盖到备份。
+4. 把整个 `ios/` 文件夹、`tools/build_ios_page.py` 和 `.github/workflows/ios.yml` 放进备份。
+5. 把六个 1.75 成品放入 `releases`。
+6. 运行 `python -B verify.py --rebuild` 和 `python -B backup.py`。
+
+**在代码仓库中重建**：
+
+```sh
+python3 RhythmDesk-Win11/source/build_ui.py                                          # Win11 页面
+python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html # 安卓页面
+python3 tools/build_ios_page.py RhythmDesk-Win11 ios/source ios/index.html             # iOS 页面
+python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist web --downloads downloads   # iPhone 三件
+python3 tools/android_manifest.py 1.75 AndroidManifest.xml                             # 清单
+python3 tools/repack_apk.py RhythmDesk-Android-1.74.apk android/index.html unsigned.apk 1.75 \
+     --manifest AndroidManifest.xml
+java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
+     --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java \
+     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.75.apk
+python3 tools/verify_v2.py RhythmDesk-Android-1.75.apk
+
+# iOS 应用：推送 ios/app 或 ios/index.html 后 GitHub Actions 自动编译（产物 RhythmDesk-iOS-1.75）；在 Mac 上：
+xcodegen generate --spec ios/app/project.yml
+xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configuration Release -sdk iphoneos \
+     SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build
+```
+
+测试命令见 README 的 Tests 一节。
+
+---
+
+## 附：1.74 接续记录
 
 2026 年 12 月 9 日。1.74 在 1.73 上修改。
 
 内容：Android 版的「分享鼓谱…」直接打开系统分享面板，可以把鼓谱发到微信、QQ、邮件、网盘等应用。Win11 和 iPhone 版功能不变。
 
-1.73、1.72、1.71 和 1.70 的接续记录附在本文末尾。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.74.txt》第十六节。
+逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.75.txt》第十六节。
 
-## 怎样使用
+### 怎样使用
 
 1. 在谱库里长按鼓谱卡片，或在编辑器顶栏点「⋯」。
 2. 点「分享鼓谱…」。
@@ -17,13 +243,13 @@
 - 分享面板里不会出现 RhythmDesk 自己。
 - 分享面板打不开时，会像以前一样打开系统保存窗口，并提示「请将鼓谱文件发给对方，并在 RhythmDesk 中导入。」
 
-## 为什么以前不能直接分享
+### 为什么以前不能直接分享
 
 - 页面用的网页分享接口（`navigator.share`）在安卓的 WebView 里不存在。
 - 原来的外壳 `classes.dex` 只给页面提供了保存窗口（`prompt('rhythmdesk-save', …)`），没有分享。
 - 所以 1.73 及以前，安卓 App 的「分享鼓谱…」只能保存文件，再让用户自己发送。
 
-## 安卓外壳的改动
+### 安卓外壳的改动
 
 原来的 `classes.dex`（`Main` 和 `Chrome`）仍然没有修改、没有反汇编，与 1.73 逐字节相同。`classes2.dex` 新加三个类，源码在 `android/shell/src/org/rhythmdesk/app/`：
 
@@ -43,7 +269,7 @@
 
 **清单**：`tools/android_manifest.py` 新增 `application` 的 `android:name=".App"` 和 `provider`。它仍能逐字节重建 1.72 和 1.73 的清单作核对。
 
-## 涉及的源码
+### 涉及的源码
 
 - **新增**：
   - `android/shell/src/org/rhythmdesk/app/App.java`、`Share.java`、`SharedFiles.java`；
@@ -61,7 +287,7 @@
   - 用 `patch174.py` 直接修改 1.73 APK 页面；
   - 用 `build_android_page.py` 从 1.74 源码重建。
 
-## 交付与签名
+### 交付与签名
 
 | 平台 | 交付文件 |
 | --- | --- |
@@ -73,14 +299,14 @@
 
 **托管站点**：这次没有部署。
 
-### 安卓包的生成与签名
+#### 安卓包的生成与签名
 
 - **生成**：以 1.73 APK 为基础，替换 `assets/index.html`、`AndroidManifest.xml` 和 `classes2.dex`（18044 字节，含 Inbox、App、Share、SharedFiles），共 21 个条目。其余 18 个条目（包括 `classes.dex`）与 1.73 APK 逐字节相同。
 - **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
 - **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与之前各版相同，可直接覆盖安装。
 - **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
 
-### SHA-256
+#### SHA-256
 
 | 文件 | SHA-256 |
 | --- | --- |
@@ -90,7 +316,7 @@
 | RhythmDesk-iPhone-Offline-1.74.html | `adae2294e7c5236555185e361e873ae5cbe043144ecb7a4e9bd01b29f41a8e2f` |
 | RhythmDesk-iPhone-Offline-PWA-1.74.zip | `8b60fd559f10ed6476f5f93cdb0906e311e52e295b62d37cc4792ea69cf7e842` |
 
-## 复测记录
+### 复测记录
 
 | 实际操作或检查 | 结果 |
 | --- | --- |
@@ -128,7 +354,7 @@
 - 对方收到的文件打不开：检查接收的应用是否把文件名或内容改了。
 - 安装失败：系统不接受新清单，需要在装有 Android SDK 的电脑上用 aapt2 检查。
 
-## 从备份接续
+### 从备份接续
 
 用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在收到的文件里，本轮没有改动它们。
 
@@ -166,7 +392,7 @@ python3 tools/verify_v2.py RhythmDesk-Android-1.74.apk
 
 内容：安卓版可以从其他应用直接打开鼓谱。在微信、QQ、文件管理等应用里，对鼓谱文件点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱就作为新鼓谱加入本地谱库并打开。Win11 和 iPhone 版功能不变，它们的「导入」改用与安卓接收相同的函数。
 
-逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.74.txt》第十五节。
+逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.75.txt》第十五节。
 
 ### 怎样使用
 
@@ -334,7 +560,7 @@ python3 tools/verify_v2.py RhythmDesk-Android-1.73.apk
 
 内容：在手机或平板上点速度弹窗的 BPM 数字输入时，弹窗移到屏幕上方，不再被输入键盘遮住。
 
-逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.74.txt》第十四节。
+逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.75.txt》第十四节。
 
 ### 问题和原因
 
@@ -470,7 +696,7 @@ python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
 
 内容：速度比例只在手动调整时锁定；新增「小数点后三位」精调；新增 8/8、12/8 拍号；拍号按钮缩小后排成一行。
 
-1.70 的原始接续记录附在本文末尾（下一个附录）。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.74.txt》第十三节。
+1.70 的原始接续记录附在本文末尾（下一个附录）。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.75.txt》第十三节。
 
 ### 这一版怎样调速
 

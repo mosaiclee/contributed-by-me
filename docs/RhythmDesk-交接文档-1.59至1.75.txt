@@ -1,9 +1,9 @@
 ﻿RhythmDesk（鼓谱工作台）开发交接文档
-覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）
-编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74
+覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）→ 1.75（第 15 段提示词：新增 iOS 应用；第 14 段只要下载链接，未修改程序）
+编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74、1.75
 
 ==============================================================================
-一、项目结构与两个平台的关系
+一、项目结构与各平台的关系
 ==============================================================================
 1. Windows 11 版（RhythmDesk-Win11/）
    · RhythmDesk.exe：启动器，用 Edge 打开同目录的 RhythmDesk.html（exe 本身未改动，不含版本号）。
@@ -12,7 +12,7 @@
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.74 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.75 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
    · 外壳 classes.dex（WebView，Main 与 Chrome 两个类，没有源码）一直未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
@@ -21,13 +21,13 @@
      处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72、1.73 的清单）。详见第十五节。
    · 1.74 在 classes2.dex 中再加 App（Application，给 Main 的 WebView 加上 JavaScript 接口 rhythmDeskShare）、Share（打开系统分享面板）和
      SharedFiles（只读提供分享文件的 ContentProvider），让「分享鼓谱…」直接分享到其他应用。详见第十六节。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch174.py），
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch175.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）同样逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）、1.75（patch175.py）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
      versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。1.73 起用 --manifest 换入 android_manifest.py 生成的完整清单，
      用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放；APK 中已有时替换）。
@@ -37,24 +37,36 @@
      7E:CB:F5:86:D6:AD:73:D4:2D:A0:6C:77:3C:58:6F:E1:38:4E:4A:B3:46:D9:CC:6C:AD:CE:34:77:69:A4:B7:4F
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
-3. 构建命令
-   python3 tools/patch174.py RhythmDesk-Win11 android/index.html android/source   （在 1.73 包、1.73 APK 页面和 1.73 android/source 上应用 1.74 修改，已应用过的不要重复执行）
+3. iOS 版（1.75 起，测试版：RhythmDesk-iOS-1.75.ipa，包标识 org.rhythmdesk.app，iOS 15.4 起，iPhone 与 iPad）
+   · Swift（UIKit）应用 ios/app，界面是一个 WKWebView，载入 App 内的 ios/index.html；地址与安卓相同（https://rhythmdesk.invalid/），谱库保存在 App 自己的数据中。
+   · 页面由 tools/build_ios_page.py 拼装：与 Win11、iPhone 网页版相同的 source/ui（app.js 也相同），换入 6 条 iOS 说明书条目（ios/source/guide-entries.json），
+     内嵌音色数据和 ios/source/bridge.js（把下载、导出、分享交给 iOS 分享面板，把其他应用打开的鼓谱交给页面）。页面不需要按补丁清单单独修改。
+   · .ipa 由 .github/workflows/ios.yml 在 GitHub 的 macOS 机器上编译（XcodeGen 生成工程，Xcode 16.4，不签名），安装时由侧载工具用安装者的 Apple ID 签名。详见第十八节。
+
+4. 构建命令
+   python3 tools/patch175.py RhythmDesk-Win11 android/index.html android/source   （在 1.74 包、1.74 APK 页面和 1.74 android/source 上应用 1.75 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
    python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
         （android.jar：Android SDK Platform 34；r8.jar：Google Maven 上的 com.android.tools:r8:8.13.25；javac 需 JDK 17 或更新，本轮用 21）
-   python3 tools/android_manifest.py 1.74 AndroidManifest.xml 1.73的AndroidManifest.xml 1.73   （后两个参数可省略：先逐字节重建 1.73（或 1.72）清单作核对）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.73.apk android/index.html unsigned.apk 1.74 --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
+   python3 tools/android_manifest.py 1.75 AndroidManifest.xml 1.74的AndroidManifest.xml 1.74   （后两个参数可省略：先逐字节重建 1.74（或 1.73、1.72）清单作核对）
+   python3 tools/repack_apk.py RhythmDesk-Android-1.74.apk android/index.html unsigned.apk 1.75 --manifest AndroidManifest.xml
+        （1.75 沿用 1.74 的 classes2.dex，不需要 --add；1.73、1.74 的重打包见第十五、十六节）
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.74.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.74.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.75.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.75.apk
+   python3 tools/build_ios_page.py RhythmDesk-Win11 ios/source ios/index.html   （iOS 页面）
+   iOS 应用（Mac，Xcode 16 与 XcodeGen；推送 ios/app 或 ios/index.html 后 GitHub Actions 自动执行，产物名 RhythmDesk-iOS-1.75）：
+        xcodegen generate --spec ios/app/project.yml
+        xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configuration Release -sdk iphoneos SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build
+        mkdir -p out/Payload && cp -R build/Release-iphoneos/RhythmDesk.app out/Payload/ && (cd out && zip -qry RhythmDesk-iOS-1.75.ipa Payload)
 
-4. 测试（RhythmDesk-Win11/source/tests）
-   node interaction174.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback174.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo174.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline174.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+5. 测试（RhythmDesk-Win11/source/tests）
+   node interaction175.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback175.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo175.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline175.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -66,12 +78,14 @@
    node editor172.e2e.cjs 页面...                            （需 Playwright + Chromium）1.72：触摸 BPM 输入框后速度弹窗移到键盘上方（竖屏、横屏、转屏、页面变矮、放大），鼠标不移动
    node editor173.e2e.cjs --inbox Inbox.java 页面...          （需 Playwright + Chromium）1.73：安卓页面接收其他应用分享／打开的鼓谱（写入页面取自 Inbox.java，地址 https://rhythmdesk.invalid/）；各页面「导入」
    node editor174.e2e.cjs 页面...                            （需 Playwright + Chromium）1.74：安卓页面经 rhythmDeskShare 分享（模拟接口）、失败或没有接口时保存；其他页面保存
+   node editor175.e2e.cjs ../../../ios/index.html 页面...      （需 Playwright + Chromium）1.75：iOS 页面的分享、下载、音频导出与接收文件（模拟 App 的消息通道）；其他页面没有 iOS 桥接
    javac -d out -cp android.jar android/shell/src/org/rhythmdesk/app/*.java android/shell/test/org/rhythmdesk/app/SharedFilesTest.java
    LC_ALL=C.UTF-8 java -cp out:android.jar org.rhythmdesk.app.SharedFilesTest   1.74：分享文件的命名、路径解析与过期清理（电脑上的 Java，41 项）
-   1.74 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline174 用 iPhone 离线包目录；editor160–171 用前两个页面）；
-   未在安卓真机、iPhone 和 Windows Edge 上实测。安卓外壳部分（1.73 的接收界面、1.74 的分享接口与清单）只能在安卓系统上运行，未在真机或模拟器上测试。
+   1.75 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iOS 应用页面上全部通过（offline175 用 iPhone 离线包目录；editor172–175 另在 iPhone 离线单文件上通过）；
+   未在安卓真机、iPhone／iPad 和 Windows Edge 上实测。安卓外壳部分（1.73 的接收界面、1.74 的分享接口与清单）只能在安卓系统上运行，未在真机或模拟器上测试；
+   iOS 应用的 Swift 部分只在 GitHub 的 macOS 机器上编译通过（无警告），没有在 iPhone、iPad 或模拟器上运行，页面一侧由 editor175 用模拟的 App 检查。
 
-5. 版本记录
+6. 版本记录
    1.59  接手版本（2026-11-17）。安卓 versionCode 159。
    1.60  2026-11-21：复制本轨道；写入音符状态下直接切分；双击菜单支持长按 1 秒并避开按压位置。versionCode 160。
    1.61  2026-11-22：循环「再循环 N 次后继续」按钮；所有轨道蓝色方框显示播放位置；长按音符键锁定点按输入。versionCode 161。
@@ -88,6 +102,8 @@
    1.72  2026-12-04：手机／平板上点速度弹窗的 BPM 输入框时，弹窗移到屏幕上方、不被输入键盘遮住。versionCode 172。
    1.73  2026-12-09：安卓版在其他应用的「用其他应用打开」「分享」中可选择 RhythmDesk，鼓谱加入谱库并打开（新增接收界面 Inbox／classes2.dex）。versionCode 173。
    1.74  2026-12-09：安卓版「分享鼓谱…」直接打开系统分享面板，可发到微信、QQ、邮件、网盘等应用（classes2.dex 新增 App、Share、SharedFiles）。versionCode 174。
+   1.75  2026-12-09：新增 iOS 应用（测试版，未签名 .ipa 侧载；下载、导出、分享走 iOS 分享面板，「用其他应用打开」把鼓谱加入谱库）。CFBundleVersion 175；
+         Win11、安卓（versionCode 175）和 iPhone 网页版只改版本号与关于页。
 
 ==============================================================================
 二、提示词汇总
@@ -192,6 +208,20 @@
 
   需求 1：在 RhythmDesk 里直接把鼓谱分享到其他应用（系统分享面板：微信、QQ、邮件等）。
   （提示词针对安卓版：Win11 与 iPhone 版的「分享鼓谱…」已使用系统的保存或分享方式，行为不变。按惯例同步说明书并延续本交接文档。）
+
+第 14 段提示词（两条消息，没有修改程序，版本号不变）：
+我需要新的软件版本链接
+补充消息：我直接打不开，你给我一个可以点击后直接下载的吧，主要是要安卓apk版
+
+  需求：给出新版软件的下载链接；GitHub 的文件页面打不开时，给能点击后直接下载的链接，主要是安卓 APK。处理见第十七节。
+
+第 15 段提示词（两条消息，产出 1.75，并延续本文档）：
+我想再制作一版这款软件iOS 系统运行的APP版本你可以完成吗？
+补充消息：如果程序编译你可以做的话先把程序编译成.ipa版本，我可以侧载测试
+
+  需求 1：再做一个在 iOS 系统上运行的 RhythmDesk App。
+  需求 2：先把程序编译成 .ipa，由用户自己侧载测试（不经过 App Store 或 TestFlight，因此 .ipa 不签名，由侧载工具用用户的 Apple ID 签名）。
+  （按惯例同步版本号、说明书和关于页，并延续本交接文档；Win11、安卓和 iPhone 网页版的功能不变。）
 
 ==============================================================================
 三、第 1 段提示词的程序修改（1.59 → 1.60）
@@ -11455,13 +11485,560 @@ AndroidManifest.xml
   · 清单新增 application 的 android:name 与 provider；android_manifest.py 仍能逐字节重建 1.72 和 1.73 的清单（OLD_VERSION 参数）。
 
 ==============================================================================
-十七、后续开发建议
+十七、第 14 段提示词的处理：下载链接（没有修改程序）
+==============================================================================
+  · 第一条消息要新版软件的链接。处理：在代码仓库中新增 releases/ 文件夹，放入 1.74 的 RhythmDesk-Win11-1.74.zip、
+    RhythmDesk-iPhone-Web-1.74.zip、RhythmDesk-iPhone-Offline-PWA-1.74.zip、RhythmDesk-iPhone-Offline-1.74.html 和 SHA256SUMS.txt
+    （校验值也列出 android/ 中的 APK）；README 增加 releases/ 一条（提交 0462cd7）。给出 GitHub 的文件链接。
+  · 第二条消息说链接打不开，要点击后直接下载的链接，主要是安卓 APK。处理：改给 jsDelivr 的文件链接，固定到提交
+    0462cd79a2a87bd6abb33d7e40407297616ca92f，并给出四个节点（fastly、gcore、cdn、testingcf）备用，例如
+      https://fastly.jsdelivr.net/gh/mosaiclee/contributed-by-me@0462cd79a2a87bd6abb33d7e40407297616ca92f/android/RhythmDesk-Android-1.74.apk
+    链接固定到提交，所以以后仓库更新也不会变成别的文件。
+  · 没有修改程序，也没有改版本号。1.75 起 releases/ 换成 1.75 的文件，SHA256SUMS.txt 加入 iOS .ipa 的校验值。
+  · 注意：jsDelivr 对单个文件有大小上限（约 20 MB）；目前最大的 RhythmDesk-iPhone-Web-1.75.zip 约 18.7 MB，若以后超过上限，需要换用其他下载方式。
+
+==============================================================================
+十八、第 15 段提示词的程序修改（1.74 → 1.75）
+==============================================================================
+说明：「修改前」取自 1.74 文件，「修改后」取自 1.75 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/，android/source/ 是仓库中的安卓专用页面源码。
+本轮补丁清单：tools/patch175.py（2 处页面修改，只有关于页文字）。iOS 应用全部是新增文件，在本节后面说明，全文见附录 S–AC。
+
+==============================================================================
+说明书与关于页同步（1.74 → 1.75）
+==============================================================================
+
+修改说明：
+  关于页「本版更新」（help.aboutUpdate，中英文）改为 1.75 的内容（新增 iOS 应用：下载、导出和「分享鼓谱…」打开系统分享面板，
+  「用其他应用打开」RhythmDesk 把鼓谱加入谱库），并保留 1.74 的摘要；Readme 首行改为 1.75 并新增「1.75 更新」；版本号改为 1.75。
+  发布日期与 1.74 同为 2026-12-09，日期字符串未改。Win11、安卓和 iPhone 网页版的功能没有改动。
+  iOS 应用的页面不是用补丁修改出来的：它由 tools/build_ios_page.py 从打过补丁的共用源码重新拼装（见本节后面的「iOS 应用」）。
+
+本需求共 2 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 1：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1120 行；修改后 第 1120 行
+【修改前 1.74】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：Android 版的「分享鼓谱…」直接打开系统分享面板，可把鼓谱发到微信、QQ、邮件、网盘等应用。上一版（1.73）：Android 版可以从其他应用直接打开鼓谱文件：在「用其他应用打开」或「分享」中选择 RhythmDesk，鼓谱即加入本地谱库并打开。',
+------------------------------------------------------------------------------
+【修改后 1.75】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：新增 iOS 应用（测试版，未签名 .ipa，用自己的 Apple ID 侧载安装）：下载、导出和「分享鼓谱…」打开系统分享面板（可「存储到文件」或发到微信、QQ、邮件、隔空投送），在其他应用里选「用其他应用打开」RhythmDesk 即可把鼓谱加入谱库。上一版（1.74）：Android 版的「分享鼓谱…」直接打开系统分享面板，可把鼓谱发到微信、QQ、邮件、网盘等应用。',
+------------------------------------------------------------------------------
+
+修改 2：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1544 行；修改后 第 1544 行
+【修改前 1.74】第 456 行
+------------------------------------------------------------------------------
+456 |     'help.aboutUpdate': 'In this release Share Rhythm… in the Android app opens the system share sheet, so you can send a score to a chat app, email, a cloud drive and so on. 1.73 let the Android app open score files from other apps: choose RhythmDesk under Open with or Share, and the score joins your local library and opens.',
+------------------------------------------------------------------------------
+【修改后 1.75】第 456 行
+------------------------------------------------------------------------------
+456 |     'help.aboutUpdate': 'This release adds an iOS app (a test build: an unsigned .ipa you sideload with your own Apple ID). Download, exports and Share Rhythm… open the iOS share sheet (Save to Files, WeChat, QQ, Mail, AirDrop), and choosing RhythmDesk under Open in from another app adds a score to the library. 1.74 made Share Rhythm… in the Android app open the system share sheet, so you can send a score to a chat app, email, a cloud drive and so on.',
+------------------------------------------------------------------------------
+
+==============================================================================
+版本号、说明文件、测试与其他文件（1.74 → 1.75）
+==============================================================================
+以下改动不属于上面的功能修改清单，按文件逐段列出修改前／修改后。
+
+■ source/ui/app.js：版本号与日期（功能修改之外的差异）
+
+app.js
+【修改前 1.74】第 1177 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1177 |     version: '1.74', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+【修改后 1.75】第 1177 行
+------------------------------------------------------------------------------
+1177 |     version: '1.75', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+
+app.js
+【修改前 1.74】第 1183 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.74.json')]);
+------------------------------------------------------------------------------
+【修改后 1.75】第 1183 行
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.75.json')]);
+------------------------------------------------------------------------------
+
+■ source/ui/index.html：版本号与日期（功能修改之外的差异）
+
+index.html
+【修改前 1.74】第 33 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.74 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.75】第 33 行
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.75 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.html：版本号与日期（功能修改之外的差异）
+
+help/guide.html
+【修改前 1.74】第 16 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.74 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.75】第 16 行
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.75 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+help/guide.html
+【修改前 1.74】第 120 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.74 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.75】第 120 行
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.75 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.en.html：版本号与日期（功能修改之外的差异）
+
+help/guide.en.html
+【修改前 1.74】第 6 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.74 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.75】第 6 行
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.75 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+■ Readme.txt
+
+Readme.txt
+【修改前 1.74】第 1 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.74 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.75】第 1–2 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.75 · 鼓谱工作台 · Windows 11 x64
+2 | 1.75 更新：新增 iOS 应用（测试版，未签名 .ipa，需用自己的 Apple ID 侧载安装）：下载、导出和「分享鼓谱…」打开系统分享面板，可「存储到文件」或发到微信、QQ、邮件、隔空投送；在其他应用里选「用其他应用打开」RhythmDesk 即可把鼓谱加入谱库。Windows 11、Android 与 iPhone 网页版功能不变。
+------------------------------------------------------------------------------
+
+■ source/Readme-Win11.txt
+
+Readme-Win11.txt
+【修改前 1.74】第 1 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.74 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.75】第 1–2 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.75 · 鼓谱工作台 · Windows 11 x64
+2 | 1.75 更新：新增 iOS 应用（测试版，未签名 .ipa，需用自己的 Apple ID 侧载安装）：下载、导出和「分享鼓谱…」打开系统分享面板，可「存储到文件」或发到微信、QQ、邮件、隔空投送；在其他应用里选「用其他应用打开」RhythmDesk 即可把鼓谱加入谱库。Windows 11、Android 与 iPhone 网页版功能不变。
+------------------------------------------------------------------------------
+
+■ source/build_web.py
+
+build_web.py
+【修改前 1.74】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.74'
+------------------------------------------------------------------------------
+【修改后 1.75】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.75'
+------------------------------------------------------------------------------
+
+■ source/tests/interaction175.cjs（由 interaction174.cjs 改名）
+
+interaction175.cjs
+【修改前 1.74】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.74');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+【修改后 1.75】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.75');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+
+■ source/tests/offline175.cjs（由 offline174.cjs 改名）
+
+offline175.cjs
+【修改前 1.74】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.74',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.74 integrity check.');
+------------------------------------------------------------------------------
+【修改后 1.75】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.75',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.75 integrity check.');
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/sw.js
+
+sw.js
+【修改前 1.74】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.74', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+【修改后 1.75】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.75', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/install.html
+
+install.html
+【修改前 1.74】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.74 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.74 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+【修改后 1.75】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.75 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.75 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.74】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.74 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.74 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+【修改后 1.75】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.75 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.75 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.74】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.74' && result.ready === true;
+------------------------------------------------------------------------------
+【修改后 1.75】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.75' && result.ready === true;
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/local-fallback.html
+
+local-fallback.html
+【修改前 1.74】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.74 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.74 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.74 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+【修改后 1.75】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.75 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.75 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.75 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/Readme.txt
+
+Readme.txt
+【修改前 1.74】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.74 · iPhone 离线版
+------------------------------------------------------------------------------
+【修改后 1.75】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.75 · iPhone 离线版
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.74】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.74 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.75】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.75 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.74】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.74 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.75】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.75 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.74】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.74 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+【修改后 1.75】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.75 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+
+■ tools/android_manifest.py
+
+android_manifest.py
+【修改前 1.74】第 9–10 行
+------------------------------------------------------------------------------
+ 9 | keep working. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION 1.72: the original layout; 1.73: with
+10 | .Inbox) is encoded first and must equal that file byte for byte, which shows the encoder still writes it.
+------------------------------------------------------------------------------
+【修改后 1.75】第 9–11 行
+------------------------------------------------------------------------------
+ 9 | keep working. 1.75 changes only the version. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION 1.72:
+10 | the original layout; 1.73: with .Inbox; 1.74: with .App and .SharedFiles as well) is encoded first and must
+11 | equal that file byte for byte, which shows the encoder still writes it.
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.74】第 154 行
+------------------------------------------------------------------------------
+154 |     """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox) or 1.73 (with .Inbox)."""
+------------------------------------------------------------------------------
+【修改后 1.75】第 155–156 行
+------------------------------------------------------------------------------
+155 |     """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox), 1.73 (with .Inbox) or 1.74
+156 |     (with .App and .SharedFiles as well, the layout 1.75 keeps)."""
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.74】第 156 行
+------------------------------------------------------------------------------
+156 |     layouts = {'1.72': (9, False), '1.73': (13, True)}
+------------------------------------------------------------------------------
+【修改后 1.75】第 158 行
+------------------------------------------------------------------------------
+158 |     layouts = {'1.72': (9, False, False), '1.73': (13, True, False), '1.74': (15, True, True)}
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.74】第 159 行
+------------------------------------------------------------------------------
+159 |     mapped, inbox = layouts[version]
+------------------------------------------------------------------------------
+【修改后 1.75】第 161 行
+------------------------------------------------------------------------------
+161 |     mapped, inbox, share = layouts[version]
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.74】第 162 行
+------------------------------------------------------------------------------
+162 |         return encode(manifest(version, inbox=inbox, share=False))
+------------------------------------------------------------------------------
+【修改后 1.75】第 164 行
+------------------------------------------------------------------------------
+164 |         return encode(manifest(version, inbox=inbox, share=share))
+------------------------------------------------------------------------------
+
+■ android/source/app.js：版本号（功能修改之外的差异）
+
+app.js
+【修改前 1.74】第 1176–1177 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1176 |   const data={version:'1.74',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1177 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.74.json');
+------------------------------------------------------------------------------
+【修改后 1.75】第 1176–1177 行
+------------------------------------------------------------------------------
+1176 |   const data={version:'1.75',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1177 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.75.json');
+------------------------------------------------------------------------------
+
+■ 安卓 assets/index.html：版本号与日期（功能修改之外的差异）
+
+assets/index.html
+【修改前 1.74】第 458 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.74 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.75】第 458 行
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.75 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.74】第 871 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+871 |       <p><small>适用版本 1.74 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.75】第 871 行
+------------------------------------------------------------------------------
+871 |       <p><small>适用版本 1.75 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.74】第 972 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+972 |       <p><small>For version 1.74 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.75】第 972 行
+------------------------------------------------------------------------------
+972 |       <p><small>For version 1.75 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.74】第 1077 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1077 |     <p><span data-i18n="browse.release">版本</span> 1.74 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.75】第 1077 行
+------------------------------------------------------------------------------
+1077 |     <p><span data-i18n="browse.release">版本</span> 1.75 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.74】第 5551–5552 行（1.75 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+5551 |   const data={version:'1.74',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5552 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.74.json');
+------------------------------------------------------------------------------
+【修改后 1.75】第 5551–5552 行
+------------------------------------------------------------------------------
+5551 |   const data={version:'1.75',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5552 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.75.json');
+------------------------------------------------------------------------------
+
+■ 安卓 AndroidManifest.xml（二进制 Android XML；下面是解码后的文字形式，属性按文件中的顺序）
+
+AndroidManifest.xml
+【修改前 1.74】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="174" android:versionName="1.74">
+------------------------------------------------------------------------------
+【修改后 1.75】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="175" android:versionName="1.75">
+------------------------------------------------------------------------------
+
+【1.75 清单全文（解码）】
+------------------------------------------------------------------------------
+ 1 | <manifest package="org.rhythmdesk.app" android:versionCode="175" android:versionName="1.75">
+ 2 |   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+ 3 |   <application android:label="RhythmDesk" android:icon="@0x7f010000（App 图标，resources.arsc 中，未改）" android:name=".App">
+ 4 |     <activity android:name=".Main" android:exported="true" android:configChanges="0x4a0">
+ 5 |       <intent-filter>
+ 6 |         <action android:name="android.intent.action.MAIN" />
+ 7 |         <category android:name="android.intent.category.LAUNCHER" />
+ 8 |       </intent-filter>
+ 9 |     </activity>
+10 |     <activity android:theme="@android:style/Theme.Translucent.NoTitleBar" android:name=".Inbox" android:exported="true" android:excludeFromRecents="true" android:configChanges="0x4a0" android:noHistory="true">
+11 |       <intent-filter>
+12 |         <action android:name="android.intent.action.VIEW" />
+13 |         <category android:name="android.intent.category.DEFAULT" />
+14 |         <data android:mimeType="application/json" />
+15 |         <data android:mimeType="text/json" />
+16 |         <data android:mimeType="application/octet-stream" />
+17 |         <data android:mimeType="text/plain" />
+18 |       </intent-filter>
+19 |       <intent-filter>
+20 |         <action android:name="android.intent.action.SEND" />
+21 |         <category android:name="android.intent.category.DEFAULT" />
+22 |         <data android:mimeType="application/json" />
+23 |         <data android:mimeType="text/json" />
+24 |         <data android:mimeType="application/octet-stream" />
+25 |       </intent-filter>
+26 |       <intent-filter>
+27 |         <action android:name="android.intent.action.SEND_MULTIPLE" />
+28 |         <category android:name="android.intent.category.DEFAULT" />
+29 |         <data android:mimeType="application/json" />
+30 |         <data android:mimeType="text/json" />
+31 |         <data android:mimeType="application/octet-stream" />
+32 |       </intent-filter>
+33 |     </activity>
+34 |     <provider android:name=".SharedFiles" android:exported="false" android:authorities="org.rhythmdesk.app.shared" android:grantUriPermissions="true" />
+35 |   </application>
+36 | </manifest>
+------------------------------------------------------------------------------
+
+■ 安卓 APK 的条目
+------------------------------------------------------------------------------
+修改前 1.74：21 个条目。
+修改后 1.75：21 个条目，顺序不变。只有 AndroidManifest.xml（versionCode 175、versionName 1.75）和 assets/index.html 内容改变；
+             classes.dex、classes2.dex（18044 字节，与 1.74 相同）、resources.arsc 等其余 19 个条目与 1.74 逐字节相同。签名证书不变。
+------------------------------------------------------------------------------
+
+■ iOS 应用（新增，ios/）
+  · 组成：Swift（UIKit）应用，界面只有一个 WKWebView，载入 App 内的 index.html（即 ios/index.html）。载入时用 loadHTMLString，地址设为
+    https://rhythmdesk.invalid/，与安卓 App 相同；谱库（localStorage、IndexedDB）属于这个地址，保存在 App 自己的数据中，与 Safari 网页版的谱库互不相通。
+  · 页面（tools/build_ios_page.py，附录 V）：调用 Win11 包 build_ui.render()，共用 source/ui 的全部文件（app.js 与 Win11、iPhone 网页版是同一份），
+    把 6 条说明书条目换成 ios/source/guide-entries.json（附录 U：离线使用、导出跟随诊断、保存鼓谱／下载备份／分享，中英文各一条），
+    去掉两个 apple-touch-icon 链接（图标由 App 提供），把 sounds/recorded-samples.js 和 ios/source/bridge.js 放进同一个内嵌 <script>。页面不请求网络。
+  · 桥接（ios/source/bridge.js，附录 T）：设置 globalThis.rhythmDeskIOS = true；只有 App 提供消息通道 webkit.messageHandlers.rhythmDesk 时才接管：
+    - navigator.canShare、navigator.share：只接受文件。每个文件读成 base64，发送 {type:'share', files:[{name, data}]}；App 回复 shared、cancelled 或 failed，
+      cancelled 时抛 AbortError（页面当作用户关闭面板），failed 时抛 DataError（页面按原来的失败处理）。
+      页面在 iPhone 上本来就优先用 navigator.share 下载、导出和分享，所以 app.js 的 iPhone 代码一行未改，就在 App 里打开 iOS 分享面板。
+    - <a download href="blob:…"> 的 click()（音频导出等）：取出 blob 后同样交给分享面板；关闭面板不提示；失败时提示「导出失败，请缩短时长后重试。」
+      （.wav、.aiff、.m4a）或「无法生成或保存鼓谱，请重试。」（其他文件）。没有 download 属性或不是 blob: 的链接照常处理。
+    - globalThis.rhythmDeskOpenFiles([{name, text}])：App 收到其他应用打开的文件后调用。先关闭打开的弹窗，再逐个用 openScoreText(text) 打开（与「导入」相同，
+      不是鼓谱时由它提示）；没有 text（读不到、超过 32 MB、不是 UTF-8）时提示「无法读取「文件名」：发送它的应用没有允许 RhythmDesk 打开，或文件超过 32 MB。」（i18n.js 的 msg.receiveFailed，1.73 已有）。一次多个文件时全部加入谱库，最后一个保持打开。返回文件数。
+  · App 源码（ios/app/Sources，附录 W–Z）：
+    - AppDelegate：音频会话设为 playback（静音开关打开时也有声音）并与其他应用的声音混合；启动时删除上次分享留下的临时文件。
+    - SceneDelegate：建立窗口和编辑器；App 被「用其他应用打开」启动时带的文件（connectionOptions.urlContexts）和运行中收到的文件（openURLContexts）交给编辑器。
+    - EditorViewController：
+      WKWebView 贴合安全区（不进入刘海和底部横条区域），白色背景，iOS 16.4 起可用 Mac 上的 Safari 调试；
+      收到分享请求时把文件写进临时目录，打开 UIActivityViewController（iPad 上在屏幕中央弹出；已有分享面板时直接回复 cancelled），面板关闭后回复结果；
+      页面的 alert()、confirm() 改用系统对话框（按钮按系统首选语言显示「好／取消」或「OK／Cancel」）；
+      导航只允许 about: 和 rhythmdesk.invalid，http(s)、mailto 链接和 target=_blank 的链接交给 Safari 等系统应用，主框架的 blob:、data: 导航取消（不离开编辑器）；
+      网页进程被系统结束时重新载入页面；收到的文件当场读出（大于 32 MB 不读，去掉 UTF-8 BOM），并删除 iOS 复制到 Documents/Inbox 的副本，页面载入完成后交给 rhythmDeskOpenFiles。
+    - SharedFiles：把要分享的文件写到 tmp/shared/随机编号/；文件名去掉 / \ : * ? " < > | 、控制字符和开头的点，超过 200 字节时保留 .rhythm.json 后缀截短，
+      一次分享中同名时加「 (2)」等。
+  · Info.plist（附录 AA）：包标识 org.rhythmdesk.app，版本 1.75（CFBundleVersion 175，两者取自 project.yml 的 MARKETING_VERSION、CURRENT_PROJECT_VERSION），iOS 15.4 起，iPhone 与 iPad；iPhone 竖屏和左右横屏，iPad 四个方向；
+    浅色界面；ITSAppUsesNonExemptEncryption = false；登记文档类型 public.json（角色 Viewer，LSHandlerRank Alternate），因此 .json 文件的「用其他应用打开」
+    列表里有 RhythmDesk，但不会成为默认打开方式；LSSupportsOpeningDocumentsInPlace = false（iOS 复制一份交给 App）。
+  · 图标：ios/app/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png（1024×1024，白底，安卓图标前景的非洲鼓），Xcode 由它生成各尺寸。
+  · 工程与编译：ios/app/project.yml（XcodeGen，附录 AB）生成 Xcode 工程（不放进仓库）；.github/workflows/ios.yml（附录 AC）在推送 ios/app、ios/index.html 或它自己时，
+    在 GitHub 的 macOS 机器（macos-15，Xcode 16.4，iOS 18.5 SDK）上生成工程、不签名编译 Release、显示 Info.plist、检查可执行文件为 arm64、
+    核对 App 内的 index.html 与 ios/index.html 完全相同、检查 Assets.car，然后把 Payload/RhythmDesk.app 压成 .ipa 上传为产物 RhythmDesk-iOS-1.75。
+    编译日志中出现「nearly matches」（委托方法的写法与 SDK 不符，系统不会调用它）时让编译失败。
+  · 本轮 .ipa：GitHub Actions 第 48403998568 次运行（提交 371706f），编译无 Swift 警告。RhythmDesk-iOS-1.75.ipa 3297698 字节，
+    SHA-256 2faaed4d822f907d17849473a663f4193a844767962392d917651683c141c082；Payload/RhythmDesk.app 中 7 个文件：可执行文件 RhythmDesk（arm64，217888 字节）、
+    index.html（5266220 字节，与 ios/index.html 相同）、Assets.car、AppIcon60x60@2x.png、AppIcon76x76@2x~ipad.png、Info.plist、PkgInfo；没有签名（_CodeSignature）。
+
+■ 新增文件（修改前不存在）
+  RhythmDesk-Win11/source/tests/editor175.e2e.cjs  —— 1.75 的 Playwright 测试（iOS 页面与模拟的 App），全文见附录 S。
+  ios/source/bridge.js、ios/source/guide-entries.json  —— iOS 页面专用部分，全文见附录 T、U。
+  tools/build_ios_page.py  —— 拼装 iOS 页面，全文见附录 V。
+  ios/app/Sources/AppDelegate.swift、SceneDelegate.swift、EditorViewController.swift、SharedFiles.swift  —— App 源码，全文见附录 W、X、Y、Z。
+  ios/app/Info.plist、ios/app/project.yml、.github/workflows/ios.yml  —— App 配置、XcodeGen 工程描述、编译流程，全文见附录 AA、AB、AC。
+  ios/app/Assets.xcassets（Contents.json 与 1024 像素图标）、ios/index.html（生成的页面）、ios/RhythmDesk-iOS-1.75.ipa（编译结果）。
+  tools/patch175.py。
+  playback174.cjs、tempo174.cjs 改名为 playback175.cjs、tempo175.cjs，内容未变（因此上面没有列出）。
+  android/shell（Inbox、App、Share、SharedFiles）、android/source/bridge.js、guide-entries.json、tools/build_android_page.py 本轮未改。
+
+■ 本轮开发中的注意点
+  · 未签名的 .ipa 不能直接装进 iPhone，要用侧载工具（Sideloadly、AltStore 等）以安装者的 Apple ID 签名后安装。免费 Apple ID 签的应用 7 天后失效，
+    需要重新签名（AltStore 可自动续签），同时最多 3 个侧载应用；付费开发者账号签的应用有效期 1 年。
+  · 重新签名时用同一工具、同一 Apple ID 覆盖安装，谱库会保留；侧载工具可能改动包标识（例如加上团队编号），换了工具或 Apple ID 可能装成另一个 App，
+    谱库不共用。删除 App 会删除它的谱库，删除前先导出鼓谱。
+  · 声音：音频会话为 playback，静音开关打开时也有声音；没有开启后台音频（Info.plist 没有 UIBackgroundModes），切到后台后播放会停止。
+  · 「用其他应用打开」的列表按文件扩展名判断类型：.rhythm.json 属于 public.json，所以有 RhythmDesk。发送的应用若把文件名改成别的扩展名，列表里不会出现。
+  · 页面是否在 App 中，由 webkit.messageHandlers.rhythmDesk 是否存在决定；同一页面在 Safari 中打开不会接管分享，与 iPhone 网页版相同。
+  · 谱库存放在 WKWebView 的默认数据存储中。它是否会像 Safari 网页的数据那样在长期不用或存储紧张时被清理，未在真机上验证，建议定期导出备份。
+  · 为什么用 GitHub Actions：本轮的开发环境是 Linux，不能运行 Xcode；GitHub 为公开仓库免费提供 macOS 机器。先用一次只显示工具版本的运行（提交 d1f81e6）
+    确认 macOS 机器可用，再编译 App。以后在 Mac 上也可以直接用 README 中的 xcodegen、xcodebuild 命令编译。
+
+==============================================================================
+十九、后续开发建议
 ==============================================================================
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
   · 安卓专用代码在 android/source/（app.js、说明书条目、保存桥接）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理；
     改动安卓 app.js 时同步更新 android/source/app.js。
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
+  · iOS 页面没有单独的补丁：修改共用源码后，用 tools/build_ios_page.py 重新生成 ios/index.html；只改 iOS 的说明书或桥接时，改 ios/source/ 再重新生成。
+    推送后 GitHub Actions 自动编译 .ipa；每轮在 ios/app/project.yml 中同时改 MARKETING_VERSION 与 CURRENT_PROJECT_VERSION（Info.plist 引用这两个值，不用改）。
+  · 1.75 需在 iPhone／iPad 真机上验收：用 Sideloadly 或 AltStore 侧载后，打开、新建、编辑、播放（静音开关打开时是否有声音、与音乐 App 同时播放时的表现）；
+    退出并从后台划掉后重开，谱库是否还在；「下载」、导出图片／PDF／ZIP／音频、「分享鼓谱…」、导出跟随诊断是否都出现分享面板，「存储到文件」得到的文件名与内容；
+    在微信、QQ、「文件」中对 .rhythm.json「用其他应用打开」→ RhythmDesk（App 开着和关着各一次，一次多个文件）；横竖屏、iPad 分屏、刘海与底部横条处的显示；
+    确认对话框（删除、清空等）的按钮文字。出现问题时，在 Mac 的 Safari「开发」菜单中可直接调试 App 里的页面（iOS 16.4 起）。
+  · 要正式发布（TestFlight 或 App Store），需要 Apple 开发者账号、签名证书和描述文件，并把编译改为 xcodebuild archive 与 -exportArchive；还需要隐私说明、
+    截图和审核。iPad 上若要支持多窗口，需重新考虑 SceneDelegate 与谱库共用。
   · 1.74 需在安卓真机上验收：覆盖安装 1.73 后，在谱库卡片菜单和编辑器「⋯」菜单点「分享鼓谱…」，应出现系统分享面板（其中没有 RhythmDesk 自己）；
     分别发到微信、QQ、邮件，确认对方收到的文件名和内容，并用对方手机上的 RhythmDesk 打开。若点了只出现保存窗口，说明页面没有拿到 rhythmDeskShare
     （见第十六节注意点），需改为更早加入接口，或加入后重新载入页面。
@@ -14389,4 +14966,913 @@ AndroidManifest.xml
 86 |         System.out.println("PASS SharedFiles checks (" + checks + ").");
 87 |     }
 88 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 S：新增测试 editor175.e2e.cjs（1.75）
+==============================================================================
+文件：RhythmDesk-Win11/source/tests/editor175.e2e.cjs
+------------------------------------------------------------------------------
+  1 | // 1.75 checks in a real Chromium page (Playwright): the iOS app page (ios/index.html) and its bridge
+  2 | // (ios/source/bridge.js). The page is served at its real origin (https://rhythmdesk.invalid/) with a stand-in
+  3 | // for the app's message handler webkit.messageHandlers.rhythmDesk (ios/app/Sources/EditorViewController.swift:
+  4 | // postMessage({type: 'share', files: [{name, data}]}) opens the iOS share sheet and replies "shared",
+  5 | // "cancelled" or "failed"). Checked:
+  6 | //   - Share Rhythm… (⋯ menu and library card) and Download Rhythm… hand the app one file: its name and, in
+  7 | //     base64, the same text the web editions share or save; a cancelled sheet does nothing more, a failed one
+  8 | //     falls back as on the web (Share: saves through the app again and says so; Download: reports failure);
+  9 | //   - download() (audio export) goes to the app too; other links are left alone;
+ 10 | //   - navigator.canShare / navigator.share accept files only;
+ 11 | //   - rhythmDeskOpenFiles (files opened in RhythmDesk from other apps) opens each score like Import, reports
+ 12 | //     a file that is not a score or could not be read, closes open dialogs, and leaves the last score open;
+ 13 | //   - the iOS help entries replace the Windows/iPhone ones; the page asks the network for nothing.
+ 14 | // Other pages (Windows 11, Android) do not contain the iOS bridge.
+ 15 | // Run:
+ 16 | //   node editor175.e2e.cjs ../../../ios/index.html ../../RhythmDesk.html ../../../android/index.html
+ 17 | const assert = require('node:assert/strict');
+ 18 | const fs = require('node:fs');
+ 19 | const path = require('node:path');
+ 20 | const {chromium} = require('playwright');
+ 21 | 
+ 22 | const ORIGIN = 'https://rhythmdesk.invalid/';
+ 23 | const TITLE = 'iOS 测试 ✓';
+ 24 | const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+ 25 | 
+ 26 | async function menu(page, where, labelKey) {
+ 27 |   if (where === 'card') {
+ 28 |     await page.evaluate(() => showBrowser());
+ 29 |     await page.locator('.rhythm-card', {hasText: 'iOS 测试'}).first().click({button: 'right'});
+ 30 |   } else {
+ 31 |     await page.evaluate(() => { if (browsing) openDocument(activeId); });
+ 32 |     await page.click('#more');
+ 33 |   }
+ 34 |   const label = await page.evaluate(key => t(key), labelKey);
+ 35 |   await page.locator('#menu button', {hasText: label}).click();
+ 36 | }
+ 37 | 
+ 38 | const decode = data => Buffer.from(data, 'base64').toString('utf8');
+ 39 | 
+ 40 | async function iosChecks(browser, file) {
+ 41 |   const html = fs.readFileSync(file, 'utf8');
+ 42 |   const context = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true,
+ 43 |     locale: 'zh-CN', userAgent: IPHONE_UA});
+ 44 |   const requests = [];
+ 45 |   await context.route('**/*', route => {
+ 46 |     const url = route.request().url();
+ 47 |     if (url === ORIGIN) return route.fulfill({contentType: 'text/html; charset=utf-8', body: html});
+ 48 |     requests.push(url);
+ 49 |     return route.abort();
+ 50 |   });
+ 51 |   const page = await context.newPage();
+ 52 |   const errors = [];
+ 53 |   page.on('pageerror', error => errors.push(error.message));
+ 54 |   const dialogs = [];
+ 55 |   page.on('dialog', dialog => { dialogs.push(dialog.type() + ': ' + dialog.message()); dialog.accept(); });
+ 56 |   await page.addInitScript(() => {
+ 57 |     // WebKit has no folder picker; without this Chromium would take the Windows saving route.
+ 58 |     delete window.showDirectoryPicker;
+ 59 |     delete Window.prototype.showDirectoryPicker;
+ 60 |     // What the app's message handler does, as seen from the page.
+ 61 |     window.hostCalls = [];
+ 62 |     window.hostReply = 'shared';
+ 63 |     window.webkit = {messageHandlers: {rhythmDesk: {postMessage(body) {
+ 64 |       window.hostCalls.push(JSON.parse(JSON.stringify(body)));
+ 65 |       return Promise.resolve(window.hostReply);
+ 66 |     }}}};
+ 67 |   });
+ 68 |   await page.goto(ORIGIN);
+ 69 |   await page.waitForSelector('#rhythmGrid');
+ 70 |   assert.equal(await page.evaluate(() => globalThis.rhythmDeskIOS), true);
+ 71 |   assert.equal(await page.evaluate(() => typeof globalThis.showDirectoryPicker), 'undefined');
+ 72 |   assert.equal(await page.evaluate(() => el.paper.classList.contains('iphone-score')), true, 'iPhone layout');
+ 73 | 
+ 74 |   // The iOS help entries.
+ 75 |   const guide = await page.evaluate(() => document.body.innerHTML);
+ 76 |   assert(guide.includes('iOS 应用安装后可离线记谱和播放'), 'iOS offline entry');
+ 77 |   assert(guide.includes('The installed iOS app supports offline notation'), 'iOS offline entry, English');
+ 78 |   assert(!guide.includes('双击 RhythmDesk.exe 即可离线记谱'), 'no Windows offline entry');
+ 79 | 
+ 80 |   // navigator.share takes files only.
+ 81 |   assert.deepEqual(await page.evaluate(() => [
+ 82 |     navigator.canShare({files: [new File(['x'], 'a.json')]}), navigator.canShare({files: []}),
+ 83 |     navigator.canShare({text: 'x'}), navigator.canShare()]), [true, false, false, false]);
+ 84 |   assert.equal(await page.evaluate(() => navigator.share({text: 'x'}).then(() => 'ok', error => error.name)), 'TypeError');
+ 85 | 
+ 86 |   await page.evaluate(title => { const project = demoProject(); project.title = title; openNewScore(project, ''); }, TITLE);
+ 87 |   await page.waitForFunction(title => doc?.title === title, TITLE);
+ 88 |   const name = await page.evaluate(() => safeFileName(doc.title) + '.rhythm.json');
+ 89 |   assert(name.endsWith('.rhythm.json') && name.includes('iOS'), name);
+ 90 |   const status = () => page.evaluate(() => el.status.textContent);
+ 91 |   const reset = reply => page.evaluate(reply => { window.hostCalls = []; window.hostReply = reply; el.status.textContent = ''; }, reply);
+ 92 |   const calls = () => page.evaluate(() => window.hostCalls);
+ 93 | 
+ 94 |   // 1. Share Rhythm…, from the ⋯ menu and from a library card: one file to the app, nothing else.
+ 95 |   for (const where of ['more', 'card']) {
+ 96 |     await reset('shared');
+ 97 |     await menu(page, where, 'share.menu');
+ 98 |     await page.waitForFunction(() => window.hostCalls.length === 1);
+ 99 |     const [call] = await calls();
+100 |     assert.equal(call.type, 'share');
+101 |     assert.equal(call.files.length, 1);
+102 |     assert.equal(call.files[0].name, name);
+103 |     const shared = JSON.parse(decode(call.files[0].data));
+104 |     assert.equal(shared.title, TITLE);
+105 |     assert(shared.tracks.every(track => !('preset' in track)), 'the portable file carries no preset links');
+106 |     await page.waitForTimeout(200);
+107 |     assert.equal((await calls()).length, 1, 'no second file');
+108 |     assert.equal(await status(), '', 'no "send the file yourself" message');
+109 |   }
+110 | 
+111 |   // 2. Download Rhythm…: the saved text, through the share sheet (Save to Files).
+112 |   await reset('shared');
+113 |   await menu(page, 'more', 'more.download');
+114 |   await page.waitForFunction(() => el.status.textContent);
+115 |   let [call] = await calls();
+116 |   assert.equal(call.files[0].name, name);
+117 |   assert.equal(decode(call.files[0].data), await page.evaluate(() => JSON.stringify(doc, null, 2) + '\n'));
+118 |   assert.equal(await status(), '已发起下载 ' + name);
+119 | 
+120 |   // 3. The sheet is closed without a choice: nothing more happens.
+121 |   for (const key of ['share.menu', 'more.download']) {
+122 |     await reset('cancelled');
+123 |     await menu(page, 'more', key);
+124 |     await page.waitForFunction(() => window.hostCalls.length === 1);
+125 |     await page.waitForTimeout(300);
+126 |     assert.equal((await calls()).length, 1, key + ': no fallback after a cancel');
+127 |     assert.equal(await status(), '', key + ': no message after a cancel');
+128 |   }
+129 | 
+130 |   // 4. The app cannot open the sheet: Share falls back to saving (through the app again) and says so;
+131 |   //    Download reports the failure.
+132 |   await reset('failed');
+133 |   await menu(page, 'more', 'share.menu');
+134 |   await page.waitForFunction(() => window.hostCalls.length === 2);
+135 |   const [first, second] = await calls();
+136 |   assert.equal(second.files[0].name, name);
+137 |   assert.equal(decode(second.files[0].data), decode(first.files[0].data), 'the fallback saves the same file');
+138 |   // The fallback says to send the file; when the app cannot take it either, the page says saving failed.
+139 |   await page.waitForFunction(() => el.status.textContent === '无法生成或保存鼓谱，请重试。');
+140 |   await reset('cancelled');
+141 |   await page.evaluate(() => { window.hostReply = 'failed'; window.failOnce = true; });
+142 |   await page.evaluate(() => {
+143 |     const post = window.webkit.messageHandlers.rhythmDesk.postMessage;
+144 |     window.webkit.messageHandlers.rhythmDesk.postMessage = body => {
+145 |       const reply = post(body);
+146 |       if (window.failOnce) { window.failOnce = false; window.hostReply = 'shared'; }
+147 |       return reply;
+148 |     };
+149 |   });
+150 |   await menu(page, 'more', 'share.menu');
+151 |   await page.waitForFunction(() => window.hostCalls.length === 2);
+152 |   await page.waitForTimeout(200);
+153 |   assert.equal(await status(), '请将鼓谱文件发给对方，并在 RhythmDesk 中导入。', 'saved by the fallback');
+154 |   await reset('failed');
+155 |   await menu(page, 'more', 'more.download');
+156 |   await page.waitForFunction(() => el.status.textContent === '无法生成或保存鼓谱，请重试。');
+157 | 
+158 |   // 5. download() (audio export) goes to the app; failure is reported, a cancel is not; other links work.
+159 |   await reset('shared');
+160 |   await page.evaluate(() => download(new Blob(['RIFF'], {type: 'audio/wav'}), 'groove.wav'));
+161 |   await page.waitForFunction(() => window.hostCalls.length === 1);
+162 |   [call] = await calls();
+163 |   assert.deepEqual(call.files.map(file => [file.name, decode(file.data)]), [['groove.wav', 'RIFF']]);
+164 |   await reset('cancelled');
+165 |   await page.evaluate(() => download(new Blob(['RIFF']), 'groove.wav'));
+166 |   await page.waitForFunction(() => window.hostCalls.length === 1);
+167 |   await page.waitForTimeout(200);
+168 |   assert.equal(await status(), '');
+169 |   await reset('failed');
+170 |   await page.evaluate(() => download(new Blob(['RIFF']), 'groove.wav'));
+171 |   await page.waitForFunction(() => el.status.textContent === '导出失败，请缩短时长后重试。');
+172 |   await reset('shared');
+173 |   await page.evaluate(() => { const a = document.createElement('a'); a.href = '#ios-link-check'; document.body.append(a); a.click(); a.remove(); });
+174 |   assert.equal(await page.evaluate(() => location.hash), '#ios-link-check');
+175 |   assert.equal((await calls()).length, 0, 'a plain link is not a download');
+176 | 
+177 |   // 6. Files opened in RhythmDesk from other apps.
+178 |   const before = await page.evaluate(() => documents.size);
+179 |   const score = title => page.evaluate(title => { const project = demoProject(); project.title = title; return JSON.stringify(project); }, title);
+180 |   await page.evaluate(() => el.infoPanel.showModal());
+181 |   const count = await page.evaluate(files => rhythmDeskOpenFiles(files), [
+182 |     {name: 'a.rhythm.json', text: await score('收到 一')},
+183 |     {name: 'not-a-score.json', text: '{oops'},
+184 |     {name: 'locked.rhythm.json'},
+185 |     {name: 'b.rhythm.json', text: await score('收到 二')},
+186 |   ]);
+187 |   assert.equal(count, 4);
+188 |   assert.equal(await page.evaluate(() => doc.title), '收到 二', 'the last score stays open');
+189 |   assert.equal(await page.evaluate(() => documents.size), before + 2, 'both scores joined the library');
+190 |   assert.equal(await page.evaluate(() => el.infoPanel.open), false, 'open dialogs are closed');
+191 |   const titles = await page.evaluate(() => [...documents.values()].map(item => (item.draft ?? item.saved)?.title));
+192 |   assert(titles.includes('收到 一') && titles.includes('收到 二'), JSON.stringify(titles));
+193 | 
+194 |   assert.deepEqual(dialogs, [], 'no browser dialogs');
+195 |   assert.deepEqual(requests, [], 'the page asks the network for nothing');
+196 |   assert.deepEqual(errors, [], 'no page errors');
+197 |   await context.close();
+198 | }
+199 | 
+200 | async function otherChecks(browser, file) {
+201 |   const context = await browser.newContext({locale: 'zh-CN'});
+202 |   const page = await context.newPage();
+203 |   await page.goto('file://' + path.resolve(file));
+204 |   await page.waitForSelector('#rhythmGrid');
+205 |   assert.deepEqual(await page.evaluate(() => [typeof globalThis.rhythmDeskIOS, typeof globalThis.rhythmDeskOpenFiles]),
+206 |     ['undefined', 'undefined']);
+207 |   await context.close();
+208 | }
+209 | 
+210 | (async () => {
+211 |   const args = process.argv.slice(2);
+212 |   if (!args.length) throw new Error('usage: node editor175.e2e.cjs PAGE.html …');
+213 |   const browser = await chromium.launch();
+214 |   try {
+215 |     for (const file of args) {
+216 |       const ios = fs.readFileSync(file, 'utf8').includes('globalThis.rhythmDeskIOS = true');
+217 |       if (ios) await iosChecks(browser, file);
+218 |       else await otherChecks(browser, file);
+219 |       console.log(`  PASS ${ios ? 'iOS bridge: share sheet, saving, received files' : 'no iOS bridge'}: ${path.resolve(file)}`);
+220 |     }
+221 |   } finally { await browser.close(); }
+222 |   console.log('PASS 1.75 checks on ' + args.length + ' page(s).');
+223 | })().catch(error => { console.error(error); process.exitCode = 1; });
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 T：新增 iOS 页面桥接 bridge.js（1.75）
+==============================================================================
+文件：ios/source/bridge.js
+------------------------------------------------------------------------------
+ 1 | // 1.75: the iOS app (ios/app) shows this page in a WKWebView and serves the message handler "rhythmDesk".
+ 2 | // A WKWebView neither saves <a download> links nor gives the page a share sheet it can rely on, so the page
+ 3 | // hands each file to the app, which opens the iOS share sheet: Save to Files, AirDrop, WeChat, Mail and so on.
+ 4 | // The app replies "shared" when a choice completed, "cancelled" when the sheet was closed, otherwise "failed".
+ 5 | globalThis.rhythmDeskIOS = true;
+ 6 | (() => {
+ 7 |   const host = globalThis.webkit?.messageHandlers?.rhythmDesk;
+ 8 |   if (!host) return;
+ 9 |   const base64 = blob => new Promise((resolve, reject) => {
+10 |     const reader = new FileReader();
+11 |     reader.onload = () => { const url = String(reader.result); resolve(url.slice(url.indexOf(',') + 1)); };
+12 |     reader.onerror = () => reject(reader.error);
+13 |     reader.readAsDataURL(blob);
+14 |   });
+15 |   const shareFiles = async files => {
+16 |     const items = [];
+17 |     for (const file of files) items.push({name: file.name || 'RhythmDesk', data: await base64(file)});
+18 |     const reply = await host.postMessage({type: 'share', files: items});
+19 |     if (reply === 'shared') return;
+20 |     if (reply === 'cancelled') throw new DOMException('Share canceled', 'AbortError');
+21 |     throw new DOMException('Share failed', 'DataError');
+22 |   };
+23 |   const hasFiles = data => Array.isArray(data?.files) && data.files.length > 0 &&
+24 |     data.files.every(file => file instanceof Blob);
+25 |   // Download backup, Share Rhythm…, score exports (JPG, PDF, ZIP) and Export Follow Diagnostics call
+26 |   // navigator.share({files}).
+27 |   Object.defineProperty(Navigator.prototype, 'canShare', {configurable: true, writable: true,
+28 |     value: function canShare(data) { return hasFiles(data); }});
+29 |   Object.defineProperty(Navigator.prototype, 'share', {configurable: true, writable: true,
+30 |     value: function share(data) {
+31 |       if (!hasFiles(data)) return Promise.reject(new TypeError('RhythmDesk shares files only'));
+32 |       return shareFiles(Array.from(data.files));
+33 |     }});
+34 |   // download() in the app module clicks a temporary <a download href="blob:…"> (audio export, save fallback).
+35 |   const click = HTMLAnchorElement.prototype.click;
+36 |   HTMLAnchorElement.prototype.click = function () {
+37 |     if (!this.hasAttribute('download') || !this.href.startsWith('blob:')) return click.call(this);
+38 |     const name = this.getAttribute('download') || 'RhythmDesk';
+39 |     fetch(this.href).then(response => response.blob())
+40 |       .then(blob => shareFiles([new File([blob], name, {type: blob.type})]))
+41 |       .catch(error => {
+42 |         if (error?.name !== 'AbortError') notify(t(/\.(wav|aiff|m4a)$/i.test(name) ? 'msg.exportFailed' : 'scoreExport.failed'));
+43 |       });
+44 |   };
+45 | })();
+46 | // Score files other apps open in RhythmDesk (Open in / Share from WeChat, QQ, Mail, Files…). The app reads each
+47 | // file and calls this once the page has loaded: [{name, text}], text missing when the file could not be read.
+48 | // Each opens like Import, as a new score in the library; when several arrive, the last one stays open.
+49 | globalThis.rhythmDeskOpenFiles = files => {
+50 |   for (const file of files) {
+51 |     try {
+52 |       if (typeof file.text !== 'string') throw new Error(t('msg.receiveFailed', {name: file.name || '?'}));
+53 |       document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+54 |       openScoreText(file.text);
+55 |     } catch (error) { notify(error.message); }
+56 |   }
+57 |   return files.length;
+58 | };
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 U：新增 iOS 说明书条目 guide-entries.json（1.75）
+==============================================================================
+文件：ios/source/guide-entries.json
+------------------------------------------------------------------------------
+1 | {
+2 |   "离线使用": "iOS 应用安装后可离线记谱和播放，鼓谱保存在本应用的本地谱库中。网页版、主屏幕网页、不同浏览器和其他设备各自保存本地数据，迁移时请导出鼓谱文件（.rhythm.json）。",
+3 |   "导出跟随诊断": "iOS 编辑器「⋯」中的「导出跟随诊断记录」会打开系统分享面板，选「存储到文件」即可保存诊断 JSON。播放中导出会先暂停；文件记录版本、设备浏览环境、窗口大小及近期循环与跟随状态，供反馈问题时使用，不代替 .rhythm.json 鼓谱备份。",
+4 |   "保存鼓谱／下载备份／分享": "「保存」写入本应用的本地谱库；「下载」生成可重新导入的 .rhythm.json：iOS 会打开系统分享面板，选「存储到文件」并选好位置即可保存，重名由系统处理；关闭面板则不导出文件。导出图片、PDF、ZIP 和伴奏音频也使用这个面板。「分享鼓谱…」打开同一个面板，可发到微信、QQ、邮件、隔空投送等，对方用 RhythmDesk 打开即可加入谱库。分享会尝试携带编号预设录音，超出采样预算时先请你确认。收到鼓谱文件时（.rhythm.json），在微信、QQ、「文件」等应用里点「用其他应用打开」或分享，选择 RhythmDesk，鼓谱会作为新鼓谱加入本地谱库并打开；一次打开多个文件时全部加入，打开最后一个。文件不是鼓谱时会提示，不会加入谱库。",
+5 |   "Offline use": "The installed iOS app supports offline notation and playback. Scores stay in its local library. The web edition, Home Screen web app, other browsers and other devices keep separate libraries; export .rhythm.json files to move your scores.",
+6 |   "Export follow diagnostics": "In the iOS editor ⋯ menu, Export Follow Diagnostics opens the share sheet; choose Save to Files to keep the JSON record. Export pauses active playback first. The file includes the version, device/browser environment, viewport size and recent loop/follow states for troubleshooting. It does not replace a .rhythm.json score backup.",
+7 |   "Save / Download backup / Share": "Save writes to the app’s local library. Download creates a re-importable .rhythm.json file: iOS opens the share sheet, where Save to Files lets you pick a location; Files handles existing names, and closing the sheet exports nothing. Image, PDF, ZIP and audio exports use the same sheet. Share Rhythm… opens it too: pick WeChat, QQ, Mail, AirDrop and so on to send the .rhythm.json file, which the recipient opens in RhythmDesk. Sharing tries to include numbered-preset recordings and asks for confirmation if the sample budget would be exceeded. To open a .rhythm.json score you received, choose Open in or Share in the app that has it (WeChat, QQ, Files…) and pick RhythmDesk: the score joins the local library as a new score and opens. Several files are all added and the last one opens. A file that is not a score is reported and not added."
+8 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 V：新增工具 build_ios_page.py（1.75）
+==============================================================================
+文件：tools/build_ios_page.py
+------------------------------------------------------------------------------
+ 1 | """Build the iOS app page (ios/index.html, bundled in the app as index.html) from the shared Win11 sources.
+ 2 | 
+ 3 | Usage: python3 build_ios_page.py WIN11_PACKAGE_DIR IOS_SOURCE_DIR OUT.html
+ 4 | 
+ 5 | The iOS page is the page rendered by source/build_ui.py with the shared app module (the one the iPhone web
+ 6 | edition uses), and
+ 7 |   - three iOS help entries in Chinese and English (IOS_SOURCE_DIR/guide-entries.json: label -> HTML),
+ 8 |   - the recorded samples (WIN11_PACKAGE_DIR/sounds/recorded-samples.js) inlined instead of loaded from a
+ 9 |     file, followed by the iOS bridge (IOS_SOURCE_DIR/bridge.js), and
+10 |   - without the two links to apple-touch-icon.png: the app has its own icon, and the page, loaded at
+11 |     https://rhythmdesk.invalid/, would otherwise ask the network for the file.
+12 | """
+13 | import importlib.util
+14 | import json
+15 | import sys
+16 | from pathlib import Path
+17 | 
+18 | SAMPLES_TAG = '<script src="sounds/recorded-samples.js"></script>'
+19 | ICON_LINKS = ('<link rel="icon" type="image/png" href="apple-touch-icon.png">\n',
+20 |               '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n')
+21 | sys.dont_write_bytecode = True  # keep source/ free of __pycache__
+22 | 
+23 | 
+24 | def build(package, ios):
+25 |     spec = importlib.util.spec_from_file_location('build_ui', package / 'source' / 'build_ui.py')
+26 |     build_ui = importlib.util.module_from_spec(spec)
+27 |     spec.loader.exec_module(build_ui)
+28 |     page = build_ui.render(guide_entries=json.loads((ios / 'guide-entries.json').read_text(encoding='utf-8')))
+29 |     for tag in (SAMPLES_TAG,) + ICON_LINKS:
+30 |         if page.count(tag) != 1:
+31 |             raise SystemExit('expected exactly one ' + tag.strip())
+32 |     for link in ICON_LINKS:
+33 |         page = page.replace(link, '')
+34 |     samples = (package / 'sounds' / 'recorded-samples.js').read_text(encoding='utf-8')
+35 |     bridge = (ios / 'bridge.js').read_text(encoding='utf-8')
+36 |     return page.replace(SAMPLES_TAG, '<script>\n' + samples + bridge + '</script>')
+37 | 
+38 | 
+39 | if __name__ == '__main__':
+40 |     package, ios, out = (Path(arg) for arg in sys.argv[1:4])
+41 |     out.write_bytes(build(package, ios).encode('utf-8'))
+42 |     print(f'Wrote {out}')
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 W：新增 AppDelegate.swift（1.75）
+==============================================================================
+文件：ios/app/Sources/AppDelegate.swift
+------------------------------------------------------------------------------
+ 1 | import AVFoundation
+ 2 | import UIKit
+ 3 | 
+ 4 | @main
+ 5 | final class AppDelegate: UIResponder, UIApplicationDelegate {
+ 6 |     func application(_ application: UIApplication,
+ 7 |                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+ 8 |         // Play like a music app: sound with the silent switch on, and other apps' audio (a song to play
+ 9 |         // along with) keeps playing. In Safari the web edition is muted by the silent switch.
+10 |         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+11 |         SharedFiles.removeAll()
+12 |         return true
+13 |     }
+14 | 
+15 |     func application(_ application: UIApplication,
+16 |                      configurationForConnecting connectingSceneSession: UISceneSession,
+17 |                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+18 |         let configuration = UISceneConfiguration(name: "Default", sessionRole: connectingSceneSession.role)
+19 |         configuration.delegateClass = SceneDelegate.self
+20 |         return configuration
+21 |     }
+22 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 X：新增 SceneDelegate.swift（1.75）
+==============================================================================
+文件：ios/app/Sources/SceneDelegate.swift
+------------------------------------------------------------------------------
+ 1 | import UIKit
+ 2 | 
+ 3 | /// One window with the editor. Score files opened in RhythmDesk from other apps (Open in, Share, Files)
+ 4 | /// arrive here, at launch or while running, and go to the editor.
+ 5 | final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+ 6 |     var window: UIWindow?
+ 7 |     private let editor = EditorViewController()
+ 8 | 
+ 9 |     func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+10 |                options connectionOptions: UIScene.ConnectionOptions) {
+11 |         guard let windowScene = scene as? UIWindowScene else { return }
+12 |         let window = UIWindow(windowScene: windowScene)
+13 |         window.rootViewController = editor
+14 |         window.makeKeyAndVisible()
+15 |         self.window = window
+16 |         editor.receive(connectionOptions.urlContexts.map { $0.url })
+17 |     }
+18 | 
+19 |     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+20 |         editor.receive(URLContexts.map { $0.url })
+21 |     }
+22 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 Y：新增 EditorViewController.swift（1.75）
+==============================================================================
+文件：ios/app/Sources/EditorViewController.swift
+------------------------------------------------------------------------------
+  1 | import UIKit
+  2 | import WebKit
+  3 | 
+  4 | /// Shows the editor page (index.html, built by tools/build_ios_page.py) and serves its bridge
+  5 | /// (ios/source/bridge.js): files the page shares or saves go to the iOS share sheet, and score files opened
+  6 | /// in RhythmDesk from other apps go to the page.
+  7 | final class EditorViewController: UIViewController {
+  8 |     /// The page's origin, as on Android. The local library (localStorage, IndexedDB) belongs to it.
+  9 |     static let origin = URL(string: "https://rhythmdesk.invalid/")!
+ 10 |     /// Larger received files are reported instead of read, as on Android.
+ 11 |     static let maxReceivedBytes = 32 * 1024 * 1024
+ 12 | 
+ 13 |     private var webView: WKWebView!
+ 14 |     private var pageReady = false
+ 15 |     private var received: [[String: String]] = []
+ 16 | 
+ 17 |     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
+ 18 | 
+ 19 |     override func loadView() {
+ 20 |         let configuration = WKWebViewConfiguration()
+ 21 |         configuration.allowsInlineMediaPlayback = true
+ 22 |         configuration.mediaTypesRequiringUserActionForPlayback = []
+ 23 |         configuration.userContentController.addScriptMessageHandler(
+ 24 |             MessageProxy(self), contentWorld: .page, name: "rhythmDesk")
+ 25 |         let webView = WKWebView(frame: .zero, configuration: configuration)
+ 26 |         webView.navigationDelegate = self
+ 27 |         webView.uiDelegate = self
+ 28 |         webView.allowsLinkPreview = false
+ 29 |         webView.allowsBackForwardNavigationGestures = false
+ 30 |         webView.backgroundColor = .white
+ 31 |         webView.scrollView.contentInsetAdjustmentBehavior = .never
+ 32 |         if #available(iOS 16.4, *) { webView.isInspectable = true }
+ 33 |         self.webView = webView
+ 34 | 
+ 35 |         // The page keeps to the safe area, as in Safari: nothing under the notch or the home indicator.
+ 36 |         let root = UIView()
+ 37 |         root.backgroundColor = .white
+ 38 |         webView.translatesAutoresizingMaskIntoConstraints = false
+ 39 |         root.addSubview(webView)
+ 40 |         let safe = root.safeAreaLayoutGuide
+ 41 |         NSLayoutConstraint.activate([
+ 42 |             webView.topAnchor.constraint(equalTo: safe.topAnchor),
+ 43 |             webView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+ 44 |             webView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+ 45 |             webView.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+ 46 |         ])
+ 47 |         view = root
+ 48 |     }
+ 49 | 
+ 50 |     override func viewDidLoad() {
+ 51 |         super.viewDidLoad()
+ 52 |         loadPage()
+ 53 |     }
+ 54 | 
+ 55 |     private func loadPage() {
+ 56 |         pageReady = false
+ 57 |         guard let url = Bundle.main.url(forResource: "index", withExtension: "html"),
+ 58 |               let html = try? String(contentsOf: url, encoding: .utf8) else { return }
+ 59 |         webView.loadHTMLString(html, baseURL: Self.origin)
+ 60 |     }
+ 61 | 
+ 62 |     // MARK: Files from other apps
+ 63 | 
+ 64 |     /// Reads each file now (the URL may be readable only during this call) and hands the texts to the page
+ 65 |     /// once it has loaded.
+ 66 |     func receive(_ urls: [URL]) {
+ 67 |         guard !urls.isEmpty else { return }
+ 68 |         received += urls.map(Self.read)
+ 69 |         deliver()
+ 70 |     }
+ 71 | 
+ 72 |     private static func read(_ url: URL) -> [String: String] {
+ 73 |         var file = ["name": url.lastPathComponent]
+ 74 |         let scoped = url.startAccessingSecurityScopedResource()
+ 75 |         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+ 76 |         if let data = try? Data(contentsOf: url, options: .mappedIfSafe), data.count <= maxReceivedBytes,
+ 77 |            var text = String(data: data, encoding: .utf8) {
+ 78 |             if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+ 79 |             file["text"] = text
+ 80 |         }
+ 81 |         // The copy iOS made for this app (Documents/Inbox) is not needed once read.
+ 82 |         if let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+ 83 |             let inbox = documents.appendingPathComponent("Inbox", isDirectory: true).standardizedFileURL.path + "/"
+ 84 |             if url.standardizedFileURL.path.hasPrefix(inbox) { try? FileManager.default.removeItem(at: url) }
+ 85 |         }
+ 86 |         return file
+ 87 |     }
+ 88 | 
+ 89 |     private func deliver() {
+ 90 |         guard pageReady, !received.isEmpty else { return }
+ 91 |         let files = received
+ 92 |         received = []
+ 93 |         webView.callAsyncJavaScript("return rhythmDeskOpenFiles(files)", arguments: ["files": files],
+ 94 |                                     in: nil, in: .page) { _ in }
+ 95 |     }
+ 96 | 
+ 97 |     // MARK: Share sheet
+ 98 | 
+ 99 |     fileprivate func handle(_ message: WKScriptMessage, reply: @escaping (Any?, String?) -> Void) {
+100 |         guard let body = message.body as? [String: Any], body["type"] as? String == "share",
+101 |               let files = body["files"] as? [[String: Any]], !files.isEmpty else {
+102 |             reply("failed", nil)
+103 |             return
+104 |         }
+105 |         let presenter = topPresenter()
+106 |         // A second tap while a share sheet is open does nothing.
+107 |         if presenter is UIActivityViewController {
+108 |             reply("cancelled", nil)
+109 |             return
+110 |         }
+111 |         let urls: [URL]
+112 |         do { urls = try SharedFiles.write(files) } catch {
+113 |             reply("failed", nil)
+114 |             return
+115 |         }
+116 |         let sheet = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+117 |         var replied = false
+118 |         sheet.completionWithItemsHandler = { _, completed, _, _ in
+119 |             guard !replied else { return }
+120 |             replied = true
+121 |             reply(completed ? "shared" : "cancelled", nil)
+122 |         }
+123 |         if let popover = sheet.popoverPresentationController {
+124 |             popover.sourceView = view
+125 |             popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+126 |             popover.permittedArrowDirections = []
+127 |         }
+128 |         presenter.present(sheet, animated: true)
+129 |     }
+130 | 
+131 |     private func topPresenter() -> UIViewController {
+132 |         var top: UIViewController = self
+133 |         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+134 |         return top
+135 |     }
+136 | 
+137 |     // MARK: Dialogs (confirm() and alert() in the page)
+138 | 
+139 |     private func showAlert(_ message: String, cancel: (() -> Void)?, ok: @escaping () -> Void) {
+140 |         guard view.window != nil else {
+141 |             if let cancel { cancel() } else { ok() }
+142 |             return
+143 |         }
+144 |         let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+145 |         if let cancel {
+146 |             alert.addAction(UIAlertAction(title: Words.cancel, style: .cancel) { _ in cancel() })
+147 |         }
+148 |         alert.addAction(UIAlertAction(title: Words.ok, style: .default) { _ in ok() })
+149 |         topPresenter().present(alert, animated: true)
+150 |     }
+151 | }
+152 | 
+153 | extension EditorViewController: WKNavigationDelegate {
+154 |     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+155 |         pageReady = true
+156 |         deliver()
+157 |     }
+158 | 
+159 |     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+160 |         loadPage()
+161 |     }
+162 | 
+163 |     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+164 |                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+165 |         guard let url = navigationAction.request.url else {
+166 |             decisionHandler(.cancel)
+167 |             return
+168 |         }
+169 |         let scheme = url.scheme?.lowercased() ?? ""
+170 |         let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+171 |         if scheme == "about" || url.host == Self.origin.host {
+172 |             decisionHandler(.allow)
+173 |         } else if scheme == "blob" || scheme == "data" {
+174 |             // Leaving the editor for a file's raw contents would lose the editor; frames may show them.
+175 |             decisionHandler(mainFrame ? .cancel : .allow)
+176 |         } else {
+177 |             if ["http", "https", "mailto"].contains(scheme) { UIApplication.shared.open(url) }
+178 |             decisionHandler(.cancel)
+179 |         }
+180 |     }
+181 | }
+182 | 
+183 | extension EditorViewController: WKUIDelegate {
+184 |     /// Links with target="_blank" (the studio's website) open in Safari.
+185 |     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+186 |                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+187 |         if let url = navigationAction.request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+188 |             UIApplication.shared.open(url)
+189 |         }
+190 |         return nil
+191 |     }
+192 | 
+193 |     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+194 |                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+195 |         showAlert(message, cancel: nil, ok: completionHandler)
+196 |     }
+197 | 
+198 |     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+199 |                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+200 |         showAlert(message, cancel: { completionHandler(false) }, ok: { completionHandler(true) })
+201 |     }
+202 | }
+203 | 
+204 | /// The user content controller keeps its handlers alive; this keeps the editor out of that cycle.
+205 | private final class MessageProxy: NSObject, WKScriptMessageHandlerWithReply {
+206 |     private weak var editor: EditorViewController?
+207 | 
+208 |     init(_ editor: EditorViewController) { self.editor = editor }
+209 | 
+210 |     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+211 |                                replyHandler: @escaping (Any?, String?) -> Void) {
+212 |         guard let editor else {
+213 |             replyHandler("failed", nil)
+214 |             return
+215 |         }
+216 |         editor.handle(message, reply: replyHandler)
+217 |     }
+218 | }
+219 | 
+220 | /// Dialog buttons in the person's language: Chinese or English, like the editor.
+221 | private enum Words {
+222 |     static let chinese = Locale.preferredLanguages.first?.lowercased().hasPrefix("zh") ?? false
+223 |     static var ok: String { chinese ? "好" : "OK" }
+224 |     static var cancel: String { chinese ? "取消" : "Cancel" }
+225 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 Z：新增 SharedFiles.swift（1.75）
+==============================================================================
+文件：ios/app/Sources/SharedFiles.swift
+------------------------------------------------------------------------------
+ 1 | import Foundation
+ 2 | 
+ 3 | /// Files the page hands to the share sheet, written to tmp/shared/<uuid>/<name>. The share sheet and the app
+ 4 | /// the person picks read them from there; they are removed when RhythmDesk next starts.
+ 5 | enum SharedFiles {
+ 6 |     static let maxNameBytes = 200
+ 7 |     private static let defaultName = "RhythmDesk"
+ 8 |     private static let unsafe = CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters)
+ 9 | 
+10 |     static var root: URL {
+11 |         FileManager.default.temporaryDirectory.appendingPathComponent("shared", isDirectory: true)
+12 |     }
+13 | 
+14 |     /// Writes each {name, data (base64)} and returns the file URLs, in order.
+15 |     static func write(_ files: [[String: Any]]) throws -> [URL] {
+16 |         let folder = root.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: true)
+17 |         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+18 |         var used = Set<String>()
+19 |         var urls: [URL] = []
+20 |         for file in files {
+21 |             guard let encoded = file["data"] as? String, let data = Data(base64Encoded: encoded) else {
+22 |                 throw CocoaError(.fileReadCorruptFile)
+23 |             }
+24 |             let name = unusedName(safeName(file["name"] as? String ?? ""), in: &used)
+25 |             let url = folder.appendingPathComponent(name, isDirectory: false)
+26 |             try data.write(to: url, options: .atomic)
+27 |             urls.append(url)
+28 |         }
+29 |         return urls
+30 |     }
+31 | 
+32 |     static func removeAll() {
+33 |         try? FileManager.default.removeItem(at: root)
+34 |     }
+35 | 
+36 |     /// A file name without path separators, characters Files rejects or a leading dot, at most
+37 |     /// maxNameBytes bytes of UTF-8; shortened before its extension (".rhythm.json" counts as one).
+38 |     static func safeName(_ raw: String) -> String {
+39 |         let scalars = raw.unicodeScalars.map { unsafe.contains($0) ? "_" : $0 }
+40 |         var name = String(String.UnicodeScalarView(scalars)).trimmingCharacters(in: .whitespacesAndNewlines)
+41 |         while name.hasPrefix(".") { name.removeFirst() }
+42 |         if name.isEmpty { name = defaultName }
+43 |         guard name.utf8.count > maxNameBytes else { return name }
+44 |         let suffix = name.lowercased().hasSuffix(".rhythm.json") ? String(name.suffix(12))
+45 |             : name.range(of: ".", options: .backwards).map { String(name[$0.lowerBound...]) } ?? ""
+46 |         var base = String(name.dropLast(suffix.count))
+47 |         let keep = suffix.utf8.count < maxNameBytes / 2 ? suffix : ""
+48 |         while !base.isEmpty && base.utf8.count + keep.utf8.count > maxNameBytes { base.removeLast() }
+49 |         return base.isEmpty ? defaultName + keep : base + keep
+50 |     }
+51 | 
+52 |     /// Two files of one share with the same name: the second becomes "name (2).ext", and so on.
+53 |     private static func unusedName(_ name: String, in used: inout Set<String>) -> String {
+54 |         var candidate = name
+55 |         var number = 2
+56 |         while used.contains(candidate.lowercased()) {
+57 |             let dot = name.lowercased().hasSuffix(".rhythm.json") ? name.index(name.endIndex, offsetBy: -12)
+58 |                 : name.range(of: ".", options: .backwards)?.lowerBound ?? name.endIndex
+59 |             candidate = String(name[..<dot]) + " (\(number))" + String(name[dot...])
+60 |             number += 1
+61 |         }
+62 |         used.insert(candidate.lowercased())
+63 |         return candidate
+64 |     }
+65 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 AA：新增 Info.plist（1.75）
+==============================================================================
+文件：ios/app/Info.plist
+------------------------------------------------------------------------------
+ 1 | <?xml version="1.0" encoding="UTF-8"?>
+ 2 | <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+ 3 | <plist version="1.0">
+ 4 | <dict>
+ 5 | 	<key>CFBundleDevelopmentRegion</key>
+ 6 | 	<string>en</string>
+ 7 | 	<key>CFBundleLocalizations</key>
+ 8 | 	<array>
+ 9 | 		<string>en</string>
+10 | 		<string>zh-Hans</string>
+11 | 	</array>
+12 | 	<key>CFBundleAllowMixedLocalizations</key>
+13 | 	<true/>
+14 | 	<key>CFBundleDisplayName</key>
+15 | 	<string>RhythmDesk</string>
+16 | 	<key>CFBundleName</key>
+17 | 	<string>RhythmDesk</string>
+18 | 	<key>CFBundleExecutable</key>
+19 | 	<string>$(EXECUTABLE_NAME)</string>
+20 | 	<key>CFBundleIdentifier</key>
+21 | 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+22 | 	<key>CFBundleInfoDictionaryVersion</key>
+23 | 	<string>6.0</string>
+24 | 	<key>CFBundlePackageType</key>
+25 | 	<string>APPL</string>
+26 | 	<key>CFBundleShortVersionString</key>
+27 | 	<string>$(MARKETING_VERSION)</string>
+28 | 	<key>CFBundleVersion</key>
+29 | 	<string>$(CURRENT_PROJECT_VERSION)</string>
+30 | 	<key>LSRequiresIPhoneOS</key>
+31 | 	<true/>
+32 | 	<key>ITSAppUsesNonExemptEncryption</key>
+33 | 	<false/>
+34 | 	<key>UIApplicationSceneManifest</key>
+35 | 	<dict>
+36 | 		<key>UIApplicationSupportsMultipleScenes</key>
+37 | 		<false/>
+38 | 	</dict>
+39 | 	<key>UILaunchScreen</key>
+40 | 	<dict/>
+41 | 	<key>UIUserInterfaceStyle</key>
+42 | 	<string>Light</string>
+43 | 	<key>UISupportedInterfaceOrientations</key>
+44 | 	<array>
+45 | 		<string>UIInterfaceOrientationPortrait</string>
+46 | 		<string>UIInterfaceOrientationLandscapeLeft</string>
+47 | 		<string>UIInterfaceOrientationLandscapeRight</string>
+48 | 	</array>
+49 | 	<key>UISupportedInterfaceOrientations~ipad</key>
+50 | 	<array>
+51 | 		<string>UIInterfaceOrientationPortrait</string>
+52 | 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+53 | 		<string>UIInterfaceOrientationLandscapeLeft</string>
+54 | 		<string>UIInterfaceOrientationLandscapeRight</string>
+55 | 	</array>
+56 | 	<key>LSSupportsOpeningDocumentsInPlace</key>
+57 | 	<false/>
+58 | 	<key>CFBundleDocumentTypes</key>
+59 | 	<array>
+60 | 		<dict>
+61 | 			<key>CFBundleTypeName</key>
+62 | 			<string>RhythmDesk score (.rhythm.json)</string>
+63 | 			<key>CFBundleTypeRole</key>
+64 | 			<string>Viewer</string>
+65 | 			<key>LSHandlerRank</key>
+66 | 			<string>Alternate</string>
+67 | 			<key>LSItemContentTypes</key>
+68 | 			<array>
+69 | 				<string>public.json</string>
+70 | 			</array>
+71 | 		</dict>
+72 | 	</array>
+73 | </dict>
+74 | </plist>
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 AB：新增 XcodeGen 工程描述 project.yml（1.75）
+==============================================================================
+文件：ios/app/project.yml
+------------------------------------------------------------------------------
+ 1 | # XcodeGen spec for the RhythmDesk iOS app. The workflow .github/workflows/ios.yml generates
+ 2 | # RhythmDesk.xcodeproj from it and builds an unsigned .ipa; on a Mac: `xcodegen generate` in this folder.
+ 3 | name: RhythmDesk
+ 4 | options:
+ 5 |   deploymentTarget:
+ 6 |     iOS: "15.4"
+ 7 | settings:
+ 8 |   base:
+ 9 |     MARKETING_VERSION: "1.75"
+10 |     CURRENT_PROJECT_VERSION: "175"
+11 | targets:
+12 |   RhythmDesk:
+13 |     type: application
+14 |     platform: iOS
+15 |     sources:
+16 |       - path: Sources
+17 |       - path: Assets.xcassets
+18 |       - path: ../index.html
+19 |         buildPhase: resources
+20 |     settings:
+21 |       base:
+22 |         PRODUCT_NAME: RhythmDesk
+23 |         PRODUCT_BUNDLE_IDENTIFIER: org.rhythmdesk.app
+24 |         INFOPLIST_FILE: Info.plist
+25 |         GENERATE_INFOPLIST_FILE: NO
+26 |         TARGETED_DEVICE_FAMILY: "1,2"
+27 |         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+28 |         SWIFT_VERSION: "5.0"
+29 |         CODE_SIGN_STYLE: Manual
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 AC：新增编译流程 .github/workflows/ios.yml（1.75）
+==============================================================================
+文件：.github/workflows/ios.yml
+------------------------------------------------------------------------------
+ 1 | name: iOS app
+ 2 | 
+ 3 | # Builds the RhythmDesk iOS app (ios/app) on a GitHub macOS runner as an unsigned .ipa, for sideloading
+ 4 | # (Sideloadly, AltStore and the like sign it with the installer's own Apple ID). Signed builds for TestFlight
+ 5 | # or the App Store need an Apple Developer account and are not made here.
+ 6 | on:
+ 7 |   push:
+ 8 |     paths:
+ 9 |       - 'ios/app/**'
+10 |       - 'ios/index.html'
+11 |       - '.github/workflows/ios.yml'
+12 |   workflow_dispatch:
+13 | 
+14 | permissions:
+15 |   contents: read
+16 | 
+17 | jobs:
+18 |   build:
+19 |     runs-on: macos-15
+20 |     steps:
+21 |       - uses: actions/checkout@v4
+22 | 
+23 |       - name: Toolchain
+24 |         run: |
+25 |           xcodebuild -version
+26 |           brew install xcodegen
+27 |           xcodegen --version
+28 | 
+29 |       - name: Generate the Xcode project
+30 |         run: xcodegen generate --spec ios/app/project.yml
+31 | 
+32 |       - name: Build (unsigned)
+33 |         run: |
+34 |           set -o pipefail
+35 |           xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configuration Release \
+36 |             -sdk iphoneos SYMROOT="$PWD/build" \
+37 |             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log
+38 |           grep -E "(warning|error):" build.log | sort -u || true
+39 |           # A delegate method whose signature drifts from the SDK is silently never called.
+40 |           if grep -q "nearly matches" build.log; then exit 1; fi
+41 | 
+42 |       - name: Package and check
+43 |         run: |
+44 |           set -euo pipefail
+45 |           version=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' ios/app/project.yml)
+46 |           app=build/Release-iphoneos/RhythmDesk.app
+47 |           plutil -p "$app/Info.plist"
+48 |           lipo -info "$app/RhythmDesk"
+49 |           cmp "$app/index.html" ios/index.html
+50 |           test -f "$app/Assets.car"
+51 |           ls -la "$app"
+52 |           mkdir -p out/Payload
+53 |           cp -R "$app" out/Payload/
+54 |           (cd out && zip -qry -X "RhythmDesk-iOS-$version.ipa" Payload)
+55 |           unzip -l "out/RhythmDesk-iOS-$version.ipa"
+56 |           shasum -a 256 "out/RhythmDesk-iOS-$version.ipa"
+57 |           echo "IPA=out/RhythmDesk-iOS-$version.ipa" >> "$GITHUB_ENV"
+58 |           echo "VERSION=$version" >> "$GITHUB_ENV"
+59 | 
+60 |       - uses: actions/upload-artifact@v4
+61 |         with:
+62 |           name: RhythmDesk-iOS-${{ env.VERSION }}
+63 |           path: ${{ env.IPA }}
+64 |           if-no-files-found: error
 ------------------------------------------------------------------------------
