@@ -1174,13 +1174,13 @@ async function exportFollowDiagnostics() {
   const pause = engine.running && !engine.paused ? togglePlayback() : Promise.resolve();
   logFollow('export');
   const data = {
-    version: '1.72', userAgent: navigator.userAgent,
+    version: '1.73', userAgent: navigator.userAgent,
     viewport: {width: el.paper.clientWidth, height: el.paper.clientHeight},
     events: followEvents.slice()
   };
   const file = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
   try {
-    const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.72.json')]);
+    const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.73.json')]);
     if (name) notify(t('msg.download', {name}));
   } catch (error) {
     if (error.name !== 'AbortError') notify(t('scoreExport.failed'));
@@ -3357,17 +3357,21 @@ el.more.addEventListener('click', () => popup(el.more, [
   [t('more.followDiagnostics'), exportFollowDiagnostics],
   [t('lang.menu'), switchLanguage]
 ]));
+// 1.73: Import, and on Android the score files other apps share with RhythmDesk (see the Android bridge),
+// open a file the same way: as a new score in the library.
+function openScoreText(text) {
+  let data;
+  try { data = JSON.parse(text); }
+  catch { throw new Error(t('msg.fileNotJson')); }
+  const project = readProject(data);
+  openNewScore(project, t('msg.opened', {title: project.title}));
+}
 el.file.addEventListener('change', async () => {
   const file = el.file.files[0];
   el.file.value = '';
   if (!file) return;
-  try {
-    let data;
-    try { data = JSON.parse(await file.text()); }
-    catch { throw new Error(t('msg.fileNotJson')); }
-    const project = readProject(data);
-    openNewScore(project, t('msg.opened', {title: project.title}));
-  } catch (error) { notify(error.message); }
+  try { openScoreText(await file.text()); }
+  catch (error) { notify(error.message); }
 });
 el.info.addEventListener('click', openInfo);
 el.infoPanel.querySelector('form').addEventListener('submit', () => {

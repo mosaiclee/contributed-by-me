@@ -1,12 +1,20 @@
 # RhythmDesk · 鼓谱工作台
 
 - `RhythmDesk-Win11/` — Windows 11 edition: `RhythmDesk.exe` opens `RhythmDesk.html` in Edge. Readable sources in `RhythmDesk-Win11/source/ui`; `source/build_ui.py` rebuilds the page and `source/build_web.py` the iPhone web, offline and home-screen packages.
-- `android/` — Android edition: the signed APK and `index.html`, the editor page packed as `assets/index.html` in the APK. `android/source/` holds its Android-only parts (app module, six help entries, storage bridge); `tools/build_android_page.py` assembles the page from them and the shared sources.
-- `tools/` — the per-release patch lists (`patch160.py` … `patch168.py`, `patch171.py`, `patch172.py`), Android page build, APK repack, signing, verification and handoff-document scripts.
-- `docs/RhythmDesk-交接文档-1.59至1.72.txt` — developer handoff (Chinese): every request so far, what changed for each, and before/after code for every changed passage.
-- `docs/RhythmDesk-handoff-1.72.md` — continuation record in the format of the 1.70 record (what changed, deliverables, retests), with the 1.71 and 1.70 records appended.
+- `android/` — Android edition: the signed APK and `index.html`, the editor page packed as `assets/index.html` in the APK. `android/source/` holds its Android-only page parts (app module, six help entries, storage and inbox bridge); `tools/build_android_page.py` assembles the page from them and the shared sources. `android/shell/src/` holds the Java source of the receiving activity added in 1.73 (`classes2.dex`); the original shell `classes.dex` is unchanged.
+- `tools/` — the per-release patch lists (`patch160.py` … `patch168.py`, `patch171.py` … `patch173.py`), Android page build, receiver build (`build_inbox.py`), binary manifest writer (`android_manifest.py`), APK repack, signing, verification and handoff-document scripts.
+- `docs/RhythmDesk-交接文档-1.59至1.73.txt` — developer handoff (Chinese): every request so far, what changed for each, and before/after code for every changed passage.
+- `docs/RhythmDesk-handoff-1.73.md` — continuation record in the format of the 1.70 record (what changed, deliverables, retests), with the 1.72, 1.71 and 1.70 records appended.
 
 The Android signing key is kept outside this repository (`*.pem` is ignored).
+
+## 1.73
+
+**Open scores from other apps (Android).** In a chat app or file manager, choose *Open with* or *Share* on a `.rhythm.json` file and pick RhythmDesk: the score joins the local library as a new score and opens (several shared files are all added; the last one opens). A file that is not a score is reported and not added. No storage permission is needed: the sending app grants read access to that one file.
+
+- The original shell `classes.dex` is not modified. A new activity, `org.rhythmdesk.app.Inbox` (`android/shell/src`, compiled by `tools/build_inbox.py` into `classes2.dex`), receives `VIEW` (`application/json`, `text/json`, `application/octet-stream`, `text/plain`) and `SEND` / `SEND_MULTIPLE` (the same without `text/plain`). `tools/android_manifest.py` writes the binary manifest; it first re-encodes the 1.72 manifest byte for byte as a check.
+- Inbox loads a small hidden writer page at the editor's origin (`https://rhythmdesk.invalid/`), which stores the files in IndexedDB `rhythmdesk-inbox` and announces them on a BroadcastChannel; Inbox then brings the editor forward like the launcher icon. The page (`android/source/bridge.js`) takes and deletes waiting files on load, when it becomes visible and on the broadcast, and opens each with `openScoreText()`, the function Import now uses on every platform.
+- Not yet tried on an Android device: the manifest was not checked with aapt2, and the shared storage between the two WebViews is inferred from the shell's load URL.
 
 ## 1.72
 
@@ -83,24 +91,29 @@ python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/inde
 # iPhone web, offline single file and home-screen offline package
 python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist web --downloads downloads
 
-# Android: replace the page and version in the previous APK, then sign with the release key (APK Signature Scheme v2)
-python3 tools/repack_apk.py RhythmDesk-Android-1.71.apk android/index.html unsigned.apk 1.72
+# Android receiver (classes2.dex) and manifest; android.jar is Android SDK platform 34, r8.jar is com.android.tools:r8:8.13.25
+python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
+python3 tools/android_manifest.py 1.73 AndroidManifest.xml
+
+# Android: replace the page and manifest in the previous APK, add classes2.dex, then sign with the release key (APK Signature Scheme v2)
+python3 tools/repack_apk.py RhythmDesk-Android-1.72.apk android/index.html unsigned.apk 1.73 \
+     --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
 java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
      --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java \
-     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.72.apk
-python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
+     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.73.apk
+python3 tools/verify_v2.py RhythmDesk-Android-1.73.apk
 ```
 
-`tools/patch160.py` (1.59 → 1.60), `patch161.py` (→ 1.61), `patch162.py` (→ 1.62), `patch163.py` (→ 1.63), `patch164.py` (→ 1.64), `patch165.py` (→ 1.65), `patch166.py` (→ 1.66), `patch167.py` (→ 1.67), `patch168.py` (→ 1.68), `patch171.py` (1.70 → 1.71) and `patch172.py` (→ 1.72) are the exact edit sets applied to the Win11 sources and the Android page; every edit had to match in both, so both editions received identical changes. For 1.71 and 1.72 the patched APK page is also byte-identical to the page `build_android_page.py` assembles from that release's sources (and that script rebuilds the 1.70 APK page byte for byte from the 1.70 sources). `tools/make_handoff.py` builds the handoff document from them. `apksig-2.3.0.jar` is `com.android.tools.build:apksig:2.3.0` from Maven Central.
+`tools/patch160.py` (1.59 → 1.60), `patch161.py` (→ 1.61), `patch162.py` (→ 1.62), `patch163.py` (→ 1.63), `patch164.py` (→ 1.64), `patch165.py` (→ 1.65), `patch166.py` (→ 1.66), `patch167.py` (→ 1.67), `patch168.py` (→ 1.68), `patch171.py` (1.70 → 1.71), `patch172.py` (→ 1.72) and `patch173.py` (→ 1.73) are the exact edit sets applied to the Win11 sources and the Android page; every edit had to match in both, so both editions received identical changes (1.73 also has Android-only edits, applied to the page and to `android/source`). For 1.71 to 1.73 the patched APK page is also byte-identical to the page `build_android_page.py` assembles from that release's sources (and that script rebuilds the 1.70 APK page byte for byte from the 1.70 sources). `tools/make_handoff.py` builds the handoff document from them. `apksig-2.3.0.jar` is `com.android.tools.build:apksig:2.3.0` from Maven Central.
 
 ## Tests
 
 ```sh
 cd RhythmDesk-Win11/source/tests
-node interaction172.cjs
-node playback172.cjs ../../../android/index.html ../../RhythmDesk.html
-node tempo172.cjs ../../RhythmDesk.html ../../../android/index.html          # tempo ratios, locked ratios, 8/8 and 12/8 (file version 12)
-node offline172.cjs WEB_DIST/offline                                         # after build_web.py
+node interaction173.cjs
+node playback173.cjs ../../../android/index.html ../../RhythmDesk.html
+node tempo173.cjs ../../RhythmDesk.html ../../../android/index.html          # tempo ratios, locked ratios, 8/8 and 12/8 (file version 12)
+node offline173.cjs WEB_DIST/offline                                         # after build_web.py
 node editor160.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.60 features; needs Playwright + Chromium
 node editor161.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.61/1.62 features
 node editor163.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.63 features
@@ -110,4 +123,6 @@ node editor167.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.6
 node editor168.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.68: key widths and icon
 node editor171.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.71: ratio lock, ±0.001 controls, 8/8 and 12/8, one-row meters
 node editor172.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.72: tempo dialog above the on-screen keyboard
+node editor173.e2e.cjs --inbox ../../../android/shell/src/org/rhythmdesk/app/Inbox.java \
+     ../../RhythmDesk.html ../../../android/index.html                     # 1.73: files shared from other apps (Android page), Import
 ```

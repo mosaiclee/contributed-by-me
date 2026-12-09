@@ -1,11 +1,13 @@
-"""Generate the RhythmDesk developer handoff document (1.59 -> 1.60 -> … -> 1.68, 1.70 -> 1.71 -> 1.72).
+"""Generate the RhythmDesk developer handoff document (1.59 -> 1.60 -> … -> 1.68, 1.70 -> 1.71 -> 1.72 -> 1.73).
 
-Usage: python3 make_handoff.py V159_DIR … V168_DIR V170_DIR V171_DIR V172_DIR OUT.txt  (thirteen version folders, oldest first)
+Usage: python3 make_handoff.py V159_DIR … V168_DIR V170_DIR V171_DIR V172_DIR V173_DIR OUT.txt  (fourteen version folders, oldest first)
   each Vxxx_DIR holds RhythmDesk-Win11/ (the Win11 package) and index.html (the Android page).
+  V172_DIR and V173_DIR also hold android-source/ (android/source), AndroidManifest.xml (binary) and
+  tools/repack_apk.py; V173_DIR holds android-shell/src/org/rhythmdesk/app/Inbox.java.
   1.69 and 1.70 were made by another developer; V170_DIR is the package and APK page the user supplied.
 
 Every before/after code block is taken from the real files: the edit lists of patch160.py and
-patch161.py … patch168.py, patch171.py, patch172.py give the changed passages; their line numbers are looked up in the version before and
+patch161.py … patch168.py, patch171.py, patch172.py, patch173.py give the changed passages; their line numbers are looked up in the version before and
 after the round. Changes outside the patch lists (version strings, readmes, tests, iPhone files)
 are listed from a line diff.
 """
@@ -27,8 +29,9 @@ import patch167  # noqa: E402
 import patch168  # noqa: E402
 import patch171  # noqa: E402
 import patch172  # noqa: E402
+import patch173  # noqa: E402
 
-V159, V160, V161, V162, V163, V164, V165, V166, V167, V168, V170, V171, V172, OUT = (Path(arg) for arg in sys.argv[1:15])
+V159, V160, V161, V162, V163, V164, V165, V166, V167, V168, V170, V171, V172, V173, OUT = (Path(arg) for arg in sys.argv[1:16])
 RULE = '-' * 78
 HEAVY = '=' * 78
 UI = 'RhythmDesk-Win11/source/ui/'
@@ -371,6 +374,48 @@ SUMMARY_11 = {
     'common': """说明书「整谱与局部速度」一条（中英文）补充手机上弹窗自动上移的说明，关于页「本版更新」（help.aboutUpdate）改为 1.72 的内容并保留 1.71 的摘要。""",
 }
 
+PROMPT_12 = '我想在1.72版本基础上添加其他软件分享时申请打开权限直接可以选择rhythmdesk浏览添加鼓谱的功能'
+
+SUMMARY_12 = {
+    'receive': """在其他应用（微信、QQ、文件管理、网盘等）里对鼓谱文件点「用其他应用打开」或「分享」时，系统的应用列表里出现 RhythmDesk；
+  选择后鼓谱作为新鼓谱加入本地谱库并打开，一次分享多个文件时全部加入、打开最后一个。
+  · 原有外壳 classes.dex（Main、Chrome 两个类）未改动、未反汇编，逐字节保持 1.72 的内容。新增一个独立的接收界面 org.rhythmdesk.app.Inbox：
+    源码 android/shell/src/org/rhythmdesk/app/Inbox.java（全文见附录 K），tools/build_inbox.py 用 javac（Java 8 字节码，-Xlint:all -Werror）
+    和 D8（r8 8.13.25，--release --min-api 26，以 Android 14 的 android.jar 为库）编译成 classes2.dex（8704 字节，重复编译结果相同）。
+    Android 8.0（API 26，本 App 的 minSdk）起系统原生加载多个 dex，classes2.dex 与 classes.dex 一起加载，不需要 multidex 库。
+  · AndroidManifest.xml 新增 activity .Inbox（tools/android_manifest.py 生成二进制清单，见下面的清单对照）：
+    - VIEW（「用其他应用打开」）：mimeType 为 application/json、text/json、application/octet-stream、text/plain；
+    - SEND（分享一个文件）和 SEND_MULTIPLE（一次分享多个）：application/json、text/json、application/octet-stream。
+      不含 text/plain，否则任何应用分享一段文字时都会出现 RhythmDesk；
+    - 三个 intent-filter 都带 category DEFAULT；exported=true（其他应用才能调用）；透明无标题主题 Theme.Translucent.NoTitleBar；
+      excludeFromRecents、noHistory（接收界面不在最近任务里出现）；configChanges 与 .Main 相同。
+    - .Main（桌面图标入口）不变。
+  · 文件怎样交给编辑器：编辑器的 WebView 在不能修改的 classes.dex 里。同一 App 进程中的 WebView 以相同地址载入页面时共用网页存储
+    （IndexedDB、localStorage），Main 以 https://rhythmdesk.invalid/ 载入编辑器页面。所以 Inbox 在同一地址用一个不显示的 WebView 载入很小的写入页面
+    （Inbox.java 中的 PAGE 常量），由它把文件放进 IndexedDB，编辑器再从那里取：
+    - Inbox 读取 Intent 中的文件：VIEW 的 data，SEND 的 EXTRA_STREAM，SEND_MULTIPLE 的 EXTRA_STREAM 列表，没有时再读 ClipData；
+      SEND 只带文字（EXTRA_TEXT）时把文字当作鼓谱，文件名为 shared.rhythm.json。每个文件经 ContentResolver.openInputStream 读成 Base64，
+      单个上限 32 MB，读不到或超过上限时内容为空；文件名取 OpenableColumns.DISPLAY_NAME，取不到时用路径最后一段。
+    - 写入页面通过 JavaScript 接口 rhythmDeskInbox（count、name、type、data、done）取得文件，逐个写入数据库 rhythmdesk-inbox 的对象仓库 files
+      （自增编号，记录 name、type、data、time），在 BroadcastChannel「rhythmdesk-inbox」上通知，再调用 done()。
+    - Inbox 随后用与桌面图标相同的方式启动 Main（ACTION_MAIN + CATEGORY_LAUNCHER，FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED）：
+      编辑器已在运行时回到前台，没有运行时正常启动；然后关闭自己。15 秒内没有写完也会打开编辑器。没有文件的 Intent 直接打开编辑器。
+  · 页面一侧（安卓专用 android/source/bridge.js，嵌入 APK 页面）：页面加载完成、回到前台（visibilitychange）和收到 BroadcastChannel 通知时，
+    在一个读写事务中取出并删除全部等待的文件；逐个把 Base64 解码为 UTF-8 文字，先关闭已打开的弹窗，再交给 openScoreText()——与「导入」同一个函数：
+    检查是 JSON，readProject() 校验并升级文件格式，作为新鼓谱加入谱库并打开。读不到内容的文件提示 msg.receiveFailed，不是 JSON 或不是鼓谱的文件
+    提示「导入」原有的错误信息，都不加入谱库。同时触发的几次检查合并执行（running／again），每个文件只打开一次。
+  · app.js：把「导入」文件框的 change 处理拆出 openScoreText(text)，导入和接收共用。Win11 与 iPhone 版行为不变（它们没有接收代码）。
+  · i18n.js 新增 msg.receiveFailed（中英文）。
+  · 权限：不需要申请存储权限。发送文件的应用在 Intent 里给 RhythmDesk 临时读取这个文件的权限（FLAG_GRANT_READ_URI_PERMISSION），
+    RhythmDesk 只读这一个文件；提示词中的「申请打开权限」就是这个系统机制，用户在系统的「打开方式／分享」列表里选择 RhythmDesk 即可。
+  · 测试：editor173.e2e.cjs（附录 J）在真实地址 https://rhythmdesk.invalid/ 载入编辑器页面和从 Inbox.java 取出的写入页面，用脚本模拟 Inbox 的
+    JavaScript 接口：编辑器开着时收到（BroadcastChannel，中文标题）、重新载入后仍在谱库；编辑器关闭时存入，打开后两个都加入、打开最后一个；
+    回到前台时检查，并关闭已打开的速度弹窗；读不到内容、非 JSON、非鼓谱的文件只提示不加入；两次同时投递各只打开一次。每个页面还检查「导入」
+    （好文件与坏文件）。Win11 页面和 iPhone 离线单文件只检查导入。""",
+    'common': """安卓说明书「保存鼓谱／下载备份／分享」一条（中英文，android/source/guide-entries.json）补充接收鼓谱的方法；关于页「本版更新」（help.aboutUpdate）
+  改为 1.73 的内容并保留 1.72 的摘要；Readme 首行改为 1.73 并新增「1.73 更新」；说明书与离线包的发布日期改为 2026-12-09。""",
+}
+
 
 def foreign_round(before_dir, after_dir):
     """File-level summary of 1.68 -> 1.70, which another developer made outside these patch lists."""
@@ -443,22 +488,38 @@ def block(title, passage, found):
     return out
 
 
+ANDROID_SOURCE = 'android-source/'  # android/source of the repository, as kept in the version folders
+
+
+def source_path(module, kind):
+    """(file under a version folder, path shown in the document) for an edit kind."""
+    android = getattr(module, 'ANDROID_FILES', {})
+    if kind in android:
+        return ANDROID_SOURCE + android[kind], 'android/source/' + android[kind]
+    return UI + module.FILES[kind], UI.replace('RhythmDesk-Win11/', '') + module.FILES[kind]
+
+
 def edits_section(module, version_from, version_to, before_dir, after_dir, summaries):
     out = []
-    before_text = {kind: (before_dir / UI / name).read_text(encoding='utf-8') for kind, name in module.FILES.items()}
-    after_text = {kind: (after_dir / UI / name).read_text(encoding='utf-8') for kind, name in module.FILES.items()}
+    kinds = {e[0] for e in module.EDITS}
+    before_text = {kind: (before_dir / source_path(module, kind)[0]).read_text(encoding='utf-8') for kind in kinds}
+    after_text = {kind: (after_dir / source_path(module, kind)[0]).read_text(encoding='utf-8') for kind in kinds}
     android_before = (before_dir / 'index.html').read_text(encoding='utf-8')
     android_after = (after_dir / 'index.html').read_text(encoding='utf-8')
     order = list(module.SECTIONS)
     number = 0
     for tag in order:
         items = [e for e in module.EDITS if e[3] == tag]
+        android_only = sum(e[0] in getattr(module, 'ANDROID_FILES', {}) for e in items)
         out += ['', HEAVY, f'{module.SECTIONS[tag]}（{version_from} → {version_to}）', HEAVY, '', '修改说明：', '  ' + summaries[tag], '',
-                f'本需求共 {len(items)} 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。']
+                f'本需求共 {len(items)} 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。'
+                if not android_only else
+                f'本需求共 {len(items)} 处代码修改。共用代码的修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）；'
+                f'其中 {android_only} 处是安卓专用代码，写入 android/source/ 与安卓页面。']
         for kind, old, new, _, *rest in items:
             number += 1
-            name = module.FILES[kind]
-            out += ['', f'修改 {number}：{UI.replace("RhythmDesk-Win11/", "")}{name}'
+            shown = source_path(module, kind)[1]
+            out += ['', f'修改 {number}：{shown}'
                     + (f'（同一写法出现 {rest[0]} 处，全部替换）' if rest and rest[0] > 1 else ''),
                     f'  安卓 assets/index.html：修改前 {where(locate(android_before, old), True)}；修改后 {where(locate(android_after, new)) if new else "（删除）"}']
             out += block(f'修改前 {version_from}', old, locate(before_text[kind], old))
@@ -526,7 +587,7 @@ def other_changes(module, version_from, version_to, before_dir, after_dir, extra
 def android_page_extra(version_from, version_to, before_dir, after_dir, module):
     """Android page differences beyond the edit list: only version strings are expected."""
     before = (before_dir / 'index.html').read_text(encoding='utf-8')
-    for kind in module.FILES:
+    for kind in list(module.FILES) + list(getattr(module, 'ANDROID_FILES', {})):
         before = apply_edits(module, kind, before)
     after = (after_dir / 'index.html').read_text(encoding='utf-8')
     strip = lambda text: re.sub(r'data:[a-z/+-]+;base64,[A-Za-z0-9+/=]+', 'DATA…', text).split('\n')
@@ -535,10 +596,92 @@ def android_page_extra(version_from, version_to, before_dir, after_dir, module):
     return out
 
 
+def android_source_changes(module, version_from, version_to, before_dir, after_dir):
+    """android/source differences beyond the edit list (version strings in the Android app.js)."""
+    out = []
+    files = {'app': 'app.js', **getattr(module, 'ANDROID_FILES', {})}
+    for kind, name in files.items():
+        before = apply_edits(module, kind, (before_dir / ANDROID_SOURCE / name).read_text(encoding='utf-8')).split('\n')
+        after = lines_of(after_dir / ANDROID_SOURCE / name)
+        if before != after:
+            out += ['', f'■ android/source/{name}：版本号（功能修改之外的差异）']
+            out += diff_blocks(name, before, after, version_from, version_to, after_numbering=True)
+    return out
+
+
+def manifest_xml(data):
+    """Binary AndroidManifest.xml as indented XML text (enough for RhythmDesk's manifest)."""
+    import struct
+    pos, pool, lines, depth = 8, [], [], 0
+    resources = {0x01030010: '@android:style/Theme.Translucent.NoTitleBar', 0x7f010000: '@0x7f010000（App 图标，resources.arsc 中，未改）'}
+    while pos < len(data):
+        kind, _, size = struct.unpack_from('<HHI', data, pos)
+        if kind == 0x0001:
+            _, header, _, count, _, flags, start, _ = struct.unpack_from('<HHIIIIII', data, pos)
+            offsets = struct.unpack_from(f'<{count}I', data, pos + header)
+            pool = []
+            for offset in offsets:
+                at = pos + start + offset
+                if flags & 0x100:
+                    at += 2 if data[at] & 0x80 else 1
+                    length = data[at]
+                    if length & 0x80:
+                        length, at = ((length & 0x7f) << 8) | data[at + 1], at + 2
+                    else:
+                        at += 1
+                    pool.append(data[at:at + length].decode('utf-8'))
+                else:
+                    length = struct.unpack_from('<H', data, at)[0]
+                    pool.append(data[at + 2:at + 2 + 2 * length].decode('utf-16le'))
+        elif kind == 0x0102:
+            name, attr_start, attr_size, attr_count = struct.unpack_from('<iHHH', data, pos + 20)
+            attrs = []
+            for index in range(attr_count):
+                at = pos + 16 + attr_start + index * attr_size
+                namespace, attr, raw, _, _, value_type, value = struct.unpack_from('<iiiHBBI', data, at)
+                prefix = 'android:' if namespace >= 0 else ''
+                if value_type == 0x03:
+                    shown = pool[value]
+                elif value_type == 0x10:
+                    shown = str(value)
+                elif value_type == 0x11:
+                    shown = hex(value)
+                elif value_type == 0x12:
+                    shown = 'true' if value else 'false'
+                elif value_type == 0x01:
+                    shown = resources.get(value, f'@0x{value:08x}')
+                else:
+                    shown = f'(type 0x{value_type:x}) {value}'
+                attrs.append(f'{prefix}{pool[attr]}="{shown}"')
+            lines.append('  ' * depth + f'<{pool[name]}' + ''.join(' ' + a for a in attrs) + '>')
+            depth += 1
+        elif kind == 0x0103:
+            depth -= 1
+            name = struct.unpack_from('<i', data, pos + 20)[0]
+            if lines[-1].startswith('  ' * depth + f'<{pool[name]}') and lines[-1].endswith('>') and not lines[-1].endswith('/>'):
+                lines[-1] = lines[-1][:-1] + ' />'
+            else:
+                lines.append('  ' * depth + f'</{pool[name]}>')
+        pos += size
+    return lines
+
+
+def manifest_section(version_from, version_to, before_dir, after_dir):
+    before = manifest_xml((before_dir / 'AndroidManifest.xml').read_bytes())
+    after = manifest_xml((after_dir / 'AndroidManifest.xml').read_bytes())
+    out = ['', '■ 安卓 AndroidManifest.xml（二进制 Android XML；下面是解码后的文字形式，属性按文件中的顺序）']
+    out += diff_blocks('AndroidManifest.xml', before, after, version_from, version_to)
+    out += ['', f'【{version_to} 清单全文（解码）】', RULE, numbered('\n'.join(after), 1), RULE]
+    return out
+
+
 def appendix_files(files):
     out = []
     for path, title in files:
-        shown = 'RhythmDesk-Win11/' + Path(path).as_posix().split('/RhythmDesk-Win11/', 1)[1]
+        posix = Path(path).as_posix()
+        shown = ('RhythmDesk-Win11/' + posix.split('/RhythmDesk-Win11/', 1)[1] if '/RhythmDesk-Win11/' in posix
+                 else 'android/shell/' + posix.split('/android-shell/', 1)[1] if '/android-shell/' in posix
+                 else 'tools/' + posix.split('/tools/', 1)[1])
         out += ['', HEAVY, title, HEAVY, f'文件：{shown}', RULE, numbered(Path(path).read_text(encoding='utf-8').rstrip('\n'), 1), RULE]
     return out
 
@@ -546,8 +689,8 @@ def appendix_files(files):
 def main():
     out = [
         'RhythmDesk（鼓谱工作台）开发交接文档',
-        f'覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）',
-        '编写日期：2026-11-22，2026-12-04 续写 1.71、1.72',
+        f'覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）',
+        '编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73',
         '',
         HEAVY, '一、项目结构与两个平台的关系', HEAVY, """
 1. Windows 11 版（RhythmDesk-Win11/）
@@ -557,20 +700,23 @@ def main():
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71、1.72 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.73 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
-   · 外壳 classes.dex（WebView）未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
-     另含安卓专用代码（rhythmDeskAndroid 标志、系统保存窗口桥接、androidFollow* 跟随实现、内嵌音色数据、安卓版说明书文字）。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py、tools/patch172.py），
+   · 外壳 classes.dex（WebView，Main 与 Chrome 两个类，没有源码）一直未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
+     另含安卓专用代码（rhythmDeskAndroid 标志、系统保存窗口桥接、androidFollow* 跟随实现、内嵌音色数据、安卓版说明书文字，1.73 起还有接收鼓谱的代码）。
+   · 1.73 新增 classes2.dex：接收界面 org.rhythmdesk.app.Inbox（源码 android/shell/src/org/rhythmdesk/app/Inbox.java，tools/build_inbox.py 编译），
+     处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72 的清单）。详见第十五节。
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch173.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）同样逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
-     versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。
+     versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。1.73 起用 --manifest 换入 android_manifest.py 生成的完整清单，
+     用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放）。
    · 签名：tools/SignApk.java 调用 com.android.tools.build:apksig:2.3.0（Maven Central）以 APK Signature Scheme v2 签名
      （与接手时 1.59 包相同的方案）。私钥 PEM 由项目负责人保管，不在代码仓库中（.gitignore 忽略 *.pem）。
      证书：CN=RhythmDesk Android Releases，SHA-256 指纹
@@ -578,20 +724,23 @@ def main():
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
 3. 构建命令
-   python3 tools/patch172.py RhythmDesk-Win11 android/index.html      （在 1.71 包和 1.71 APK 页面上应用 1.72 修改，已应用过的不要重复执行）
+   python3 tools/patch173.py RhythmDesk-Win11 android/index.html android/source   （在 1.72 包、1.72 APK 页面和 1.72 android/source 上应用 1.73 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.71.apk android/index.html unsigned.apk 1.72
+   python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
+        （android.jar：Android SDK Platform 34；r8.jar：Google Maven 上的 com.android.tools:r8:8.13.25；javac 需 JDK 17 或更新，本轮用 21）
+   python3 tools/android_manifest.py 1.73 AndroidManifest.xml 1.72的AndroidManifest.xml 1.72   （后两个参数可省略：先逐字节重建 1.72 清单作核对）
+   python3 tools/repack_apk.py RhythmDesk-Android-1.72.apk android/index.html unsigned.apk 1.73 --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \\
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.72.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.73.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.73.apk
 
 4. 测试（RhythmDesk-Win11/source/tests）
-   node interaction172.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback172.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo172.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline172.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+   node interaction173.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback173.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo173.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline173.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -601,7 +750,9 @@ def main():
    node editor168.e2e.cjs 页面...                            （需 Playwright + Chromium）1.68：休止键与点按输入键的宽度、手指点按图标
    node editor171.e2e.cjs 页面...                            （需 Playwright + Chromium）1.71：比例锁定、±0.001 按钮与长按、小数滑轨、整数主滑轨、8/8 与 12/8、拍号一行（14 种尺寸）
    node editor172.e2e.cjs 页面...                            （需 Playwright + Chromium）1.72：触摸 BPM 输入框后速度弹窗移到键盘上方（竖屏、横屏、转屏、页面变矮、放大），鼠标不移动
-   1.72 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline172 用 iPhone 离线包目录）；未在安卓真机、iPhone 和 Windows Edge 上实测。
+   node editor173.e2e.cjs --inbox Inbox.java 页面...          （需 Playwright + Chromium）1.73：安卓页面接收其他应用分享／打开的鼓谱（写入页面取自 Inbox.java，地址 https://rhythmdesk.invalid/）；各页面「导入」
+   1.73 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline173 用 iPhone 离线包目录；editor160–171 用前两个页面）；
+   未在安卓真机、iPhone 和 Windows Edge 上实测。1.73 的接收界面（Inbox、清单）只能在安卓系统上运行，未在真机或模拟器上测试。
 
 5. 版本记录
    1.59  接手版本（2026-11-17）。安卓 versionCode 159。
@@ -618,6 +769,7 @@ def main():
    1.70  2026-12-04（其他开发者）：局部速度按与整谱的原始比例保存并同步，可超过 360；BPM 可输入三位小数（tempo-editor.js）；文件格式 10／11。versionCode 170。
    1.71  2026-12-04：手动调整才锁定比例（不改数值点「完成」不再写入）；「小数点后三位」精调按钮与滑轨；8/8、12/8 拍号（文件格式 12）；拍号按钮缩小排成一行。versionCode 171。
    1.72  2026-12-04：手机／平板上点速度弹窗的 BPM 输入框时，弹窗移到屏幕上方、不被输入键盘遮住。versionCode 172。
+   1.73  2026-12-09：安卓版在其他应用的「用其他应用打开」「分享」中可选择 RhythmDesk，鼓谱加入谱库并打开（新增接收界面 Inbox／classes2.dex）。versionCode 173。
 """.strip('\n'),
         '', HEAVY, '二、提示词汇总', HEAVY,
         '第 1 段提示词（初次接手，产出 1.60）：', PROMPT_1, '',
@@ -673,7 +825,10 @@ def main():
         '  （按惯例同步说明书并延续本交接文档；安卓版以补充上传的 1.70 APK 为基础同步修改。）', '',
         '第 11 段提示词（产出 1.72，并延续本文档）：', PROMPT_11, '',
         '  需求 1：小节速度弹窗中点速度值直接输入时，弹出的输入键盘不要盖住速度弹窗，弹窗自动上移到键盘上方。',
-        '  （提示词针对安卓版；弹窗代码是三个平台共用的 tempo-editor.js，因此一起同步。按惯例同步说明书并延续本交接文档。）',
+        '  （提示词针对安卓版；弹窗代码是三个平台共用的 tempo-editor.js，因此一起同步。按惯例同步说明书并延续本交接文档。）', '',
+        '第 12 段提示词（产出 1.73，并延续本文档）：', PROMPT_12, '',
+        '  需求 1：其他应用分享鼓谱文件或请求打开它时（系统的「打开方式」「分享」列表），可以直接选择 RhythmDesk，打开并把鼓谱加入谱库。',
+        '  （提示词针对安卓版。「导入」与接收共用的函数在共用代码中，Win11 与 iPhone 版同步但行为不变。按惯例同步说明书并延续本交接文档。）',
         '',
         HEAVY, '三、第 1 段提示词的程序修改（1.59 → 1.60）', HEAVY,
         '说明：「修改前」取自 1.59 原文件，「修改后」取自 1.60 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/。',
@@ -940,12 +1095,58 @@ def main():
             '    可同样调用 keepAboveKeyboard(弹窗, 输入框)（它在 tempo-editor.js 中，app.js 之后加载，调用时已定义）。',
             '  · 弹窗上移后不再移回：这是有意的，避免收起键盘时按钮在手指下移动造成误点。']
 
-    out += ['', HEAVY, '十五、后续开发建议', HEAVY, """
+    out += ['', HEAVY, '十五、第 12 段提示词的程序修改（1.72 → 1.73）', HEAVY,
+            '说明：「修改前」取自 1.72 文件，「修改后」取自 1.73 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/，'
+            'android/source/ 是仓库中的安卓专用页面源码。',
+            f'本轮补丁清单：tools/patch173.py（{len(patch173.EDITS)} 处页面修改）。安卓外壳部分（接收界面 Inbox、清单）不是页面修改，在本节后面列出。']
+    out += edits_section(patch173, '1.72', '1.73', V172, V173, SUMMARY_12)
+    files_12 = ['RhythmDesk-Win11/Readme.txt', 'RhythmDesk-Win11/source/Readme-Win11.txt', 'RhythmDesk-Win11/source/build_web.py',
+                'RhythmDesk-Win11/source/tests/interaction173.cjs', 'RhythmDesk-Win11/source/tests/playback173.cjs',
+                'RhythmDesk-Win11/source/tests/offline173.cjs', 'RhythmDesk-Win11/source/tests/tempo173.cjs',
+                'RhythmDesk-Win11/source/iphone-offline/sw.js', 'RhythmDesk-Win11/source/iphone-offline/install.html',
+                'RhythmDesk-Win11/source/iphone-offline/local-fallback.html', 'RhythmDesk-Win11/source/iphone-offline/Readme.txt',
+                'tools/repack_apk.py']
+    renamed_12 = {f'RhythmDesk-Win11/source/tests/{n}173.cjs': f'RhythmDesk-Win11/source/tests/{n}172.cjs'
+                  for n in ('interaction', 'playback', 'offline', 'tempo')}
+    out += other_changes(patch173, '1.72', '1.73', V172, V173, files_12, renamed_12)
+    out += android_source_changes(patch173, '1.72', '1.73', V172, V173)
+    out += android_page_extra('1.72', '1.73', V172, V173, patch173)
+    out += manifest_section('1.72', '1.73', V172, V173)
+    out += ['', '■ 安卓 APK 的条目', RULE,
+            '修改前 1.72：20 个条目。',
+            '修改后 1.73：21 个条目。AndroidManifest.xml、assets/index.html 内容改变；新增 classes2.dex（8704 字节，压缩存放，紧接 classes.dex 之后）；',
+            '             其余 18 个条目（含 classes.dex、resources.arsc、图标、音色）与 1.72 逐字节相同。签名证书不变（SHA-256 7E:CB:F5:86…A4:B7:4F）。', RULE,
+            '', '■ 新增文件（修改前不存在）',
+            '  android/shell/src/org/rhythmdesk/app/Inbox.java  —— 接收界面（Java 源码），全文见附录 K。',
+            '  tools/android_manifest.py  —— 生成二进制 AndroidManifest.xml（含 1.72 清单的逐字节核对），全文见附录 L。',
+            '  tools/build_inbox.py  —— 把 android/shell/src 编译成 classes2.dex，全文见附录 M。',
+            '  RhythmDesk-Win11/source/tests/editor173.e2e.cjs  —— 1.73 的 Playwright 测试，全文见附录 J。',
+            '  tools/patch173.py。',
+            '  playback172.cjs、tempo172.cjs 改名为 playback173.cjs、tempo173.cjs，内容未变（因此上面没有列出）。',
+            '  android/source/bridge.js、guide-entries.json 的改动就是上面的修改清单，没有其他差异。',
+            '',
+            '■ 本轮开发中的注意点',
+            '  · 为什么新增界面而不改 Main：classes.dex 没有源码，本轮也没有反汇编它；新增一个独立 activity 不影响原有的启动、保存、分享代码，',
+            '    Main 的字节码与 1.72 完全相同。',
+            '  · 两个 WebView 共用网页存储是这个方案的前提：同一 App 进程、同一地址 https://rhythmdesk.invalid/。Main 的载入地址是从 classes.dex 的字符串常量读到的',
+            '    （本轮未核对它的调用方式）。真机上若选择 RhythmDesk 后编辑器打开了却没有出现鼓谱，先检查这一点。以后若能修改外壳，更直接的做法是在 Main 里',
+            '    处理 Intent，再通过 JavaScript 接口把文件交给页面；页面一侧的 globalThis.rhythmDeskReceiveFiles() 与 openScoreText() 可以直接复用。',
+            '  · 清单编码器先逐字节重建 1.72 的清单（证明写法与原清单一致），再加入 .Inbox；每个元素的属性按资源 ID 排序（Android 要求）。',
+            '    本轮没有用 aapt2 等官方工具检查新清单，也没有在真机或模拟器上安装；APK 签名与内容由 verify_v2.py 校验通过。',
+            '  · MIME 类型：各应用给 .rhythm.json 标的类型不同（application/json、application/octet-stream，部分文件管理用 text/plain）。',
+            '    若某个应用的列表里没有 RhythmDesk，可在清单中加入该应用使用的类型（不建议加 */*：RhythmDesk 会出现在所有文件的打开列表里）。',
+            '  · 文件名可能被发送的应用改掉（例如去掉 .rhythm.json），页面按内容判断是不是鼓谱，不看文件名和类型。',
+            '  · Inbox 的 WebView 只载入 Inbox.java 内置的写入页面，不载入网络内容；JavaScript 接口只提供收到的文件，不提供其他功能。']
+
+    out += ['', HEAVY, '十六、后续开发建议', HEAVY, """
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
   · 安卓专用代码在 android/source/（app.js、说明书条目、保存桥接）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理；
     改动安卓 app.js 时同步更新 android/source/app.js。
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
+  · 1.73 需在安卓真机上验收：覆盖安装 1.72 后桌面图标照常打开；在微信、QQ、文件管理中对 .rhythm.json 文件「用其他应用打开」和「分享」各试一次，
+    编辑器开着和关着两种情况都试；一次分享多个文件；分享不是鼓谱的文件应只提示。列表里没有 RhythmDesk 时检查该应用给文件标的 MIME 类型；
+    选择后编辑器打开但没有鼓谱时，检查两个 WebView 是否共用存储（见第十五节注意点）。
   · 1.72 需在安卓真机上验收：竖屏和横屏各点一次速度弹窗的 BPM 输入框，确认弹窗在键盘上方；键盘特别高（大字号键盘、平板悬浮键盘）时，
     如仍有遮挡，可调大 tempo-editor.js 中 KEYBOARD_SHARE 的估计比例。
   · 1.71 需人工验收：精调按钮按住连续调整的手感、320 px 宽手机上拍号按钮（约 8.5 px 字号）是否清楚好按、比例锁定在实际使用中的表现。
@@ -959,7 +1160,11 @@ def main():
                            (str(V168 / 'RhythmDesk-Win11/source/tests/editor167.e2e.cjs'), '附录 F：测试 editor167.e2e.cjs（1.67 新增，1.68 更新后的全文）'),
                            (str(V168 / 'RhythmDesk-Win11/source/tests/editor168.e2e.cjs'), '附录 G：新增测试 editor168.e2e.cjs（1.68）'),
                            (str(V171 / 'RhythmDesk-Win11/source/tests/editor171.e2e.cjs'), '附录 H：新增测试 editor171.e2e.cjs（1.71）'),
-                           (str(V172 / 'RhythmDesk-Win11/source/tests/editor172.e2e.cjs'), '附录 I：新增测试 editor172.e2e.cjs（1.72）')])
+                           (str(V172 / 'RhythmDesk-Win11/source/tests/editor172.e2e.cjs'), '附录 I：新增测试 editor172.e2e.cjs（1.72）'),
+                           (str(V173 / 'RhythmDesk-Win11/source/tests/editor173.e2e.cjs'), '附录 J：新增测试 editor173.e2e.cjs（1.73）'),
+                           (str(V173 / 'android-shell/src/org/rhythmdesk/app/Inbox.java'), '附录 K：新增接收界面 Inbox.java（1.73）'),
+                           (str(TOOLS / 'android_manifest.py'), '附录 L：新增工具 android_manifest.py（1.73）'),
+                           (str(TOOLS / 'build_inbox.py'), '附录 M：新增工具 build_inbox.py（1.73）')])
     text = '\n'.join(out).replace('\n', '\r\n') + '\r\n'
     OUT.write_bytes(b'\xef\xbb\xbf' + text.encode('utf-8'))
     print(f'Wrote {OUT} ({len(out)} blocks, {text.count(chr(10))} lines)')

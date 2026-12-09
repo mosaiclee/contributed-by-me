@@ -1,6 +1,6 @@
 ﻿RhythmDesk（鼓谱工作台）开发交接文档
-覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）
-编写日期：2026-11-22，2026-12-04 续写 1.71、1.72
+覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）
+编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73
 
 ==============================================================================
 一、项目结构与两个平台的关系
@@ -12,20 +12,23 @@
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71、1.72 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.73 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
-   · 外壳 classes.dex（WebView）未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
-     另含安卓专用代码（rhythmDeskAndroid 标志、系统保存窗口桥接、androidFollow* 跟随实现、内嵌音色数据、安卓版说明书文字）。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py、tools/patch172.py），
+   · 外壳 classes.dex（WebView，Main 与 Chrome 两个类，没有源码）一直未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
+     另含安卓专用代码（rhythmDeskAndroid 标志、系统保存窗口桥接、androidFollow* 跟随实现、内嵌音色数据、安卓版说明书文字，1.73 起还有接收鼓谱的代码）。
+   · 1.73 新增 classes2.dex：接收界面 org.rhythmdesk.app.Inbox（源码 android/shell/src/org/rhythmdesk/app/Inbox.java，tools/build_inbox.py 编译），
+     处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72 的清单）。详见第十五节。
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch173.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）同样逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
-     versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。
+     versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。1.73 起用 --manifest 换入 android_manifest.py 生成的完整清单，
+     用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放）。
    · 签名：tools/SignApk.java 调用 com.android.tools.build:apksig:2.3.0（Maven Central）以 APK Signature Scheme v2 签名
      （与接手时 1.59 包相同的方案）。私钥 PEM 由项目负责人保管，不在代码仓库中（.gitignore 忽略 *.pem）。
      证书：CN=RhythmDesk Android Releases，SHA-256 指纹
@@ -33,20 +36,23 @@
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
 3. 构建命令
-   python3 tools/patch172.py RhythmDesk-Win11 android/index.html      （在 1.71 包和 1.71 APK 页面上应用 1.72 修改，已应用过的不要重复执行）
+   python3 tools/patch173.py RhythmDesk-Win11 android/index.html android/source   （在 1.72 包、1.72 APK 页面和 1.72 android/source 上应用 1.73 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.71.apk android/index.html unsigned.apk 1.72
+   python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
+        （android.jar：Android SDK Platform 34；r8.jar：Google Maven 上的 com.android.tools:r8:8.13.25；javac 需 JDK 17 或更新，本轮用 21）
+   python3 tools/android_manifest.py 1.73 AndroidManifest.xml 1.72的AndroidManifest.xml 1.72   （后两个参数可省略：先逐字节重建 1.72 清单作核对）
+   python3 tools/repack_apk.py RhythmDesk-Android-1.72.apk android/index.html unsigned.apk 1.73 --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.72.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.73.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.73.apk
 
 4. 测试（RhythmDesk-Win11/source/tests）
-   node interaction172.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback172.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo172.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline172.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+   node interaction173.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback173.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo173.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline173.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -56,7 +62,9 @@
    node editor168.e2e.cjs 页面...                            （需 Playwright + Chromium）1.68：休止键与点按输入键的宽度、手指点按图标
    node editor171.e2e.cjs 页面...                            （需 Playwright + Chromium）1.71：比例锁定、±0.001 按钮与长按、小数滑轨、整数主滑轨、8/8 与 12/8、拍号一行（14 种尺寸）
    node editor172.e2e.cjs 页面...                            （需 Playwright + Chromium）1.72：触摸 BPM 输入框后速度弹窗移到键盘上方（竖屏、横屏、转屏、页面变矮、放大），鼠标不移动
-   1.72 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline172 用 iPhone 离线包目录）；未在安卓真机、iPhone 和 Windows Edge 上实测。
+   node editor173.e2e.cjs --inbox Inbox.java 页面...          （需 Playwright + Chromium）1.73：安卓页面接收其他应用分享／打开的鼓谱（写入页面取自 Inbox.java，地址 https://rhythmdesk.invalid/）；各页面「导入」
+   1.73 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iPhone 离线单文件上全部通过（offline173 用 iPhone 离线包目录；editor160–171 用前两个页面）；
+   未在安卓真机、iPhone 和 Windows Edge 上实测。1.73 的接收界面（Inbox、清单）只能在安卓系统上运行，未在真机或模拟器上测试。
 
 5. 版本记录
    1.59  接手版本（2026-11-17）。安卓 versionCode 159。
@@ -73,6 +81,7 @@
    1.70  2026-12-04（其他开发者）：局部速度按与整谱的原始比例保存并同步，可超过 360；BPM 可输入三位小数（tempo-editor.js）；文件格式 10／11。versionCode 170。
    1.71  2026-12-04：手动调整才锁定比例（不改数值点「完成」不再写入）；「小数点后三位」精调按钮与滑轨；8/8、12/8 拍号（文件格式 12）；拍号按钮缩小排成一行。versionCode 171。
    1.72  2026-12-04：手机／平板上点速度弹窗的 BPM 输入框时，弹窗移到屏幕上方、不被输入键盘遮住。versionCode 172。
+   1.73  2026-12-09：安卓版在其他应用的「用其他应用打开」「分享」中可选择 RhythmDesk，鼓谱加入谱库并打开（新增接收界面 Inbox／classes2.dex）。versionCode 173。
 
 ==============================================================================
 二、提示词汇总
@@ -165,6 +174,12 @@
 
   需求 1：小节速度弹窗中点速度值直接输入时，弹出的输入键盘不要盖住速度弹窗，弹窗自动上移到键盘上方。
   （提示词针对安卓版；弹窗代码是三个平台共用的 tempo-editor.js，因此一起同步。按惯例同步说明书并延续本交接文档。）
+
+第 12 段提示词（产出 1.73，并延续本文档）：
+我想在1.72版本基础上添加其他软件分享时申请打开权限直接可以选择rhythmdesk浏览添加鼓谱的功能
+
+  需求 1：其他应用分享鼓谱文件或请求打开它时（系统的「打开方式」「分享」列表），可以直接选择 RhythmDesk，打开并把鼓谱加入谱库。
+  （提示词针对安卓版。「导入」与接收共用的函数在共用代码中，Win11 与 iPhone 版同步但行为不变。按惯例同步说明书并延续本交接文档。）
 
 ==============================================================================
 三、第 1 段提示词的程序修改（1.59 → 1.60）
@@ -9955,13 +9970,796 @@ assets/index.html
   · 弹窗上移后不再移回：这是有意的，避免收起键盘时按钮在手指下移动造成误点。
 
 ==============================================================================
-十五、后续开发建议
+十五、第 12 段提示词的程序修改（1.72 → 1.73）
+==============================================================================
+说明：「修改前」取自 1.72 文件，「修改后」取自 1.73 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/，android/source/ 是仓库中的安卓专用页面源码。
+本轮补丁清单：tools/patch173.py（8 处页面修改）。安卓外壳部分（接收界面 Inbox、清单）不是页面修改，在本节后面列出。
+
+==============================================================================
+需求：其他应用分享或「用其他应用打开」鼓谱文件时，可以直接选择 RhythmDesk，打开并加入鼓谱（1.72 → 1.73）
+==============================================================================
+
+修改说明：
+  在其他应用（微信、QQ、文件管理、网盘等）里对鼓谱文件点「用其他应用打开」或「分享」时，系统的应用列表里出现 RhythmDesk；
+  选择后鼓谱作为新鼓谱加入本地谱库并打开，一次分享多个文件时全部加入、打开最后一个。
+  · 原有外壳 classes.dex（Main、Chrome 两个类）未改动、未反汇编，逐字节保持 1.72 的内容。新增一个独立的接收界面 org.rhythmdesk.app.Inbox：
+    源码 android/shell/src/org/rhythmdesk/app/Inbox.java（全文见附录 K），tools/build_inbox.py 用 javac（Java 8 字节码，-Xlint:all -Werror）
+    和 D8（r8 8.13.25，--release --min-api 26，以 Android 14 的 android.jar 为库）编译成 classes2.dex（8704 字节，重复编译结果相同）。
+    Android 8.0（API 26，本 App 的 minSdk）起系统原生加载多个 dex，classes2.dex 与 classes.dex 一起加载，不需要 multidex 库。
+  · AndroidManifest.xml 新增 activity .Inbox（tools/android_manifest.py 生成二进制清单，见下面的清单对照）：
+    - VIEW（「用其他应用打开」）：mimeType 为 application/json、text/json、application/octet-stream、text/plain；
+    - SEND（分享一个文件）和 SEND_MULTIPLE（一次分享多个）：application/json、text/json、application/octet-stream。
+      不含 text/plain，否则任何应用分享一段文字时都会出现 RhythmDesk；
+    - 三个 intent-filter 都带 category DEFAULT；exported=true（其他应用才能调用）；透明无标题主题 Theme.Translucent.NoTitleBar；
+      excludeFromRecents、noHistory（接收界面不在最近任务里出现）；configChanges 与 .Main 相同。
+    - .Main（桌面图标入口）不变。
+  · 文件怎样交给编辑器：编辑器的 WebView 在不能修改的 classes.dex 里。同一 App 进程中的 WebView 以相同地址载入页面时共用网页存储
+    （IndexedDB、localStorage），Main 以 https://rhythmdesk.invalid/ 载入编辑器页面。所以 Inbox 在同一地址用一个不显示的 WebView 载入很小的写入页面
+    （Inbox.java 中的 PAGE 常量），由它把文件放进 IndexedDB，编辑器再从那里取：
+    - Inbox 读取 Intent 中的文件：VIEW 的 data，SEND 的 EXTRA_STREAM，SEND_MULTIPLE 的 EXTRA_STREAM 列表，没有时再读 ClipData；
+      SEND 只带文字（EXTRA_TEXT）时把文字当作鼓谱，文件名为 shared.rhythm.json。每个文件经 ContentResolver.openInputStream 读成 Base64，
+      单个上限 32 MB，读不到或超过上限时内容为空；文件名取 OpenableColumns.DISPLAY_NAME，取不到时用路径最后一段。
+    - 写入页面通过 JavaScript 接口 rhythmDeskInbox（count、name、type、data、done）取得文件，逐个写入数据库 rhythmdesk-inbox 的对象仓库 files
+      （自增编号，记录 name、type、data、time），在 BroadcastChannel「rhythmdesk-inbox」上通知，再调用 done()。
+    - Inbox 随后用与桌面图标相同的方式启动 Main（ACTION_MAIN + CATEGORY_LAUNCHER，FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED）：
+      编辑器已在运行时回到前台，没有运行时正常启动；然后关闭自己。15 秒内没有写完也会打开编辑器。没有文件的 Intent 直接打开编辑器。
+  · 页面一侧（安卓专用 android/source/bridge.js，嵌入 APK 页面）：页面加载完成、回到前台（visibilitychange）和收到 BroadcastChannel 通知时，
+    在一个读写事务中取出并删除全部等待的文件；逐个把 Base64 解码为 UTF-8 文字，先关闭已打开的弹窗，再交给 openScoreText()——与「导入」同一个函数：
+    检查是 JSON，readProject() 校验并升级文件格式，作为新鼓谱加入谱库并打开。读不到内容的文件提示 msg.receiveFailed，不是 JSON 或不是鼓谱的文件
+    提示「导入」原有的错误信息，都不加入谱库。同时触发的几次检查合并执行（running／again），每个文件只打开一次。
+  · app.js：把「导入」文件框的 change 处理拆出 openScoreText(text)，导入和接收共用。Win11 与 iPhone 版行为不变（它们没有接收代码）。
+  · i18n.js 新增 msg.receiveFailed（中英文）。
+  · 权限：不需要申请存储权限。发送文件的应用在 Intent 里给 RhythmDesk 临时读取这个文件的权限（FLAG_GRANT_READ_URI_PERMISSION），
+    RhythmDesk 只读这一个文件；提示词中的「申请打开权限」就是这个系统机制，用户在系统的「打开方式／分享」列表里选择 RhythmDesk 即可。
+  · 测试：editor173.e2e.cjs（附录 J）在真实地址 https://rhythmdesk.invalid/ 载入编辑器页面和从 Inbox.java 取出的写入页面，用脚本模拟 Inbox 的
+    JavaScript 接口：编辑器开着时收到（BroadcastChannel，中文标题）、重新载入后仍在谱库；编辑器关闭时存入，打开后两个都加入、打开最后一个；
+    回到前台时检查，并关闭已打开的速度弹窗；读不到内容、非 JSON、非鼓谱的文件只提示不加入；两次同时投递各只打开一次。每个页面还检查「导入」
+    （好文件与坏文件）。Win11 页面和 iPhone 离线单文件只检查导入。
+
+本需求共 4 处代码修改。共用代码的修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）；其中 1 处是安卓专用代码，写入 android/source/ 与安卓页面。
+
+修改 1：source/ui/app.js
+  安卓 assets/index.html：修改前 第 7750–7761 行；修改后 第 7804–7819 行
+【修改前 1.72】第 3360–3371 行
+------------------------------------------------------------------------------
+3360 | el.file.addEventListener('change', async () => {
+3361 |   const file = el.file.files[0];
+3362 |   el.file.value = '';
+3363 |   if (!file) return;
+3364 |   try {
+3365 |     let data;
+3366 |     try { data = JSON.parse(await file.text()); }
+3367 |     catch { throw new Error(t('msg.fileNotJson')); }
+3368 |     const project = readProject(data);
+3369 |     openNewScore(project, t('msg.opened', {title: project.title}));
+3370 |   } catch (error) { notify(error.message); }
+3371 | });
+------------------------------------------------------------------------------
+【修改后 1.73】第 3360–3375 行
+------------------------------------------------------------------------------
+3360 | // 1.73: Import, and on Android the score files other apps share with RhythmDesk (see the Android bridge),
+3361 | // open a file the same way: as a new score in the library.
+3362 | function openScoreText(text) {
+3363 |   let data;
+3364 |   try { data = JSON.parse(text); }
+3365 |   catch { throw new Error(t('msg.fileNotJson')); }
+3366 |   const project = readProject(data);
+3367 |   openNewScore(project, t('msg.opened', {title: project.title}));
+3368 | }
+3369 | el.file.addEventListener('change', async () => {
+3370 |   const file = el.file.files[0];
+3371 |   el.file.value = '';
+3372 |   if (!file) return;
+3373 |   try { openScoreText(await file.text()); }
+3374 |   catch (error) { notify(error.message); }
+3375 | });
+------------------------------------------------------------------------------
+
+修改 2：android/source/bridge.js
+  安卓 assets/index.html：修改前 第 797–801 行；修改后 第 797–853 行
+【修改前 1.72】第 27–31 行
+------------------------------------------------------------------------------
+27 |       notify(t('msg.exportFailed'));
+28 |       finish(false);
+29 |     }
+30 |   };
+31 | })();
+------------------------------------------------------------------------------
+【修改后 1.73】第 27–83 行
+------------------------------------------------------------------------------
+27 |       notify(t('msg.exportFailed'));
+28 |       finish(false);
+29 |     }
+30 |   };
+31 | })();
+32 | // 1.73: score files other apps share with RhythmDesk or open in it ("Share", "Open with"). The shell's Inbox
+33 | // activity stores each file in the IndexedDB database rhythmdesk-inbox of this page's origin, announces it on
+34 | // the BroadcastChannel of that name and brings the editor forward. Each waiting file opens like Import and is
+35 | // then deleted. The page also looks when it loads and whenever it becomes visible, so a file stored while the
+36 | // editor was closed is not missed.
+37 | (() => {
+38 |   const INBOX = 'rhythmdesk-inbox';
+39 |   let running = null, again = false;
+40 |   const take = () => new Promise((resolve, reject) => {
+41 |     const request = indexedDB.open(INBOX, 1);
+42 |     request.onupgradeneeded = () => request.result.createObjectStore('files', {autoIncrement: true});
+43 |     request.onerror = () => reject(request.error);
+44 |     request.onsuccess = () => {
+45 |       const db = request.result, files = [];
+46 |       const tx = db.transaction('files', 'readwrite');
+47 |       tx.objectStore('files').openCursor().onsuccess = event => {
+48 |         const cursor = event.target.result;
+49 |         if (!cursor) return;
+50 |         files.push(cursor.value);
+51 |         cursor.delete();
+52 |         cursor.continue();
+53 |       };
+54 |       tx.oncomplete = () => { db.close(); resolve(files); };
+55 |       tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+56 |     };
+57 |   });
+58 |   const text = data => new TextDecoder().decode(Uint8Array.from(atob(data), char => char.charCodeAt(0)));
+59 |   const open = file => {
+60 |     try {
+61 |       if (typeof file.data !== 'string') throw new Error(t('msg.receiveFailed', {name: file.name || '?'}));
+62 |       const score = text(file.data);
+63 |       document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+64 |       openScoreText(score);
+65 |     } catch (error) { notify(error.message); }
+66 |   };
+67 |   const receive = async () => {
+68 |     if (running) { again = true; return running; }
+69 |     running = (async () => {
+70 |       do {
+71 |         again = false;
+72 |         let files;
+73 |         try { files = await take(); } catch { return; }
+74 |         files.forEach(open);
+75 |       } while (again);
+76 |     })();
+77 |     try { await running; } finally { running = null; }
+78 |   };
+79 |   globalThis.rhythmDeskReceiveFiles = receive;
+80 |   addEventListener('load', receive);
+81 |   document.addEventListener('visibilitychange', () => { if (!document.hidden) receive(); });
+82 |   try { new BroadcastChannel(INBOX).onmessage = receive; } catch { /* the visibility check still finds the files */ }
+83 | })();
+------------------------------------------------------------------------------
+
+修改 3：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1358 行；修改后 第 1410–1411 行
+【修改前 1.72】第 322 行
+------------------------------------------------------------------------------
+322 |     'msg.fileNotJson': '文件无法读取为节奏 JSON。',
+------------------------------------------------------------------------------
+【修改后 1.73】第 322–323 行
+------------------------------------------------------------------------------
+322 |     'msg.fileNotJson': '文件无法读取为节奏 JSON。',
+323 |     'msg.receiveFailed': '无法读取「{name}」：发送它的应用没有允许 RhythmDesk 打开，或文件超过 32 MB。',
+------------------------------------------------------------------------------
+
+修改 4：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1773 行；修改后 第 1826–1827 行
+【修改前 1.72】第 737 行
+------------------------------------------------------------------------------
+737 |     'msg.fileNotJson': 'This file cannot be read as rhythm JSON.',
+------------------------------------------------------------------------------
+【修改后 1.73】第 738–739 行
+------------------------------------------------------------------------------
+738 |     'msg.fileNotJson': 'This file cannot be read as rhythm JSON.',
+739 |     'msg.receiveFailed': 'Could not read “{name}”: the app that sent it did not let RhythmDesk open it, or it is larger than 32 MB.',
+------------------------------------------------------------------------------
+
+==============================================================================
+说明书与关于页同步（1.72 → 1.73）
+==============================================================================
+
+修改说明：
+  安卓说明书「保存鼓谱／下载备份／分享」一条（中英文，android/source/guide-entries.json）补充接收鼓谱的方法；关于页「本版更新」（help.aboutUpdate）
+  改为 1.73 的内容并保留 1.72 的摘要；Readme 首行改为 1.73 并新增「1.73 更新」；说明书与离线包的发布日期改为 2026-12-09。
+
+本需求共 4 处代码修改。共用代码的修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）；其中 2 处是安卓专用代码，写入 android/source/ 与安卓页面。
+
+修改 5：android/source/guide-entries.json
+  安卓 assets/index.html：修改前 第 907 行；修改后 第 959 行
+【修改前 1.72】第 4 行
+------------------------------------------------------------------------------
+4 |  "保存鼓谱／下载备份／分享": "「保存」写入本应用的本地谱库；「下载」生成可重新导入的 .rhythm.json。Android 会打开系统保存窗口，选择位置及文件名后保存；重名处理由系统窗口完成，无需先授权整个文件夹。取消保存不导出文件。支持文件夹选择的 Edge/Chrome 网页版会检查同名文件，可覆盖、保留两个或取消，保留两个自动选用未占用的编号；其他网页环境使用可用的系统保存方式。分享优先使用系统分享面板，不支持时保存文件；会尝试携带编号预设录音，超出采样预算时先请你确认。",
+------------------------------------------------------------------------------
+【修改后 1.73】第 4 行
+------------------------------------------------------------------------------
+4 |  "保存鼓谱／下载备份／分享": "「保存」写入本应用的本地谱库；「下载」生成可重新导入的 .rhythm.json。Android 会打开系统保存窗口，选择位置及文件名后保存；重名处理由系统窗口完成，无需先授权整个文件夹。取消保存不导出文件。支持文件夹选择的 Edge/Chrome 网页版会检查同名文件，可覆盖、保留两个或取消，保留两个自动选用未占用的编号；其他网页环境使用可用的系统保存方式。分享优先使用系统分享面板，不支持时保存文件；会尝试携带编号预设录音，超出采样预算时先请你确认。收到鼓谱文件时（.rhythm.json），在微信、QQ、文件管理等应用里点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱会作为新鼓谱加入本地谱库并打开；一次分享多个文件时全部加入，打开最后一个。文件不是鼓谱时会提示，不会加入谱库。",
+------------------------------------------------------------------------------
+
+修改 6：android/source/guide-entries.json
+  安卓 assets/index.html：修改前 第 1010 行；修改后 第 1062 行
+【修改前 1.72】第 7 行
+------------------------------------------------------------------------------
+7 |  "Save / Download backup / Share": "Save writes to the app’s local library. Download creates a re-importable .rhythm.json file. Android opens the system save window: choose a location and filename, then save. That window handles existing names; no whole-folder grant is required. Cancel leaves no exported file. In the web edition, Edge/Chrome with folder selection can check existing names and offer Overwrite, Keep Both or Cancel; Keep Both chooses an unused numbered name. Other web environments use their available system saving options. Share uses the system share sheet where supported, otherwise it saves a file. It tries to include numbered-preset recordings and asks for confirmation if the sample budget would be exceeded."
+------------------------------------------------------------------------------
+【修改后 1.73】第 7 行
+------------------------------------------------------------------------------
+7 |  "Save / Download backup / Share": "Save writes to the app’s local library. Download creates a re-importable .rhythm.json file. Android opens the system save window: choose a location and filename, then save. That window handles existing names; no whole-folder grant is required. Cancel leaves no exported file. In the web edition, Edge/Chrome with folder selection can check existing names and offer Overwrite, Keep Both or Cancel; Keep Both chooses an unused numbered name. Other web environments use their available system saving options. Share uses the system share sheet where supported, otherwise it saves a file. It tries to include numbered-preset recordings and asks for confirmation if the sample budget would be exceeded. To open a .rhythm.json score you received, choose Open with or Share in the app that has it (a chat app or file manager, for example) and pick RhythmDesk: the score joins the local library as a new score and opens. Several shared files are all added and the last one opens. A file that is not a score is reported and not added."
+------------------------------------------------------------------------------
+
+修改 7：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1068 行；修改后 第 1120 行
+【修改前 1.72】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：在手机或平板上点速度弹窗的 BPM 数字输入时，弹窗自动移到屏幕上方，不再被输入键盘遮住。上一版（1.71）：手动调整的小节、轨道或横线组速度锁定与整谱的比例；新增「小数点后三位」精调；新增 8/8、12/8 拍号。',
+------------------------------------------------------------------------------
+【修改后 1.73】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：Android 版可以从其他应用直接打开鼓谱文件：在「用其他应用打开」或「分享」中选择 RhythmDesk，鼓谱即加入本地谱库并打开。上一版（1.72）：在手机或平板上点速度弹窗的 BPM 数字输入时，弹窗自动移到屏幕上方，不被输入键盘遮住。',
+------------------------------------------------------------------------------
+
+修改 8：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1490 行；修改后 第 1543 行
+【修改前 1.72】第 454 行
+------------------------------------------------------------------------------
+454 |     'help.aboutUpdate': 'This release moves a tempo dialog to the top of the screen when you touch its BPM number on a phone or tablet, so the on-screen keyboard no longer covers it. 1.71 locked the ratio of a tempo you adjust to the score tempo, added the Thousandths row, and added the 8/8 and 12/8 meters.',
+------------------------------------------------------------------------------
+【修改后 1.73】第 455 行
+------------------------------------------------------------------------------
+455 |     'help.aboutUpdate': 'In this release the Android app opens score files from other apps: choose RhythmDesk under Open with or Share, and the score joins your local library and opens. 1.72 moved a tempo dialog to the top of the screen when you touch its BPM number on a phone or tablet, so the on-screen keyboard no longer covers it.',
+------------------------------------------------------------------------------
+
+==============================================================================
+版本号、说明文件、测试与其他文件（1.72 → 1.73）
+==============================================================================
+以下改动不属于上面的功能修改清单，按文件逐段列出修改前／修改后。
+
+■ source/ui/app.js：版本号与日期（功能修改之外的差异）
+
+app.js
+【修改前 1.72】第 1177 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1177 |     version: '1.72', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+【修改后 1.73】第 1177 行
+------------------------------------------------------------------------------
+1177 |     version: '1.73', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+
+app.js
+【修改前 1.72】第 1183 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.72.json')]);
+------------------------------------------------------------------------------
+【修改后 1.73】第 1183 行
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.73.json')]);
+------------------------------------------------------------------------------
+
+■ source/ui/index.html：版本号与日期（功能修改之外的差异）
+
+index.html
+【修改前 1.72】第 33 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.72 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.73】第 33 行
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.73 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.html：版本号与日期（功能修改之外的差异）
+
+help/guide.html
+【修改前 1.72】第 16 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.72 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.73】第 16 行
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.73 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+help/guide.html
+【修改前 1.72】第 120 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.72 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.73】第 120 行
+------------------------------------------------------------------------------
+120 |     <p><span data-i18n="browse.release">版本</span> 1.73 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.en.html：版本号与日期（功能修改之外的差异）
+
+help/guide.en.html
+【修改前 1.72】第 6 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.72 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.73】第 6 行
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.73 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+■ Readme.txt
+
+Readme.txt
+【修改前 1.72】第 1 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.72 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.73】第 1–2 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.73 · 鼓谱工作台 · Windows 11 x64
+2 | 1.73 更新：Android 版可以从其他应用直接打开鼓谱：在微信、QQ、文件管理等应用里对 .rhythm.json 文件点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱即作为新鼓谱加入本地谱库并打开（一次分享多个文件时全部加入）。Windows 11 与 iPhone 版功能不变，导入代码与 Android 版共用。
+------------------------------------------------------------------------------
+
+■ source/Readme-Win11.txt
+
+Readme-Win11.txt
+【修改前 1.72】第 1 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.72 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.73】第 1–2 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.73 · 鼓谱工作台 · Windows 11 x64
+2 | 1.73 更新：Android 版可以从其他应用直接打开鼓谱：在微信、QQ、文件管理等应用里对 .rhythm.json 文件点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱即作为新鼓谱加入本地谱库并打开（一次分享多个文件时全部加入）。Windows 11 与 iPhone 版功能不变，导入代码与 Android 版共用。
+------------------------------------------------------------------------------
+
+■ source/build_web.py
+
+build_web.py
+【修改前 1.72】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.72'
+------------------------------------------------------------------------------
+【修改后 1.73】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.73'
+------------------------------------------------------------------------------
+
+■ source/tests/interaction173.cjs（由 interaction172.cjs 改名）
+
+interaction173.cjs
+【修改前 1.72】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.72');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+【修改后 1.73】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.73');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+
+■ source/tests/offline173.cjs（由 offline172.cjs 改名）
+
+offline173.cjs
+【修改前 1.72】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.72',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.72 integrity check.');
+------------------------------------------------------------------------------
+【修改后 1.73】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.73',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.73 integrity check.');
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/sw.js
+
+sw.js
+【修改前 1.72】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.72', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+【修改后 1.73】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.73', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/install.html
+
+install.html
+【修改前 1.72】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.72 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.72 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+【修改后 1.73】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.73 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.73 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.72】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.72 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.72 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+【修改后 1.73】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.73 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.73 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.72】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.72' && result.ready === true;
+------------------------------------------------------------------------------
+【修改后 1.73】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.73' && result.ready === true;
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/local-fallback.html
+
+local-fallback.html
+【修改前 1.72】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.72 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.72 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.72 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+【修改后 1.73】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.73 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.73 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.73 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/Readme.txt
+
+Readme.txt
+【修改前 1.72】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.72 · iPhone 离线版
+------------------------------------------------------------------------------
+【修改后 1.73】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.73 · iPhone 离线版
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.72】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.72 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.73】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.73 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.72】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.72 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.73】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.73 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.72】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.72 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+【修改后 1.73】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.73 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+
+■ tools/repack_apk.py
+
+repack_apk.py
+【修改前 1.72】第 3 行
+------------------------------------------------------------------------------
+3 | Usage: python3 repack_apk.py OLD.apk NEW_INDEX_HTML OUT_UNSIGNED.apk NEW_VERSION
+------------------------------------------------------------------------------
+【修改后 1.73】第 3 行
+------------------------------------------------------------------------------
+3 | Usage: python3 repack_apk.py OLD.apk NEW_INDEX_HTML OUT_UNSIGNED.apk NEW_VERSION [--manifest FILE] [--add NAME=FILE ...]
+------------------------------------------------------------------------------
+
+repack_apk.py
+【修改前 1.72】（第 8 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.73】第 9–12 行
+------------------------------------------------------------------------------
+ 9 | 
+10 | 1.73: --manifest FILE uses a complete binary manifest instead (written by android_manifest.py; it must
+11 | carry NEW_VERSION), and --add NAME=FILE adds an entry, compressed, after classes.dex (classes2.dex) or
+12 | replaces the entry of that name.
+------------------------------------------------------------------------------
+
+repack_apk.py
+【修改前 1.72】第 18 行
+------------------------------------------------------------------------------
+18 | old_apk, page, out, version = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
+------------------------------------------------------------------------------
+【修改后 1.73】第 22–33 行
+------------------------------------------------------------------------------
+22 | args = sys.argv[1:]
+23 | manifest_file, added = None, {}
+24 | while '--manifest' in args:
+25 |     at = args.index('--manifest')
+26 |     manifest_file = Path(args[at + 1])
+27 |     del args[at:at + 2]
+28 | while '--add' in args:
+29 |     at = args.index('--add')
+30 |     name, _, file = args[at + 1].partition('=')
+31 |     added[name] = Path(file).read_bytes()
+32 |     del args[at:at + 2]
+33 | old_apk, page, out, version = Path(args[0]), Path(args[1]), Path(args[2]), args[3]
+------------------------------------------------------------------------------
+
+repack_apk.py
+【修改前 1.72】（第 38 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.73】第 54–55 行
+------------------------------------------------------------------------------
+54 | if manifest_file:
+55 |     manifest = bytearray(manifest_file.read_bytes())
+------------------------------------------------------------------------------
+
+repack_apk.py
+【修改前 1.72】（第 41 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.73】第 59 行
+------------------------------------------------------------------------------
+59 | assert check['package'][1] == 'org.rhythmdesk.app', check
+------------------------------------------------------------------------------
+
+repack_apk.py
+【修改前 1.72】（第 43 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.73】第 62–74 行
+------------------------------------------------------------------------------
+62 | replacements.update({name: data for name, data in added.items() if name in source.namelist()})
+63 | entries = list(source.infolist())
+64 | new_names = [name for name in added if name not in source.namelist()]
+65 | if new_names:
+66 |     after = next((i + 1 for i, info in enumerate(entries) if info.filename == 'classes.dex'), len(entries))
+67 |     template = entries[after - 1] if after else entries[0]
+68 |     for offset, name in enumerate(new_names):
+69 |         info = zipfile.ZipInfo(name, template.date_time)
+70 |         info.compress_type = zipfile.ZIP_DEFLATED
+71 |         info.create_system = template.create_system
+72 |         info.external_attr = template.external_attr
+73 |         entries.insert(after + offset, info)
+74 |         replacements[name] = added[name]
+------------------------------------------------------------------------------
+
+repack_apk.py
+【修改前 1.72】第 45 行
+------------------------------------------------------------------------------
+45 |     for info in source.infolist():
+------------------------------------------------------------------------------
+【修改后 1.73】第 76 行
+------------------------------------------------------------------------------
+76 |     for info in entries:
+------------------------------------------------------------------------------
+
+repack_apk.py
+【修改前 1.72】（第 66 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.73】第 98–99 行
+------------------------------------------------------------------------------
+98 |     for name, data in added.items():
+99 |         assert result.read(name) == data, name
+------------------------------------------------------------------------------
+
+repack_apk.py
+【修改前 1.72】第 68 行
+------------------------------------------------------------------------------
+68 |       f'versionName {old_name} -> {version}')
+------------------------------------------------------------------------------
+【修改后 1.73】第 101–102 行
+------------------------------------------------------------------------------
+101 |       f'versionName {old_name} -> {version}' + (f', manifest from {manifest_file.name}' if manifest_file else '')
+102 |       + (f', added {", ".join(added)}' if added else ''))
+------------------------------------------------------------------------------
+
+■ android/source/app.js：版本号（功能修改之外的差异）
+
+app.js
+【修改前 1.72】第 1176–1177 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1176 |   const data={version:'1.72',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1177 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.72.json');
+------------------------------------------------------------------------------
+【修改后 1.73】第 1176–1177 行
+------------------------------------------------------------------------------
+1176 |   const data={version:'1.73',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1177 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.73.json');
+------------------------------------------------------------------------------
+
+■ 安卓 assets/index.html：版本号与日期（功能修改之外的差异）
+
+assets/index.html
+【修改前 1.72】第 458 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.72 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.73】第 458 行
+------------------------------------------------------------------------------
+458 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.73 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.72】第 871 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+871 |       <p><small>适用版本 1.72 · 更新于 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.73】第 871 行
+------------------------------------------------------------------------------
+871 |       <p><small>适用版本 1.73 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.72】第 972 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+972 |       <p><small>For version 1.72 · Updated 2026-12-04</small></p>
+------------------------------------------------------------------------------
+【修改后 1.73】第 972 行
+------------------------------------------------------------------------------
+972 |       <p><small>For version 1.73 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.72】第 1077 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1077 |     <p><span data-i18n="browse.release">版本</span> 1.72 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-04">2026-12-04</time></p>
+------------------------------------------------------------------------------
+【修改后 1.73】第 1077 行
+------------------------------------------------------------------------------
+1077 |     <p><span data-i18n="browse.release">版本</span> 1.73 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.72】第 5549–5550 行（1.73 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+5549 |   const data={version:'1.72',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5550 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.72.json');
+------------------------------------------------------------------------------
+【修改后 1.73】第 5549–5550 行
+------------------------------------------------------------------------------
+5549 |   const data={version:'1.73',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5550 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.73.json');
+------------------------------------------------------------------------------
+
+■ 安卓 AndroidManifest.xml（二进制 Android XML；下面是解码后的文字形式，属性按文件中的顺序）
+
+AndroidManifest.xml
+【修改前 1.72】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="172" android:versionName="1.72">
+------------------------------------------------------------------------------
+【修改后 1.73】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="173" android:versionName="1.73">
+------------------------------------------------------------------------------
+
+AndroidManifest.xml
+【修改前 1.72】（第 9 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.73】第 10–33 行
+------------------------------------------------------------------------------
+10 |     <activity android:theme="@android:style/Theme.Translucent.NoTitleBar" android:name=".Inbox" android:exported="true" android:excludeFromRecents="true" android:configChanges="0x4a0" android:noHistory="true">
+11 |       <intent-filter>
+12 |         <action android:name="android.intent.action.VIEW" />
+13 |         <category android:name="android.intent.category.DEFAULT" />
+14 |         <data android:mimeType="application/json" />
+15 |         <data android:mimeType="text/json" />
+16 |         <data android:mimeType="application/octet-stream" />
+17 |         <data android:mimeType="text/plain" />
+18 |       </intent-filter>
+19 |       <intent-filter>
+20 |         <action android:name="android.intent.action.SEND" />
+21 |         <category android:name="android.intent.category.DEFAULT" />
+22 |         <data android:mimeType="application/json" />
+23 |         <data android:mimeType="text/json" />
+24 |         <data android:mimeType="application/octet-stream" />
+25 |       </intent-filter>
+26 |       <intent-filter>
+27 |         <action android:name="android.intent.action.SEND_MULTIPLE" />
+28 |         <category android:name="android.intent.category.DEFAULT" />
+29 |         <data android:mimeType="application/json" />
+30 |         <data android:mimeType="text/json" />
+31 |         <data android:mimeType="application/octet-stream" />
+32 |       </intent-filter>
+33 |     </activity>
+------------------------------------------------------------------------------
+
+【1.73 清单全文（解码）】
+------------------------------------------------------------------------------
+ 1 | <manifest package="org.rhythmdesk.app" android:versionCode="173" android:versionName="1.73">
+ 2 |   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+ 3 |   <application android:label="RhythmDesk" android:icon="@0x7f010000（App 图标，resources.arsc 中，未改）">
+ 4 |     <activity android:name=".Main" android:exported="true" android:configChanges="0x4a0">
+ 5 |       <intent-filter>
+ 6 |         <action android:name="android.intent.action.MAIN" />
+ 7 |         <category android:name="android.intent.category.LAUNCHER" />
+ 8 |       </intent-filter>
+ 9 |     </activity>
+10 |     <activity android:theme="@android:style/Theme.Translucent.NoTitleBar" android:name=".Inbox" android:exported="true" android:excludeFromRecents="true" android:configChanges="0x4a0" android:noHistory="true">
+11 |       <intent-filter>
+12 |         <action android:name="android.intent.action.VIEW" />
+13 |         <category android:name="android.intent.category.DEFAULT" />
+14 |         <data android:mimeType="application/json" />
+15 |         <data android:mimeType="text/json" />
+16 |         <data android:mimeType="application/octet-stream" />
+17 |         <data android:mimeType="text/plain" />
+18 |       </intent-filter>
+19 |       <intent-filter>
+20 |         <action android:name="android.intent.action.SEND" />
+21 |         <category android:name="android.intent.category.DEFAULT" />
+22 |         <data android:mimeType="application/json" />
+23 |         <data android:mimeType="text/json" />
+24 |         <data android:mimeType="application/octet-stream" />
+25 |       </intent-filter>
+26 |       <intent-filter>
+27 |         <action android:name="android.intent.action.SEND_MULTIPLE" />
+28 |         <category android:name="android.intent.category.DEFAULT" />
+29 |         <data android:mimeType="application/json" />
+30 |         <data android:mimeType="text/json" />
+31 |         <data android:mimeType="application/octet-stream" />
+32 |       </intent-filter>
+33 |     </activity>
+34 |   </application>
+35 | </manifest>
+------------------------------------------------------------------------------
+
+■ 安卓 APK 的条目
+------------------------------------------------------------------------------
+修改前 1.72：20 个条目。
+修改后 1.73：21 个条目。AndroidManifest.xml、assets/index.html 内容改变；新增 classes2.dex（8704 字节，压缩存放，紧接 classes.dex 之后）；
+             其余 18 个条目（含 classes.dex、resources.arsc、图标、音色）与 1.72 逐字节相同。签名证书不变（SHA-256 7E:CB:F5:86…A4:B7:4F）。
+------------------------------------------------------------------------------
+
+■ 新增文件（修改前不存在）
+  android/shell/src/org/rhythmdesk/app/Inbox.java  —— 接收界面（Java 源码），全文见附录 K。
+  tools/android_manifest.py  —— 生成二进制 AndroidManifest.xml（含 1.72 清单的逐字节核对），全文见附录 L。
+  tools/build_inbox.py  —— 把 android/shell/src 编译成 classes2.dex，全文见附录 M。
+  RhythmDesk-Win11/source/tests/editor173.e2e.cjs  —— 1.73 的 Playwright 测试，全文见附录 J。
+  tools/patch173.py。
+  playback172.cjs、tempo172.cjs 改名为 playback173.cjs、tempo173.cjs，内容未变（因此上面没有列出）。
+  android/source/bridge.js、guide-entries.json 的改动就是上面的修改清单，没有其他差异。
+
+■ 本轮开发中的注意点
+  · 为什么新增界面而不改 Main：classes.dex 没有源码，本轮也没有反汇编它；新增一个独立 activity 不影响原有的启动、保存、分享代码，
+    Main 的字节码与 1.72 完全相同。
+  · 两个 WebView 共用网页存储是这个方案的前提：同一 App 进程、同一地址 https://rhythmdesk.invalid/。Main 的载入地址是从 classes.dex 的字符串常量读到的
+    （本轮未核对它的调用方式）。真机上若选择 RhythmDesk 后编辑器打开了却没有出现鼓谱，先检查这一点。以后若能修改外壳，更直接的做法是在 Main 里
+    处理 Intent，再通过 JavaScript 接口把文件交给页面；页面一侧的 globalThis.rhythmDeskReceiveFiles() 与 openScoreText() 可以直接复用。
+  · 清单编码器先逐字节重建 1.72 的清单（证明写法与原清单一致），再加入 .Inbox；每个元素的属性按资源 ID 排序（Android 要求）。
+    本轮没有用 aapt2 等官方工具检查新清单，也没有在真机或模拟器上安装；APK 签名与内容由 verify_v2.py 校验通过。
+  · MIME 类型：各应用给 .rhythm.json 标的类型不同（application/json、application/octet-stream，部分文件管理用 text/plain）。
+    若某个应用的列表里没有 RhythmDesk，可在清单中加入该应用使用的类型（不建议加 */*：RhythmDesk 会出现在所有文件的打开列表里）。
+  · 文件名可能被发送的应用改掉（例如去掉 .rhythm.json），页面按内容判断是不是鼓谱，不看文件名和类型。
+  · Inbox 的 WebView 只载入 Inbox.java 内置的写入页面，不载入网络内容；JavaScript 接口只提供收到的文件，不提供其他功能。
+
+==============================================================================
+十六、后续开发建议
 ==============================================================================
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
   · 安卓专用代码在 android/source/（app.js、说明书条目、保存桥接）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理；
     改动安卓 app.js 时同步更新 android/source/app.js。
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
+  · 1.73 需在安卓真机上验收：覆盖安装 1.72 后桌面图标照常打开；在微信、QQ、文件管理中对 .rhythm.json 文件「用其他应用打开」和「分享」各试一次，
+    编辑器开着和关着两种情况都试；一次分享多个文件；分享不是鼓谱的文件应只提示。列表里没有 RhythmDesk 时检查该应用给文件标的 MIME 类型；
+    选择后编辑器打开但没有鼓谱时，检查两个 WebView 是否共用存储（见第十五节注意点）。
   · 1.72 需在安卓真机上验收：竖屏和横屏各点一次速度弹窗的 BPM 输入框，确认弹窗在键盘上方；键盘特别高（大字号键盘、平板悬浮键盘）时，
     如仍有遮挡，可调大 tempo-editor.js 中 KEYBOARD_SHARE 的估计比例。
   · 1.71 需人工验收：精调按钮按住连续调整的手感、320 px 宽手机上拍号按钮（约 8.5 px 字号）是否清楚好按、比例锁定在实际使用中的表现。
@@ -11639,4 +12437,616 @@ assets/index.html
 181 |   } finally { await browser.close(); }
 182 |   console.log('PASS 1.72 editor checks on ' + pages.length + ' page(s).');
 183 | })().catch(error => { console.error(error); process.exitCode = 1; });
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 J：新增测试 editor173.e2e.cjs（1.73）
+==============================================================================
+文件：RhythmDesk-Win11/source/tests/editor173.e2e.cjs
+------------------------------------------------------------------------------
+  1 | // 1.73 checks in a real Chromium page (Playwright): score files other apps share with the Android app.
+  2 | // The Android page is served at its real origin (https://rhythmdesk.invalid/), and the writer page of the
+  3 | // shell's Inbox activity, read from Inbox.java, runs against it with the same bridge methods the activity
+  4 | // provides. Checked: a file arriving while the editor runs (BroadcastChannel), files stored while it was closed
+  5 | // (load), a file found when the page becomes visible, several files at once, unreadable / non-JSON / non-score
+  6 | // files (reported, not added), an open dialog, a Chinese title, and that each file is opened once and removed.
+  7 | // Every page: Import still opens a score file and reports a non-JSON one.
+  8 | // Run:
+  9 | //   node editor173.e2e.cjs --inbox ../../../android/shell/src/org/rhythmdesk/app/Inbox.java \
+ 10 | //        ../../RhythmDesk.html ../../../android/index.html
+ 11 | const assert = require('node:assert/strict');
+ 12 | const fs = require('node:fs');
+ 13 | const os = require('node:os');
+ 14 | const path = require('node:path');
+ 15 | const {chromium} = require('playwright');
+ 16 | 
+ 17 | const ORIGIN = 'https://rhythmdesk.invalid/';
+ 18 | 
+ 19 | // The writer page is a Java string constant made of "..." pieces joined with +.
+ 20 | function writerPage(javaFile) {
+ 21 |   const java = fs.readFileSync(javaFile, 'utf8');
+ 22 |   const constant = java.match(/static final String PAGE = ([\s\S]*?);\n/);
+ 23 |   assert(constant, 'PAGE constant in Inbox.java');
+ 24 |   const pieces = [...constant[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(match => match[1]);
+ 25 |   const html = pieces.join('').replace(/\\(.)/g, (_, char) => ({n: '\n', t: '\t', '"': '"', '\\': '\\', "'": "'"})[char]);
+ 26 |   assert(html.includes("indexedDB.open('rhythmdesk-inbox', 1)"), 'writer page opens the inbox');
+ 27 |   assert(ORIGIN === java.match(/ORIGIN = "([^"]+)"/)[1], 'Inbox.java stores under the page origin');
+ 28 |   return html;
+ 29 | }
+ 30 | 
+ 31 | const b64 = text => Buffer.from(text, 'utf8').toString('base64');
+ 32 | 
+ 33 | async function androidChecks(browser, file, writer) {
+ 34 |   const page = fs.readFileSync(file, 'utf8');
+ 35 |   const context = await browser.newContext({viewport: {width: 412, height: 860}, hasTouch: true, isMobile: true, locale: 'zh-CN'});
+ 36 |   await context.route('**/*', route => {
+ 37 |     const url = route.request().url();
+ 38 |     if (url === ORIGIN + 'writer') return route.fulfill({contentType: 'text/html; charset=utf-8', body: writer});
+ 39 |     if (url === ORIGIN) return route.fulfill({contentType: 'text/html; charset=utf-8', body: page});
+ 40 |     return route.abort();
+ 41 |   });
+ 42 |   const errors = [];
+ 43 |   const openEditor = async () => {
+ 44 |     const editor = await context.newPage();
+ 45 |     editor.on('pageerror', error => errors.push(error.message));
+ 46 |     await editor.goto(ORIGIN);
+ 47 |     // Not visible: a waiting file opens in the editor as soon as the page has loaded.
+ 48 |     await editor.waitForSelector('#rhythmGrid', {state: 'attached'});
+ 49 |     await editor.waitForLoadState('load');
+ 50 |     return editor;
+ 51 |   };
+ 52 |   // What the Inbox activity does: the writer page with the activity's bridge (count, name, type, data, done).
+ 53 |   const deliver = async files => {
+ 54 |     const tab = await context.newPage();
+ 55 |     tab.on('pageerror', error => errors.push(error.message));
+ 56 |     await tab.addInitScript(files => {
+ 57 |       window.rhythmDeskInbox = {
+ 58 |         count: () => files.length, name: i => files[i].name, type: i => files[i].type, data: i => files[i].data,
+ 59 |         done: stored => { window.stored = stored; }
+ 60 |       };
+ 61 |     }, files);
+ 62 |     await tab.goto(ORIGIN + 'writer');
+ 63 |     await tab.waitForFunction(() => window.stored !== undefined);
+ 64 |     assert.equal(await tab.evaluate(() => window.stored), true, 'the writer page stored the files');
+ 65 |     await tab.close();
+ 66 |   };
+ 67 |   const inboxSize = editor => editor.evaluate(() => new Promise(resolve => {
+ 68 |     const request = indexedDB.open('rhythmdesk-inbox', 1);
+ 69 |     request.onupgradeneeded = () => request.result.createObjectStore('files', {autoIncrement: true});
+ 70 |     request.onsuccess = () => {
+ 71 |       const db = request.result, count = db.transaction('files').objectStore('files').count();
+ 72 |       count.onsuccess = () => { db.close(); resolve(count.result); };
+ 73 |     };
+ 74 |   }));
+ 75 |   const library = editor => editor.evaluate(() => [...documents.values()].map(item => (item.draft ?? item.saved).title).sort());
+ 76 |   const state = editor => editor.evaluate(() => ({title: doc.title, editing: el.rhythmBrowser.hidden, status: el.status.hidden ? '' : el.status.textContent}));
+ 77 | 
+ 78 |   // A score from the page itself, with a Chinese title.
+ 79 |   let editor = await openEditor();
+ 80 |   const score = title => editor.evaluate(title => { const s = demoProject(); s.title = title; return JSON.stringify(s, null, 2); }, title);
+ 81 |   const first = await score('分享的鼓谱 ✓');
+ 82 |   assert.equal(await editor.evaluate(() => typeof rhythmDeskReceiveFiles), 'function');
+ 83 |   const before = await library(editor);
+ 84 | 
+ 85 |   // 1. Editor running: the broadcast opens the file at once.
+ 86 |   await deliver([{name: '分享的鼓谱 ✓.rhythm.json', type: 'application/json', data: b64(first)}]);
+ 87 |   await editor.waitForFunction(() => doc.title === '分享的鼓谱 ✓');
+ 88 |   let now = await state(editor);
+ 89 |   assert(now.editing, 'the received score is open in the editor');
+ 90 |   assert.equal(now.status, '已打开《分享的鼓谱 ✓》。');
+ 91 |   assert.deepEqual(await library(editor), [...before, '分享的鼓谱 ✓'].sort(), 'added to the library once');
+ 92 |   assert.equal(await inboxSize(editor), 0, 'the inbox is emptied');
+ 93 |   // Stored in localStorage like any new score: still there after a reload.
+ 94 |   await editor.reload();
+ 95 |   await editor.waitForSelector('#rhythmGrid');
+ 96 |   assert((await library(editor)).includes('分享的鼓谱 ✓'), 'kept after a reload');
+ 97 | 
+ 98 |   // 2. Editor closed: files stored meanwhile open when it starts; several at once are all added, the last one opens.
+ 99 |   const second = await score('第二个'), third = await score('Third');
+100 |   await editor.close();
+101 |   await deliver([{name: 'a.rhythm.json', type: 'application/json', data: b64(second)},
+102 |                  {name: 'b.rhythm.json', type: 'application/octet-stream', data: b64(third)}]);
+103 |   editor = await openEditor();
+104 |   await editor.waitForFunction(() => doc.title === 'Third');
+105 |   const titles = await library(editor);
+106 |   assert.equal(titles.filter(title => title === '第二个').length, 1);
+107 |   assert.equal(titles.filter(title => title === 'Third').length, 1);
+108 |   assert.equal(await inboxSize(editor), 0);
+109 | 
+110 |   // 3. A file found when the page becomes visible (no broadcast), with a dialog open: the dialog closes.
+111 |   const fourth = await score('Visible');
+112 |   await editor.evaluate(() => openTempoEditor());
+113 |   assert.equal(await editor.locator('dialog.tempo-editor').count(), 1);
+114 |   await editor.evaluate(async data => {
+115 |     await new Promise(resolve => {
+116 |       const request = indexedDB.open('rhythmdesk-inbox', 1);
+117 |       request.onsuccess = () => {
+118 |         const db = request.result, tx = db.transaction('files', 'readwrite');
+119 |         tx.objectStore('files').add({name: 'v.rhythm.json', type: '', data, time: Date.now()});
+120 |         tx.oncomplete = () => { db.close(); resolve(); };
+121 |       };
+122 |     });
+123 |     document.dispatchEvent(new Event('visibilitychange'));
+124 |   }, b64(fourth));
+125 |   await editor.waitForFunction(() => doc.title === 'Visible');
+126 |   assert.equal(await editor.locator('dialog.tempo-editor').count(), 0, 'the open dialog was closed');
+127 | 
+128 |   // 4. Files that are not scores: reported, not added, removed from the inbox.
+129 |   const count = (await library(editor)).length;
+130 |   const cases = [
+131 |     [{name: '照片.jpg', type: 'image/jpeg', data: null}, '无法读取「照片.jpg」：发送它的应用没有允许 RhythmDesk 打开，或文件超过 32 MB。'],
+132 |     [{name: 'note.txt', type: 'text/plain', data: b64('hello')}, '文件无法读取为节奏 JSON。'],
+133 |     [{name: 'other.json', type: 'application/json', data: b64('{"a": 1}')}, null]];
+134 |   for (const [item, message] of cases) {
+135 |     await editor.evaluate(() => { el.status.hidden = true; });
+136 |     await deliver([item]);
+137 |     await editor.waitForFunction(() => !el.status.hidden);
+138 |     now = await state(editor);
+139 |     if (message) assert.equal(now.status, message, item.name);
+140 |     else assert(now.status && !now.status.startsWith('已打开'), `${item.name}: ${now.status}`);
+141 |     assert.equal(now.title, 'Visible', `${item.name}: the open score stays`);
+142 |   }
+143 |   assert.equal((await library(editor)).length, count, 'nothing added');
+144 |   assert.equal(await inboxSize(editor), 0);
+145 | 
+146 |   // 5. Two deliveries back to back: each file opens exactly once.
+147 |   const fifth = await score('Fifth'), sixth = await score('Sixth');
+148 |   await Promise.all([deliver([{name: '5.rhythm.json', type: 'application/json', data: b64(fifth)}]),
+149 |                      deliver([{name: '6.rhythm.json', type: 'application/json', data: b64(sixth)}])]);
+150 |   await editor.waitForFunction(() => ['Fifth', 'Sixth'].every(title => [...documents.values()].some(item => (item.draft ?? item.saved).title === title)));
+151 |   await editor.waitForTimeout(300);
+152 |   const after = await library(editor);
+153 |   assert.equal(after.filter(title => title === 'Fifth').length, 1);
+154 |   assert.equal(after.filter(title => title === 'Sixth').length, 1);
+155 |   assert.equal(await inboxSize(editor), 0);
+156 |   assert.deepEqual(errors, [], 'no page errors');
+157 |   await context.close();
+158 | }
+159 | 
+160 | // Every page: Import opens a score file through the same code, and reports a file that is not JSON.
+161 | async function importChecks(browser, file) {
+162 |   const context = await browser.newContext({locale: 'zh-CN'});
+163 |   const page = await context.newPage();
+164 |   const errors = [];
+165 |   page.on('pageerror', error => errors.push(error.message));
+166 |   await page.goto('file://' + path.resolve(file));
+167 |   await page.waitForSelector('#rhythmGrid');
+168 |   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rhythmdesk-import-'));
+169 |   const good = path.join(dir, 'import.rhythm.json'), bad = path.join(dir, 'bad.rhythm.json');
+170 |   fs.writeFileSync(good, await page.evaluate(() => { const s = demoProject(); s.title = '导入的鼓谱'; return JSON.stringify(s); }));
+171 |   fs.writeFileSync(bad, 'not json');
+172 |   await page.setInputFiles('#file', good);
+173 |   await page.waitForFunction(() => doc?.title === '导入的鼓谱');
+174 |   assert.equal(await page.evaluate(() => el.status.textContent), '已打开《导入的鼓谱》。');
+175 |   await page.setInputFiles('#file', bad);
+176 |   await page.waitForFunction(() => el.status.textContent === '文件无法读取为节奏 JSON。');
+177 |   assert.equal(await page.evaluate(() => doc.title), '导入的鼓谱', 'a bad file changes nothing');
+178 |   fs.rmSync(dir, {recursive: true, force: true});
+179 |   assert.deepEqual(errors, []);
+180 |   await context.close();
+181 | }
+182 | 
+183 | (async () => {
+184 |   const args = process.argv.slice(2);
+185 |   const at = args.indexOf('--inbox');
+186 |   const java = at >= 0 ? args.splice(at, 2)[1] : null;
+187 |   if (!args.length) throw new Error('usage: node editor173.e2e.cjs [--inbox Inbox.java] PAGE.html …');
+188 |   const writer = java ? writerPage(java) : null;
+189 |   const browser = await chromium.launch();
+190 |   try {
+191 |     for (const file of args) {
+192 |       await importChecks(browser, file);
+193 |       const android = fs.readFileSync(file, 'utf8').includes("const INBOX = 'rhythmdesk-inbox'");
+194 |       if (android) {
+195 |         assert(writer, 'an Android page needs --inbox Inbox.java');
+196 |         await androidChecks(browser, file, writer);
+197 |       }
+198 |       console.log(`  PASS import${android ? ' and files shared from other apps' : ''}: ${path.resolve(file)}`);
+199 |     }
+200 |   } finally { await browser.close(); }
+201 |   console.log('PASS 1.73 checks on ' + args.length + ' page(s).');
+202 | })().catch(error => { console.error(error); process.exitCode = 1; });
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 K：新增接收界面 Inbox.java（1.73）
+==============================================================================
+文件：android/shell/src/org/rhythmdesk/app/Inbox.java
+------------------------------------------------------------------------------
+  1 | package org.rhythmdesk.app;
+  2 | 
+  3 | import android.app.Activity;
+  4 | import android.content.ClipData;
+  5 | import android.content.Intent;
+  6 | import android.database.Cursor;
+  7 | import android.graphics.Color;
+  8 | import android.net.Uri;
+  9 | import android.os.Bundle;
+ 10 | import android.os.Handler;
+ 11 | import android.os.Looper;
+ 12 | import android.provider.OpenableColumns;
+ 13 | import android.util.Base64;
+ 14 | import android.webkit.JavascriptInterface;
+ 15 | import android.webkit.WebSettings;
+ 16 | import android.webkit.WebView;
+ 17 | 
+ 18 | import java.io.ByteArrayOutputStream;
+ 19 | import java.io.IOException;
+ 20 | import java.io.InputStream;
+ 21 | import java.nio.charset.StandardCharsets;
+ 22 | import java.util.ArrayList;
+ 23 | import java.util.LinkedHashSet;
+ 24 | import java.util.List;
+ 25 | import java.util.Set;
+ 26 | 
+ 27 | /**
+ 28 |  * 1.73: receives score files that other apps share with RhythmDesk ("Share") or open in it ("Open with").
+ 29 |  *
+ 30 |  * The editor activity (Main) is not changed. This activity reads each file the other app grants it,
+ 31 |  * hands the files to the editor page through a small IndexedDB database ("rhythmdesk-inbox") of the page's
+ 32 |  * own origin, announces them on a BroadcastChannel of the same name, and brings the editor forward the way
+ 33 |  * the launcher icon does. The page opens every waiting file like Import and then deletes it. A file that
+ 34 |  * cannot be read is passed on without data, so the page can say so in the user's language.
+ 35 |  */
+ 36 | public final class Inbox extends Activity {
+ 37 |     static final String ORIGIN = "https://rhythmdesk.invalid/";   // the editor page's base URL (see Main)
+ 38 |     static final long MAX_BYTES = 32L * 1024 * 1024;              // larger files are not scores
+ 39 |     static final long STORE_TIMEOUT_MS = 15000;
+ 40 | 
+ 41 |     /** The writer page: copies the files from the bridge into the inbox database, then reports back. */
+ 42 |     static final String PAGE = "<!doctype html><meta charset=utf-8><script>\n"
+ 43 |         + "const inbox = window.rhythmDeskInbox;\n"
+ 44 |         + "const request = indexedDB.open('rhythmdesk-inbox', 1);\n"
+ 45 |         + "request.onupgradeneeded = () => request.result.createObjectStore('files', {autoIncrement: true});\n"
+ 46 |         + "request.onerror = () => inbox.done(false);\n"
+ 47 |         + "request.onsuccess = () => {\n"
+ 48 |         + "  const db = request.result, tx = db.transaction('files', 'readwrite'), store = tx.objectStore('files');\n"
+ 49 |         + "  for (let i = 0; i < inbox.count(); i++)\n"
+ 50 |         + "    store.add({name: inbox.name(i), type: inbox.type(i), data: inbox.data(i), time: Date.now()});\n"
+ 51 |         + "  tx.oncomplete = () => {\n"
+ 52 |         + "    db.close();\n"
+ 53 |         + "    try { const channel = new BroadcastChannel('rhythmdesk-inbox'); channel.postMessage('files'); channel.close(); } catch (error) {}\n"
+ 54 |         + "    inbox.done(true);\n"
+ 55 |         + "  };\n"
+ 56 |         + "  tx.onerror = tx.onabort = () => inbox.done(false);\n"
+ 57 |         + "};\n"
+ 58 |         + "</script>";
+ 59 | 
+ 60 |     private final List<String[]> files = new ArrayList<>();   // {name, type, base64 or null}
+ 61 |     private final Handler main = new Handler(Looper.getMainLooper());
+ 62 |     private WebView writer;
+ 63 |     private boolean finished;
+ 64 |     private final Runnable openEditor = new Runnable() {
+ 65 |         @Override public void run() { openEditor(); }
+ 66 |     };
+ 67 | 
+ 68 |     @Override
+ 69 |     protected void onCreate(Bundle state) {
+ 70 |         super.onCreate(state);
+ 71 |         collect(getIntent());
+ 72 |         if (files.isEmpty()) {
+ 73 |             openEditor();
+ 74 |             return;
+ 75 |         }
+ 76 |         writer = new WebView(this);
+ 77 |         writer.setBackgroundColor(Color.TRANSPARENT);
+ 78 |         WebSettings settings = writer.getSettings();
+ 79 |         settings.setJavaScriptEnabled(true);
+ 80 |         settings.setDomStorageEnabled(true);
+ 81 |         writer.addJavascriptInterface(new Bridge(), "rhythmDeskInbox");
+ 82 |         setContentView(writer);
+ 83 |         writer.loadDataWithBaseURL(ORIGIN, PAGE, "text/html", "UTF-8", null);
+ 84 |         main.postDelayed(openEditor, STORE_TIMEOUT_MS);
+ 85 |     }
+ 86 | 
+ 87 |     /** VIEW (open with), SEND and SEND_MULTIPLE (share): a file stream, or the shared text itself. */
+ 88 |     @SuppressWarnings("deprecation")  // the typed getParcelable…Extra(name, Uri.class) needs API 33; minSdk is 26
+ 89 |     private void collect(Intent intent) {
+ 90 |         if (intent == null) return;
+ 91 |         String action = intent.getAction();
+ 92 |         Set<Uri> uris = new LinkedHashSet<>();
+ 93 |         if (Intent.ACTION_VIEW.equals(action)) {
+ 94 |             if (intent.getData() != null) uris.add(intent.getData());
+ 95 |         } else if (Intent.ACTION_SEND.equals(action)) {
+ 96 |             Uri stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+ 97 |             if (stream != null) uris.add(stream);
+ 98 |         } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+ 99 |             ArrayList<Uri> streams = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+100 |             if (streams != null) for (Uri stream : streams) if (stream != null) uris.add(stream);
+101 |         } else {
+102 |             return;
+103 |         }
+104 |         // Some apps grant the files through ClipData only.
+105 |         ClipData clip = intent.getClipData();
+106 |         if (uris.isEmpty() && clip != null) {
+107 |             for (int i = 0; i < clip.getItemCount(); i++) {
+108 |                 Uri uri = clip.getItemAt(i).getUri();
+109 |                 if (uri != null) uris.add(uri);
+110 |             }
+111 |         }
+112 |         for (Uri uri : uris) read(uri, intent.getType());
+113 |         if (uris.isEmpty() && Intent.ACTION_SEND.equals(action)) {
+114 |             CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+115 |             if (text != null && text.length() > 0) {
+116 |                 byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
+117 |                 if (bytes.length <= MAX_BYTES) {
+118 |                     files.add(new String[] {"shared.rhythm.json", "text/plain", Base64.encodeToString(bytes, Base64.NO_WRAP)});
+119 |                 }
+120 |             }
+121 |         }
+122 |     }
+123 | 
+124 |     private void read(Uri uri, String type) {
+125 |         String name = displayName(uri);
+126 |         String data = null;
+127 |         try (InputStream in = getContentResolver().openInputStream(uri)) {
+128 |             if (in != null) {
+129 |                 ByteArrayOutputStream out = new ByteArrayOutputStream();
+130 |                 byte[] buffer = new byte[64 * 1024];
+131 |                 long total = 0;
+132 |                 for (int count; (count = in.read(buffer)) > 0; ) {
+133 |                     total += count;
+134 |                     if (total > MAX_BYTES) throw new IOException("too large");
+135 |                     out.write(buffer, 0, count);
+136 |                 }
+137 |                 data = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+138 |             }
+139 |         } catch (IOException | RuntimeException error) {
+140 |             data = null;   // no permission, gone, or too large: the page reports it
+141 |         }
+142 |         files.add(new String[] {name, type == null ? "" : type, data});
+143 |     }
+144 | 
+145 |     private String displayName(Uri uri) {
+146 |         try (Cursor cursor = getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+147 |             if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) return cursor.getString(0);
+148 |         } catch (RuntimeException error) {
+149 |             // fall back to the path
+150 |         }
+151 |         String last = uri.getLastPathSegment();
+152 |         return last == null ? "" : last;
+153 |     }
+154 | 
+155 |     /** Bring the editor forward like the launcher icon: the running editor if there is one, else a new one. */
+156 |     private void openEditor() {
+157 |         if (finished) return;
+158 |         finished = true;
+159 |         main.removeCallbacksAndMessages(null);
+160 |         Intent editor = new Intent(Intent.ACTION_MAIN);
+161 |         editor.addCategory(Intent.CATEGORY_LAUNCHER);
+162 |         editor.setClassName(this, "org.rhythmdesk.app.Main");
+163 |         editor.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+164 |         startActivity(editor);
+165 |         finish();
+166 |     }
+167 | 
+168 |     @Override
+169 |     protected void onDestroy() {
+170 |         main.removeCallbacksAndMessages(null);
+171 |         if (writer != null) {
+172 |             writer.removeJavascriptInterface("rhythmDeskInbox");
+173 |             writer.destroy();
+174 |             writer = null;
+175 |         }
+176 |         super.onDestroy();
+177 |     }
+178 | 
+179 |     /** Read by the writer page; its methods run on a WebView thread. */
+180 |     final class Bridge {
+181 |         @JavascriptInterface public int count() { return files.size(); }
+182 |         @JavascriptInterface public String name(int index) { return files.get(index)[0]; }
+183 |         @JavascriptInterface public String type(int index) { return files.get(index)[1]; }
+184 |         @JavascriptInterface public String data(int index) { return files.get(index)[2]; }
+185 |         @JavascriptInterface public void done(boolean stored) { main.post(openEditor); }
+186 |     }
+187 | }
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 L：新增工具 android_manifest.py（1.73）
+==============================================================================
+文件：tools/android_manifest.py
+------------------------------------------------------------------------------
+  1 | """Write RhythmDesk's binary AndroidManifest.xml (Android binary XML) from the description below.
+  2 | 
+  3 | Usage: python3 android_manifest.py VERSION OUT.xml [CHECK_OLD_MANIFEST OLD_VERSION]
+  4 | 
+  5 | 1.73 adds the activity .Inbox, which receives score files that other apps share with RhythmDesk or
+  6 | open in it ("Open with" / "Share"). The launcher activity .Main is unchanged, so home-screen icons keep
+  7 | working. With CHECK_OLD_MANIFEST the 1.72 manifest (without .Inbox) is encoded first and must equal that
+  8 | file byte for byte, which shows the encoder writes the same format as the original build.
+  9 | """
+ 10 | import struct
+ 11 | import sys
+ 12 | from pathlib import Path
+ 13 | 
+ 14 | ANDROID = 'http://schemas.android.com/apk/res/android'
+ 15 | # android.R.attr and android.R.style values, read from the Android 14 (API 34) android.jar.
+ 16 | ATTR = {
+ 17 |     'theme': 0x01010000, 'label': 0x01010001, 'icon': 0x01010002, 'name': 0x01010003,
+ 18 |     'exported': 0x01010010, 'excludeFromRecents': 0x01010017, 'configChanges': 0x0101001f,
+ 19 |     'mimeType': 0x01010026, 'minSdkVersion': 0x0101020c, 'versionCode': 0x0101021b,
+ 20 |     'versionName': 0x0101021c, 'noHistory': 0x0101022d, 'targetSdkVersion': 0x01010270,
+ 21 | }
+ 22 | THEME_TRANSLUCENT_NO_TITLE_BAR = 0x01030010
+ 23 | APP_ICON = 0x7f010000            # the launcher icon in resources.arsc (unchanged)
+ 24 | CONFIG_CHANGES = 0x4a0           # keyboardHidden | orientation | screenSize, as before
+ 25 | # Attribute names with resource IDs, in string-pool order: the original nine first, then the 1.73 ones.
+ 26 | MAPPED = ['icon', 'label', 'name', 'exported', 'configChanges', 'minSdkVersion', 'versionCode', 'versionName',
+ 27 |           'targetSdkVersion', 'theme', 'excludeFromRecents', 'mimeType', 'noHistory']
+ 28 | # Score files are JSON (.rhythm.json, older .djjson). Apps label them differently, so accept the common labels.
+ 29 | OPEN_TYPES = ['application/json', 'text/json', 'application/octet-stream', 'text/plain']
+ 30 | SHARE_TYPES = ['application/json', 'text/json', 'application/octet-stream']  # not text/plain: every text share
+ 31 | 
+ 32 | 
+ 33 | class Str(str):
+ 34 |     """A string attribute value (type 0x03)."""
+ 35 | 
+ 36 | 
+ 37 | class Ref(int):
+ 38 |     """A resource reference (type 0x01)."""
+ 39 | 
+ 40 | 
+ 41 | class Hex(int):
+ 42 |     """An integer written in hex (type 0x11)."""
+ 43 | 
+ 44 | 
+ 45 | def filter_(action, types):
+ 46 |     return ('intent-filter', [], [('action', [('name', Str(action))], []),
+ 47 |                                   ('category', [('name', Str('android.intent.category.DEFAULT'))], [])]
+ 48 |             + [('data', [('mimeType', Str(kind))], []) for kind in types])
+ 49 | 
+ 50 | 
+ 51 | def manifest(version, inbox=True):
+ 52 |     main = ('activity', [('name', Str('.Main')), ('exported', True), ('configChanges', Hex(CONFIG_CHANGES))], [
+ 53 |         ('intent-filter', [], [('action', [('name', Str('android.intent.action.MAIN'))], []),
+ 54 |                                ('category', [('name', Str('android.intent.category.LAUNCHER'))], [])])])
+ 55 |     activities = [main]
+ 56 |     if inbox:
+ 57 |         activities.append(('activity', [
+ 58 |             ('theme', Ref(THEME_TRANSLUCENT_NO_TITLE_BAR)), ('name', Str('.Inbox')), ('exported', True),
+ 59 |             ('excludeFromRecents', True), ('configChanges', Hex(CONFIG_CHANGES)), ('noHistory', True)], [
+ 60 |             filter_('android.intent.action.VIEW', OPEN_TYPES),
+ 61 |             filter_('android.intent.action.SEND', SHARE_TYPES),
+ 62 |             filter_('android.intent.action.SEND_MULTIPLE', SHARE_TYPES)]))
+ 63 |     return ('manifest', [('package', Str('org.rhythmdesk.app')), ('versionCode', int(version.replace('.', ''))),
+ 64 |                          ('versionName', Str(version))], [
+ 65 |         ('uses-sdk', [('minSdkVersion', 26), ('targetSdkVersion', 34)], []),
+ 66 |         ('application', [('label', Str('RhythmDesk')), ('icon', Ref(APP_ICON))], activities)])
+ 67 | 
+ 68 | 
+ 69 | def chunk(kind, header, body):
+ 70 |     return struct.pack('<HHI', kind, len(header) + 8, len(header) + 8 + len(body)) + header + body
+ 71 | 
+ 72 | 
+ 73 | def encode(root):
+ 74 |     pool = [name for name in MAPPED]
+ 75 |     index = {}
+ 76 | 
+ 77 |     def add(text):
+ 78 |         if text not in index:
+ 79 |             index[text] = len(pool)
+ 80 |             pool.append(text)
+ 81 |     for i, name in enumerate(MAPPED):
+ 82 |         index[name] = i
+ 83 |     add('android')
+ 84 |     add(ANDROID)
+ 85 | 
+ 86 |     def collect(node):
+ 87 |         tag, attrs, children = node
+ 88 |         add(tag)
+ 89 |         for name, value in attrs:
+ 90 |             if isinstance(value, Str):
+ 91 |                 add(str(value))
+ 92 |             if name not in ATTR:
+ 93 |                 add(name)
+ 94 |         for child in children:
+ 95 |             collect(child)
+ 96 |     collect(root)
+ 97 | 
+ 98 |     # String pool, UTF-8 (flag 0x100), as in the original manifest.
+ 99 |     data, offsets = b'', []
+100 |     for text in pool:
+101 |         raw = text.encode('utf-8')
+102 |         assert len(text) < 128 and len(raw) < 128, text
+103 |         offsets.append(len(data))
+104 |         data += bytes([len(text), len(raw)]) + raw + b'\0'
+105 |     data += b'\0' * (-len(data) % 4)
+106 |     start = 28 + 4 * len(pool)
+107 |     strings = chunk(0x0001, struct.pack('<IIIII', len(pool), 0, 0x100, start, 0),
+108 |                     struct.pack('<%dI' % len(pool), *offsets) + data)
+109 |     resources = chunk(0x0180, b'', struct.pack('<%dI' % len(MAPPED), *(ATTR[name] for name in MAPPED)))
+110 |     line = struct.pack('<Ii', 1, -1)
+111 |     ns = index[ANDROID]
+112 | 
+113 |     def value(v):
+114 |         if isinstance(v, Str):
+115 |             return index[str(v)], 0x03, index[str(v)]
+116 |         if isinstance(v, bool):
+117 |             return -1, 0x12, 0xffffffff if v else 0
+118 |         if isinstance(v, Ref):
+119 |             return -1, 0x01, int(v)
+120 |         if isinstance(v, Hex):
+121 |             return -1, 0x11, int(v)
+122 |         return -1, 0x10, int(v)
+123 | 
+124 |     def element(node):
+125 |         tag, attrs, children = node
+126 |         # Attributes without a resource ID first, then by resource ID: the framework's parser walks them in this order.
+127 |         ordered = sorted(attrs, key=lambda item: (item[0] in ATTR, ATTR.get(item[0], 0)))
+128 |         body = struct.pack('<iiHHHHHH', -1, index[tag], 20, 20, len(ordered), 0, 0, 0)
+129 |         for name, v in ordered:
+130 |             raw, kind, payload = value(v)
+131 |             body += struct.pack('<iiiHBBI', ns if name in ATTR else -1, index[name], raw, 8, 0, kind, payload)
+132 |         out = chunk(0x0102, line, body)
+133 |         for child in children:
+134 |             out += element(child)
+135 |         return out + chunk(0x0103, line, struct.pack('<ii', -1, index[tag]))
+136 | 
+137 |     namespace = struct.pack('<ii', index['android'], ns)
+138 |     body = strings + resources + chunk(0x0100, line, namespace) + element(root) + chunk(0x0101, line, namespace)
+139 |     return struct.pack('<HHI', 0x0003, 8, 8 + len(body)) + body
+140 | 
+141 | 
+142 | def encode_old(version):
+143 |     """The pre-1.73 manifest: same pool order, only the original nine mapped names."""
+144 |     global MAPPED
+145 |     saved, MAPPED = MAPPED, MAPPED[:9]
+146 |     try:
+147 |         return encode(manifest(version, inbox=False))
+148 |     finally:
+149 |         MAPPED = saved
+150 | 
+151 | 
+152 | if __name__ == '__main__':
+153 |     version, out = sys.argv[1], Path(sys.argv[2])
+154 |     if len(sys.argv) > 4:
+155 |         old, old_version = Path(sys.argv[3]).read_bytes(), sys.argv[4]
+156 |         if encode_old(old_version) != old:
+157 |             raise SystemExit('the encoder does not reproduce the old manifest')
+158 |         print(f'Re-encoded the {old_version} manifest byte for byte ({len(old)} bytes).')
+159 |     data = encode(manifest(version))
+160 |     out.write_bytes(data)
+161 |     print(f'Wrote {out} ({len(data)} bytes), versionCode {version.replace(".", "")}, versionName {version}')
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 M：新增工具 build_inbox.py（1.73）
+==============================================================================
+文件：tools/build_inbox.py
+------------------------------------------------------------------------------
+ 1 | """Compile the 1.73 receiving activity (android/shell/src/org/rhythmdesk/app/Inbox.java) into classes2.dex.
+ 2 | 
+ 3 | Usage: python3 build_inbox.py SHELL_SRC_DIR ANDROID_JAR R8_JAR OUT_classes2.dex
+ 4 | 
+ 5 |   ANDROID_JAR  android.jar of Android 14 (API 34), from the SDK package platform-34-ext7_r03.zip
+ 6 |                (https://dl.google.com/android/repository/, SHA-1 1f2e9478d6a7601425ceaa553311dc43191f103d)
+ 7 |   R8_JAR       com.android.tools:r8:8.13.25 from Google's Maven repository (contains d8)
+ 8 | 
+ 9 | The APK's own classes.dex (the editor activity Main and its WebChromeClient) is not rebuilt: the receiver
+10 | is a separate class in a second dex file, which Android 8+ (minSdk 26) loads together with the first.
+11 | """
+12 | import subprocess
+13 | import sys
+14 | import tempfile
+15 | from pathlib import Path
+16 | 
+17 | 
+18 | def build(src, android_jar, r8_jar, out):
+19 |     sources = sorted(str(path) for path in Path(src).rglob('*.java'))
+20 |     with tempfile.TemporaryDirectory() as work:
+21 |         classes, dex = Path(work) / 'classes', Path(work) / 'dex'
+22 |         classes.mkdir()
+23 |         dex.mkdir()
+24 |         subprocess.run(['javac', '-encoding', 'UTF-8', '-source', '8', '-target', '8', '-Xlint:-options', '-Xlint:all',
+25 |                         '-Werror', '-bootclasspath', str(android_jar), '-d', str(classes), *sources], check=True)
+26 |         subprocess.run(['java', '-cp', str(r8_jar), 'com.android.tools.r8.D8', '--release', '--min-api', '26',
+27 |                         '--lib', str(android_jar), '--output', str(dex),
+28 |                         *sorted(str(path) for path in classes.rglob('*.class'))], check=True)
+29 |         Path(out).write_bytes((dex / 'classes.dex').read_bytes())
+30 |     print(f'Wrote {out} ({Path(out).stat().st_size} bytes) from {len(sources)} source file(s)')
+31 | 
+32 | 
+33 | if __name__ == '__main__':
+34 |     build(*sys.argv[1:5])
 ------------------------------------------------------------------------------

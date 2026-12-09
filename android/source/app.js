@@ -1173,8 +1173,8 @@ function renderAndroidSegment(force = false) {
 async function exportFollowDiagnostics() {
   if (ANDROID_HOST && engine.running && !engine.paused) await togglePlayback();
   logAndroidFollow('export');
-  const data={version:'1.72',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
-  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.72.json');
+  const data={version:'1.73',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.73.json');
   notify(t('msg.followDiagnosticsExport'));
 }
 
@@ -3428,17 +3428,21 @@ el.more.addEventListener('click', () => popup(el.more, [
   ...(ANDROID_HOST ? [[t('more.followDiagnostics'), exportFollowDiagnostics]] : []),
   [t('lang.menu'), switchLanguage]
 ]));
+// 1.73: Import, and on Android the score files other apps share with RhythmDesk (see the Android bridge),
+// open a file the same way: as a new score in the library.
+function openScoreText(text) {
+  let data;
+  try { data = JSON.parse(text); }
+  catch { throw new Error(t('msg.fileNotJson')); }
+  const project = readProject(data);
+  openNewScore(project, t('msg.opened', {title: project.title}));
+}
 el.file.addEventListener('change', async () => {
   const file = el.file.files[0];
   el.file.value = '';
   if (!file) return;
-  try {
-    let data;
-    try { data = JSON.parse(await file.text()); }
-    catch { throw new Error(t('msg.fileNotJson')); }
-    const project = readProject(data);
-    openNewScore(project, t('msg.opened', {title: project.title}));
-  } catch (error) { notify(error.message); }
+  try { openScoreText(await file.text()); }
+  catch (error) { notify(error.message); }
 });
 el.info.addEventListener('click', openInfo);
 el.infoPanel.querySelector('form').addEventListener('submit', () => {

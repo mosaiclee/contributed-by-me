@@ -1,12 +1,180 @@
-# Rhythm Desk 鼓谱工作台 1.72 开发接续记录
+# Rhythm Desk 鼓谱工作台 1.73 开发接续记录
+
+2026 年 12 月 9 日。1.73 在 1.72 上修改。
+
+内容：安卓版可以从其他应用直接打开鼓谱。在微信、QQ、文件管理等应用里，对鼓谱文件点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱就作为新鼓谱加入本地谱库并打开。Win11 和 iPhone 版功能不变，它们的「导入」改用与安卓接收相同的函数。
+
+1.72、1.71 和 1.70 的接续记录附在本文末尾。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.73.txt》第十五节。
+
+## 怎样使用
+
+1. 在微信、QQ、文件管理、网盘等应用里找到鼓谱文件（`.rhythm.json`）。
+2. 点「用其他应用打开」（有的应用叫「打开方式」），或点「分享」。
+3. 在系统列出的应用中选择 RhythmDesk。
+4. RhythmDesk 打开；如果已经开着，就回到前台。鼓谱作为新鼓谱加入本地谱库并打开，状态栏显示「已打开《鼓谱名》。」
+
+- 一次分享多个文件时，全部加入谱库，最后一个保持打开。
+- 文件不是鼓谱时只显示提示，不会加入谱库。
+- 不需要给 RhythmDesk 存储权限。发送文件的应用只临时允许 RhythmDesk 读取这一个文件，这就是系统的「打开权限」。
+
+**RhythmDesk 出现在哪些列表里**：
+
+| 操作 | 文件类型（MIME） |
+| --- | --- |
+| 用其他应用打开（VIEW） | `application/json`、`text/json`、`application/octet-stream`、`text/plain` |
+| 分享一个或多个文件（SEND、SEND_MULTIPLE） | `application/json`、`text/json`、`application/octet-stream` |
+
+分享不包括 `text/plain`，否则任何应用分享一段文字时都会出现 RhythmDesk。各应用给 `.rhythm.json` 标的类型不同；如果某个应用的列表里没有 RhythmDesk，要先查它用的类型，再加进清单。
+
+## 安卓外壳的改动
+
+原来的 `classes.dex`（`Main` 和 `Chrome` 两个类）没有源码。本轮没有修改，也没有反汇编，它与 1.72 逐字节相同。新加的部分如下。
+
+- **接收界面 `org.rhythmdesk.app.Inbox`**：
+  - 源码在 `android/shell/src/org/rhythmdesk/app/Inbox.java`。
+  - 用 `tools/build_inbox.py` 编译成 `classes2.dex`：javac 生成 Java 8 字节码，D8 转成 dex，最低 API 26。
+  - Android 8.0 起系统原生加载多个 dex，不需要额外的库。
+- **清单**：`tools/android_manifest.py` 生成二进制 `AndroidManifest.xml`。
+  - 它先逐字节重建 1.72 的清单作为核对，再加入 `.Inbox`。
+  - `.Inbox` 的设置：透明无标题，允许其他应用调用（`exported`），不进最近任务（`excludeFromRecents`、`noHistory`）。
+  - 三个 intent-filter：VIEW、SEND、SEND_MULTIPLE，都带 DEFAULT 类别。
+  - 桌面图标的入口 `.Main` 不变。
+- **打包**：`tools/repack_apk.py` 新增两个参数。
+  - `--manifest`：换入完整的清单。
+  - `--add`：加入 `classes2.dex`，放在 `classes.dex` 之后。
+
+### 文件怎样交给编辑器
+
+编辑器的 WebView 在不能修改的 `Main` 里，所以 Inbox 不能直接调用它。不过，同一个 App 进程里的两个 WebView，以同一个地址 `https://rhythmdesk.invalid/` 载入页面时，共用网页存储。传递分四步：
+
+1. Inbox 读取其他应用交来的文件（一个、多个或只有一段文字），每个文件读成 Base64，单个上限 32 MB。
+2. Inbox 在同一地址用一个不显示的 WebView 载入很小的写入页面。写入页面把文件存进 IndexedDB 数据库 `rhythmdesk-inbox`，再在同名的 BroadcastChannel 上通知。
+3. Inbox 像点桌面图标一样启动编辑器（编辑器已在运行时回到前台），然后关闭自己。如果 15 秒内没写完，也会打开编辑器。
+4. 编辑器页面在加载完成、回到前台、收到通知时，取出并删除等待的文件，逐个交给与「导入」相同的函数 `openScoreText()`。
+
+## 涉及的源码
+
+- **`android/shell/src/org/rhythmdesk/app/Inbox.java`**（新增）：接收界面和写入页面。
+- **`android/source/bridge.js`**（安卓专用的页面代码）：
+  - 取出文件并打开，打开前关闭已打开的弹窗；
+  - 同时触发的几次检查合并执行，每个文件只打开一次。
+- **`source/ui/app.js`**（各平台共用）：「导入」的处理拆出 `openScoreText(text)`，导入和接收共用。
+- **`source/ui/i18n.js`**：新增提示 `msg.receiveFailed`（中英文），并更新关于页「本版更新」。
+- **安卓说明书**：`android/source/guide-entries.json` 中「保存鼓谱／下载备份／分享」一条（中英文）补充了接收方法。
+- **工具**：
+  - `tools/patch173.py`：页面补丁，同时修改 `android/source`；
+  - `tools/android_manifest.py`、`tools/build_inbox.py`：新增；
+  - `tools/repack_apk.py`：新增上面两个参数。
+- 安卓页面仍有两条生成路径，两者逐字节相同：
+  - 用 `patch173.py` 直接修改 1.72 APK 页面；
+  - 用 `build_android_page.py` 从 1.73 源码重建。
+
+## 交付与签名
+
+| 平台 | 交付文件 |
+| --- | --- |
+| Android | `RhythmDesk-Android-1.73.apk`，包名 `org.rhythmdesk.app`，versionCode 173，versionName 1.73 |
+| Windows 11 | `RhythmDesk-Win11-1.73.zip`，保留目录结构解压，从 RhythmDesk.exe 启动 |
+| iPhone／电脑在线版 | `RhythmDesk-iPhone-Web-1.73.zip`，需上传到原托管站点（地址见 1.70 记录） |
+| iPhone／电脑离线单文件 | `RhythmDesk-iPhone-Offline-1.73.html`，已内嵌编辑器和音色 |
+| iPhone 主屏幕离线版 | `RhythmDesk-iPhone-Offline-PWA-1.73.zip`，从站点的「离线使用」进入，联网看到 1.73 离线校验完成后即可离线重开 |
+
+**托管站点**：这次没有部署。
+
+### 安卓包的生成与签名
+
+- **生成**：以 1.72 APK 为基础，替换 `assets/index.html` 和 `AndroidManifest.xml`，新增 `classes2.dex`（8704 字节），共 21 个条目。其余 18 个条目（包括 `classes.dex`）与 1.72 APK 逐字节相同。
+- **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
+- **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与之前各版相同，可直接覆盖安装。
+- **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
+
+### SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| RhythmDesk-Android-1.73.apk | `14ac8acdf1844907ecfaf3ea65a4f428fb94ea95550b4e78878da33f4736d3e1` |
+| RhythmDesk-Win11-1.73.zip | `f0d58a8fd053f973d4dd44f623f3ea3d352fc26b7345bd52a3843c5fda5bf0a5` |
+| RhythmDesk-iPhone-Web-1.73.zip | `6b5001be51cb85b093e6adf850dc3bd1e343c0638be44403a14b77a70c61d960` |
+| RhythmDesk-iPhone-Offline-1.73.html | `37838e13e28a4b16d8b77e34ed39e4446a97064b461264fd1952009bf0d636da` |
+| RhythmDesk-iPhone-Offline-PWA-1.73.zip | `ff78d5309dbc6d4fc14861444b326c5f3a4f87f53a2f0b89ca169458080c7d2c` |
+
+## 复测记录
+
+| 实际操作或检查 | 结果 |
+| --- | --- |
+| 用 `android_manifest.py` 重新编码 1.72 清单 | 与 1.72 APK 中的清单逐字节相同 |
+| 解码新清单 | 包名、`.Main` 不变，版本为 173／1.73；`.Inbox` 的属性按资源 ID 排序，三个 intent-filter 与设计一致 |
+| `build_inbox.py` 编译两次 | 结果相同；javac 开 `-Xlint:all -Werror` 无警告；dex 含 `Inbox`、`Inbox$1`、`Inbox$Bridge` 三个类 |
+| 与 1.72 APK 逐条目对比 | 只有清单和页面改变，新增 `classes2.dex`；`classes.dex` 不变 |
+| 签名校验（apksig、`verify_v2.py`） | 有效，证书与之前各版相同 |
+| Chromium 中在 `https://rhythmdesk.invalid/` 载入写入页面（取自 Inbox.java）和 APK 页面；编辑器开着时投递一个中文标题的鼓谱 | 立即加入谱库并打开，提示「已打开《分享的鼓谱 ✓》。」；重新载入后仍在谱库 |
+| 编辑器关着时投递两个文件，再打开编辑器 | 两个都加入谱库，打开最后一个 |
+| 先打开速度弹窗，再投递，然后让页面回到前台 | 弹窗关闭，鼓谱打开 |
+| 投递读不到内容、不是 JSON、不是鼓谱的文件 | 分别提示，谱库数量不变 |
+| 两次同时投递 | 每个文件只打开一次 |
+| Win11 页面、APK 页面、iPhone 离线单文件上导入好文件和坏文件 | 与 1.72 相同 |
+| `editor173.e2e.cjs`、`editor172` 和 1.60–1.71 全部回归，以及 `interaction173`、`playback173`、`tempo173`、`offline173` | 全部通过 |
+
+**未实测**：
+
+- 没有在安卓手机或模拟器上安装测试。本环境不能运行安卓系统，接收界面和清单只做了上面的离线检查。
+- 没有用 aapt2 等官方工具检查新清单：下载并运行 aapt2 的步骤被本环境的安全检查拦截，没有执行。
+- `Main` 载入编辑器的地址 `https://rhythmdesk.invalid/` 是从 `classes.dex` 的字符串里读到的。用 baksmali 反汇编 `classes.dex` 核对调用方式的步骤同样被拦截，没有执行。
+
+**请在真机上验收**：
+
+1. 覆盖安装 1.72，确认桌面图标照常打开、谱库还在。
+2. 在微信、QQ、文件管理里对 `.rhythm.json` 文件分别「用其他应用打开」和「分享」，编辑器开着和关着各试一次。
+3. 一次分享多个文件。
+4. 分享一个不是鼓谱的 JSON 文件，应只显示提示。
+
+**出问题时**：
+
+- 列表里没有 RhythmDesk：查看那个应用给文件标的 MIME 类型。
+- 选择后编辑器打开了，但没有出现鼓谱：检查两个 WebView 是否共用存储。
+- 安装失败：说明系统不接受新清单，需要在装有 Android SDK 的电脑上用 aapt2 检查。
+
+## 从备份接续
+
+用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在收到的文件里，本轮没有改动它们。
+
+**同步到备份**：
+
+1. 把 `RhythmDesk-Win11/source`（含 `ui`、`tests`、`iphone-offline`、`build_web.py`）覆盖到备份中的对应位置。
+2. 把安卓 `android/source/app.js` 覆盖到备份的 `Android/app.js`。`bridge.js` 和 `guide-entries.json` 本轮也改了，备份里有对应文件时一并覆盖。
+3. 把 `android/shell/src` 以及 `tools/android_manifest.py`、`tools/build_inbox.py`、`tools/repack_apk.py` 放进备份。备份的 `rebuild.py` 不知道 `classes2.dex` 和新清单，重建 APK 时按下面的命令加入。
+4. 把五个 1.73 成品放入 `releases`。
+5. 运行 `python -B verify.py --rebuild` 和 `python -B backup.py`。
+
+**在代码仓库中重建**：
+
+```sh
+python3 RhythmDesk-Win11/source/build_ui.py                                          # Win11 页面
+python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html # 安卓页面
+python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist web --downloads downloads   # iPhone 三件
+python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex        # 接收界面（Android SDK 34 的 android.jar，r8 8.13.25）
+python3 tools/android_manifest.py 1.73 AndroidManifest.xml                             # 清单
+python3 tools/repack_apk.py RhythmDesk-Android-1.72.apk android/index.html unsigned.apk 1.73 \
+     --manifest AndroidManifest.xml --add classes2.dex=classes2.dex
+java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
+     --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java \
+     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.73.apk
+python3 tools/verify_v2.py RhythmDesk-Android-1.73.apk
+```
+
+测试命令见 README 的 Tests 一节。
+
+---
+
+## 附：1.72 接续记录
 
 2026 年 12 月 4 日。1.72 在 1.71 上修改，Win11、安卓和 iPhone 三个版本改动相同。
 
 内容：在手机或平板上点速度弹窗的 BPM 数字输入时，弹窗移到屏幕上方，不再被输入键盘遮住。
 
-1.71 和 1.70 的接续记录附在本文末尾。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.72.txt》第十四节。
+逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.73.txt》第十四节。
 
-## 问题和原因
+### 问题和原因
 
 在安卓版的小节速度弹窗里点 BPM 数字输入时，输入键盘从屏幕下方弹出，盖住了弹窗的下半部分（精调行和「取消／完成」）。
 
@@ -18,7 +186,7 @@
 
 外壳的 `classes.dex` 在这里无法重新编译，所以改在页面里处理。弹窗代码在三个平台共用的 `tempo-editor.js` 中，iPhone 和 Win11 触屏设备也一起受益。
 
-## 现在的行为
+### 现在的行为
 
 **适用范围**：整谱、轨道、小节、横线组四种速度弹窗。
 
@@ -44,7 +212,7 @@
 
 **什么时候回去**：弹窗关闭前一直留在上方，收起键盘也不移回。这是有意的：用户点「完成」时，输入框失去焦点、键盘收起，如果弹窗此时移回中间，手指下的按钮可能变成别的按钮，造成误点。
 
-## 涉及的源码
+### 涉及的源码
 
 - **`source/ui/tempo-editor.js`**（各平台共用）：
   - 新增 `keepAboveKeyboard(panel, input, keep)` 和四个常量：`KEYBOARD_GAP`（8 px）、`KEYBOARD_SHARE`（竖屏 0.45／横屏 0.6）、`KEYBOARD_REPORTED`（0.85）、`KEYBOARD_MIN_ROOM`（96 px）。
@@ -58,7 +226,7 @@
 
 **其他输入弹窗**：循环次数、重命名、新建鼓谱、曲目介绍、导出时长这些弹窗本轮没有改。如果它们也被键盘挡住，可以同样调用 `keepAboveKeyboard(弹窗, 输入框)`。
 
-## 交付与签名
+### 交付与签名
 
 | 平台 | 交付文件 |
 | --- | --- |
@@ -70,14 +238,14 @@
 
 **托管站点**：这次没有部署。
 
-### 安卓包的生成与签名
+#### 安卓包的生成与签名
 
 - **生成**：以 1.71 APK 为基础，只替换 `assets/index.html`，并把二进制清单中的 versionCode／versionName 改为 172／1.72。其余 18 个条目与 1.71 APK 逐字节相同。
 - **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
 - **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与之前各版相同，可直接覆盖安装。
 - **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
 
-### SHA-256
+#### SHA-256
 
 | 文件 | SHA-256 |
 | --- | --- |
@@ -87,7 +255,7 @@
 | RhythmDesk-iPhone-Offline-1.72.html | `b06fd4b54c0dda115cf13ef0856e4624819af65a1d1eabae71d3a02dbb619e79` |
 | RhythmDesk-iPhone-Offline-PWA-1.72.zip | `01e5ce4fc51f73a9663ec3164e3beb1010b187d16bbcbcb5c44627251aca81c9` |
 
-## 复测记录
+### 复测记录
 
 | 实际操作或检查 | 结果 |
 | --- | --- |
@@ -106,7 +274,7 @@
 
 **未实测**：这次没有在安卓手机、iPhone Safari 和 Windows 本机上实测。安卓 App 里键盘高度是估计值，建议在真机上竖屏、横屏各试一次。如果大字号键盘或平板悬浮键盘仍有遮挡，可以调大 `KEYBOARD_SHARE`。
 
-## 从备份接续
+### 从备份接续
 
 用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在收到的文件里，本轮没有改动它们。
 
@@ -140,7 +308,7 @@ python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
 
 内容：速度比例只在手动调整时锁定；新增「小数点后三位」精调；新增 8/8、12/8 拍号；拍号按钮缩小后排成一行。
 
-1.70 的原始接续记录附在本文末尾（下一个附录）。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.72.txt》第十三节。
+1.70 的原始接续记录附在本文末尾（下一个附录）。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.73.txt》第十三节。
 
 ### 这一版怎样调速
 
