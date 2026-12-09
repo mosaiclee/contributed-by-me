@@ -1,9 +1,13 @@
 name: iOS app
 
+# Builds the RhythmDesk iOS app (ios/app) on a GitHub macOS runner as an unsigned .ipa, for sideloading
+# (Sideloadly, AltStore and the like sign it with the installer's own Apple ID). Signed builds for TestFlight
+# or the App Store need an Apple Developer account and are not made here.
 on:
   push:
     paths:
-      - 'ios/**'
+      - 'ios/app/**'
+      - 'ios/index.html'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 
@@ -15,9 +19,46 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+
       - name: Toolchain
         run: |
           xcodebuild -version
-          xcodebuild -showsdks | grep -i iphoneos
-          ls /Applications | grep -i xcode
-          sw_vers
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Generate the Xcode project
+        run: xcodegen generate --spec ios/app/project.yml
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configuration Release \
+            -sdk iphoneos SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log
+          grep -E "(warning|error):" build.log | sort -u || true
+          # A delegate method whose signature drifts from the SDK is silently never called.
+          if grep -q "nearly matches" build.log; then exit 1; fi
+
+      - name: Package and check
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' ios/app/project.yml)
+          app=build/Release-iphoneos/RhythmDesk.app
+          plutil -p "$app/Info.plist"
+          lipo -info "$app/RhythmDesk"
+          cmp "$app/index.html" ios/index.html
+          test -f "$app/Assets.car"
+          ls -la "$app"
+          mkdir -p out/Payload
+          cp -R "$app" out/Payload/
+          (cd out && zip -qry -X "RhythmDesk-iOS-$version.ipa" Payload)
+          unzip -l "out/RhythmDesk-iOS-$version.ipa"
+          shasum -a 256 "out/RhythmDesk-iOS-$version.ipa"
+          echo "IPA=out/RhythmDesk-iOS-$version.ipa" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RhythmDesk-iOS-${{ env.VERSION }}
+          path: ${{ env.IPA }}
+          if-no-files-found: error

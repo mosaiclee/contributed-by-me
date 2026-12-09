@@ -1,0 +1,29 @@
+# XcodeGen spec for the RhythmDesk iOS app. The workflow .github/workflows/ios.yml generates
+# RhythmDesk.xcodeproj from it and builds an unsigned .ipa; on a Mac: `xcodegen generate` in this folder.
+name: RhythmDesk
+options:
+  deploymentTarget:
+    iOS: "15.4"
+settings:
+  base:
+    MARKETING_VERSION: "1.75"
+    CURRENT_PROJECT_VERSION: "175"
+targets:
+  RhythmDesk:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      - path: ../index.html
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: RhythmDesk
+        PRODUCT_BUNDLE_IDENTIFIER: org.rhythmdesk.app
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
