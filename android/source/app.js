@@ -1173,8 +1173,8 @@ function renderAndroidSegment(force = false) {
 async function exportFollowDiagnostics() {
   if (ANDROID_HOST && engine.running && !engine.paused) await togglePlayback();
   logAndroidFollow('export');
-  const data={version:'1.74',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
-  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.74.json');
+  const data={version:'1.75',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.75.json');
   notify(t('msg.followDiagnosticsExport'));
 }
 
