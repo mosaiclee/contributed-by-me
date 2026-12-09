@@ -38,7 +38,9 @@ globalThis.rhythmDeskIOS = true;
     const name = this.getAttribute('download') || 'RhythmDesk';
     fetch(this.href).then(response => response.blob())
       .then(blob => shareFiles([new File([blob], name, {type: blob.type})]))
-      .catch(error => { if (error?.name !== 'AbortError') notify(t('msg.exportFailed')); });
+      .catch(error => {
+        if (error?.name !== 'AbortError') notify(t(/\.(wav|aiff|m4a)$/i.test(name) ? 'msg.exportFailed' : 'scoreExport.failed'));
+      });
   };
 })();
 // Score files other apps open in RhythmDesk (Open in / Share from WeChat, QQ, Mail, Files…). The app reads each
