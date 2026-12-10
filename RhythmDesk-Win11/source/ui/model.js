@@ -383,12 +383,19 @@ function trackBlocks(doc) {
       blocks.push([track]);
     }
   }
-  return blocks;
+  // 1.77: two tracks that break lines together stay neighbours: their blocks join into one.
+  return blocks.reduce((joined, block) => {
+    const last = joined.at(-1)?.at(-1);
+    if (last && last.lineLink === block[0].id && block[0].lineLink === last.id) joined.at(-1).push(...block);
+    else joined.push(block);
+    return joined;
+  }, []);
 }
 
 // 1.60: an independent copy of one track with all of its content (notes, sticking, measures, group
 // meters, split cells, tempo, loops, line breaks, sounds, preset and mix), placed directly below the
-// track or below its Bell/Drum pair. A copied Bell is not paired with any drum.
+// track or below its Bell/Drum pair. A copied Bell is not paired with any drum. 1.77: the copy goes below a
+// pair of tracks that break lines together, and it does not break lines with any track.
 function duplicateTrack(doc, track, name) {
   if (doc.tracks.length >= TRACK_LIMIT || !doc.tracks.includes(track)) return null;
   const copy = structuredClone(track);
@@ -397,6 +404,7 @@ function duplicateTrack(doc, track, name) {
   copy.id = `t${number}`;
   copy.name = shortText(name, 28, track.name);
   if (copy.type === 'bell') copy.bellFor = null;
+  delete copy.lineLink;
   const block = trackBlocks(doc).find(items => items.includes(track));
   doc.tracks.splice(doc.tracks.indexOf(block.at(-1)) + 1, 0, copy);
   return copy;
@@ -408,6 +416,75 @@ function detachTrackPair(doc, track) {
       if (bell.type === 'bell') bell.bellFor = null;
     }
   }
+}
+
+// 1.77: two neighbouring tracks can break lines together (track.lineLink names the partner, on both tracks).
+// Their lines alternate on screen and in score exports, and they keep the same line breaks.
+function lineLinkPartner(doc, track) {
+  const index = doc.tracks.indexOf(track);
+  if (index < 0 || !track.lineLink) return null;
+  return [doc.tracks[index - 1], doc.tracks[index + 1]]
+    .find(item => item?.id === track.lineLink && item.lineLink === track.id) ?? null;
+}
+
+// Drop links whose partner is missing, does not link back or is no longer a neighbour.
+function restoreLineLinks(doc) {
+  let dropped = false;
+  for (const track of doc.tracks) {
+    if (track.lineLink === undefined || lineLinkPartner(doc, track)) continue;
+    delete track.lineLink;
+    dropped = true;
+  }
+  return dropped;
+}
+
+// The target takes the source's line breaks; it keeps its own breaks after the source's last measure
+// (the extra lines of a longer track).
+function copyLineBreaks(doc, source, target) {
+  const bars = trackBars(doc, source);
+  setTrackLineBreaks(doc, target, [...trackLineBreaks(doc, source), ...trackLineBreaks(doc, target).filter(bar => bar >= bars)]);
+}
+
+function sameLineBreaks(doc, upper, lower) {
+  const shared = Math.min(trackBars(doc, upper), trackBars(doc, lower));
+  const inside = track => String(trackLineBreaks(doc, track).filter(bar => bar < shared));
+  return inside(upper) === inside(lower);
+}
+
+// After a change (before: the score just before it; none when a file is read): when the lower track of a
+// linked pair alone changed its line breaks, the upper track takes them; otherwise the lower track takes the
+// upper track's. Returns whether a link was dropped or line breaks were copied.
+function syncLineLinks(doc, before = null) {
+  let changed = restoreLineLinks(doc);
+  const moved = track => {
+    const old = before?.tracks.find(item => item.id === track.id);
+    return !old || String(trackLineBreaks(before, old)) !== String(trackLineBreaks(doc, track));
+  };
+  for (let index = 0; index + 1 < doc.tracks.length; index++) {
+    const upper = doc.tracks[index], lower = doc.tracks[index + 1];
+    if (upper.lineLink !== lower.id || lower.lineLink !== upper.id || sameLineBreaks(doc, upper, lower)) continue;
+    if (before && moved(lower) && !moved(upper)) copyLineBreaks(doc, lower, upper);
+    else copyLineBreaks(doc, upper, lower);
+    changed = true;
+  }
+  return changed;
+}
+
+// The track whose menu was used passes on its line breaks; without any it takes the other track's.
+function linkTrackLines(doc, track, other) {
+  const index = doc.tracks.indexOf(track), next = doc.tracks.indexOf(other);
+  if (index < 0 || next < 0 || Math.abs(next - index) !== 1 || track.lineLink || other.lineLink) return false;
+  if (trackLineBreaks(doc, track).length) copyLineBreaks(doc, track, other);
+  else copyLineBreaks(doc, other, track);
+  track.lineLink = other.id;
+  other.lineLink = track.id;
+  return true;
+}
+
+function unlinkTrackLines(doc, track) {
+  const partner = lineLinkPartner(doc, track);
+  delete track.lineLink;
+  if (partner) delete partner.lineLink;
 }
 
 function makeProject(subdivision = 3, bars = 1, meter = null) {
@@ -513,6 +590,8 @@ function readProject(input) {
     if (type === 'bell' && (track.bellFor === null || typeof track.bellFor === 'string')) {
       part.bellFor = track.bellFor;
     }
+    // 1.77: the partner of a track that breaks lines together (checked once every track is read).
+    if (typeof track.lineLink === 'string' && /^[a-z0-9-]{1,40}$/i.test(track.lineLink)) part.lineLink = track.lineLink;
     if (track.tempoRatio !== undefined) {
       if (!inRange(track.tempoRatio, MIN_TEMPO_RATIO, MAX_TEMPO_RATIO)) throw new Error(t('err.measures'));
       part.tempoRatio = track.tempoRatio;
@@ -528,6 +607,7 @@ function readProject(input) {
     doc.tracks.push(part);
   }
   restoreTrackPairs(doc);
+  syncLineLinks(doc);
   if (input.version !== 1) doc.repeat = readRepeat(input.repeat, scoreBars(doc));
   if (projectSampleBytes(doc) > SAMPLE_BUDGET) throw new Error(t('err.sampleBudget'));
   return doc;

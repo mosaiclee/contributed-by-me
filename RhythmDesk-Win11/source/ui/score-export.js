@@ -6,6 +6,17 @@ function scoreXml(value) {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 }
 
+// 1.77: the text a clipped label shows on screen: what fits its box, ending with an ellipsis.
+function scoreFitText(node, value) {
+  if (node.scrollWidth <= node.clientWidth) return value;
+  const style = getComputedStyle(node), context = document.createElement('canvas').getContext('2d');
+  if (!context) return value;
+  context.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+  const chars = Array.from(value);
+  while (chars.length > 1 && context.measureText(chars.join('') + '…').width > node.clientWidth) chars.pop();
+  return chars.join('') + '…';
+}
+
 // Snapshot the rendered score geometry. Scrolling cancels out of these relative
 // bounds; zoom is deliberately retained. Playback padding and editing controls
 // are excluded from the printable extent.
@@ -29,8 +40,9 @@ function scorePrintLines(project, renderedRows) {
   for (const track of project.tracks) {
     const {row, entries} = renderedRows.get(track.id);
     const head = row.querySelector('.staff-head');
-    // Sticky headers must use their natural row position, not the scrolled position.
-    const rowRect = row.getBoundingClientRect(), headRect = head.getBoundingClientRect();
+    // Sticky headers must use their natural row position, not the scrolled position. 1.77: a track that
+    // breaks lines together draws no box of its own (display: contents); its line-link box gives that position.
+    const rowRect = (row.closest('.staff-link') ?? row).getBoundingClientRect(), headRect = head.getBoundingClientRect();
     const title = track.name + '  ' + presetLabelForTrack(track);
     const fontScale = head.offsetHeight ? headRect.height / head.offsetHeight : 1;
     items.push({x:rowRect.left,y:headRect.top,width:Math.max(180,title.length*11)*fontScale,height:headRect.height,
@@ -49,6 +61,9 @@ function scorePrintLines(project, renderedRows) {
       add(svg,'<svg width="100%" height="100%" viewBox="'+svg.getAttribute('viewBox')+'">'+svg.innerHTML+'</svg>');
       const marker=boundary.querySelector('.measure-marker');if(marker)addText(marker,marker.textContent);
     }
+    // 1.77: tracks that break lines together: the brace joining each pair of lines and the name beside each line.
+    for (const brace of row.querySelectorAll('.line-brace')) add(brace, '<rect width="100%" height="100%" rx="1.5" fill="#9fb3cc"/>');
+    for (const tag of row.querySelectorAll('.line-tag')) addText(tag, scoreFitText(tag, tag.textContent));
   }
   if(!items.length)throw new Error('Empty score');
   const margin=32, titleHeight=70;

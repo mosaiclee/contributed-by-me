@@ -200,7 +200,8 @@ async function checks(browser, file) {
     assert(body.includes('音色库文件（.sounds.json）会导入音色库'), 'received-file entry');
     assert(body.includes('a sound library file (.sounds.json) is imported into the sound library'), 'received-file entry, English');
   }
-  assert.match(await page.evaluate(() => t('help.aboutUpdate')), /^本版：新增「音色库」导出与导入/);
+  // The About text names the sound library (1.76: this release; 1.77 and later: the previous release).
+  assert.match(await page.evaluate(() => t('help.aboutUpdate')), /新增「音色库」导出与导入/);
 
   // 1. Nothing to export yet (Home ⋯ menu); both menu items are there and enabled.
   assert.deepEqual(await library(page), []);

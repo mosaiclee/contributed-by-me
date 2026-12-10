@@ -127,6 +127,15 @@ h2 { margin: 0; font-size: 19px; white-space: nowrap; }
 .add-track:hover:not(:disabled) { background: var(--blue); }
 .staff.silent .staff-line { opacity: .48; }
 .staff-line.wrapped-line { margin-top: 8px; padding-top: 44px; border-top: 1px dashed #d4d6dc; }
+/* 1.77: two tracks that break lines together share one box; below both headers their lines alternate. */
+.staff-link { display: flex; flex-direction: column; margin-bottom: 10px; }
+.staff.linked { display: contents; }
+.staff.linked .staff-line { position: relative; padding-left: 136px; }
+.staff.link-lower .staff-line.wrapped-line { margin-top: 0; border-top: 0; }
+.line-brace { position: absolute; left: 5px; width: 4px; border-radius: 2px; background: #9fb3cc; pointer-events: none; }
+.link-upper .line-brace { top: 38px; bottom: 0; }
+.link-lower .line-brace { top: 0; bottom: 6px; }
+.line-tag { position: absolute; left: 16px; width: 112px; top: calc(50% + 20px); transform: translateY(-50%); overflow: hidden; color: #3b4652; font-size: 16px; font-weight: 600; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
 .barline.line-end::after { content: "↵"; position: absolute; right: -13px; top: -11px; color: #8d9098; font-size: 12px; pointer-events: none; }
 .transport { background: var(--chrome); border-top: 1px solid var(--rule); z-index: 3; }
 .transport-inner { max-width: 620px; min-height: 52px; margin: auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); place-items: center; position: relative; }
@@ -290,6 +299,9 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: var(--blue); curs
 @media (max-width: 650px) {
   #score { --measure-base: clamp(300px, calc(100vw - 8px), 480px); --barline-width: 31px; --barline-note-gap: 20px; padding-inline: calc(14px + var(--follow-gutter, 0px)); }
   .staff { min-height: 107px; margin-bottom: 8px; }
+  .staff-link { margin-bottom: 8px; }
+  .staff.linked .staff-line { padding-left: 98px; }
+  .line-tag { left: 13px; width: 80px; font-size: 14px; }
   .staff-head strong { font-size: 18px; } .staff-head .detail { font-size: 15px; }
   #score { --old-beat-gap: 3.6px; }
   .barline svg { max-width: 20px; margin-inline: auto; }
