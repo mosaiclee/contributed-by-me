@@ -383,10 +383,11 @@ function trackBlocks(doc) {
       blocks.push([track]);
     }
   }
-  // 1.77: two tracks that break lines together stay neighbours: their blocks join into one.
+  // 1.77: tracks that break lines together stay neighbours: their blocks join into one (1.78: every block
+  // of the same line group).
   return blocks.reduce((joined, block) => {
     const last = joined.at(-1)?.at(-1);
-    if (last && last.lineLink === block[0].id && block[0].lineLink === last.id) joined.at(-1).push(...block);
+    if (last && last.lineGroup !== undefined && last.lineGroup === block[0].lineGroup) joined.at(-1).push(...block);
     else joined.push(block);
     return joined;
   }, []);
@@ -395,7 +396,8 @@ function trackBlocks(doc) {
 // 1.60: an independent copy of one track with all of its content (notes, sticking, measures, group
 // meters, split cells, tempo, loops, line breaks, sounds, preset and mix), placed directly below the
 // track or below its Bell/Drum pair. A copied Bell is not paired with any drum. 1.77: the copy goes below a
-// pair of tracks that break lines together, and it does not break lines with any track.
+// pair of tracks that break lines together (1.78: below the whole line group), and it does not break lines
+// with any track.
 function duplicateTrack(doc, track, name) {
   if (doc.tracks.length >= TRACK_LIMIT || !doc.tracks.includes(track)) return null;
   const copy = structuredClone(track);
@@ -404,7 +406,7 @@ function duplicateTrack(doc, track, name) {
   copy.id = `t${number}`;
   copy.name = shortText(name, 28, track.name);
   if (copy.type === 'bell') copy.bellFor = null;
-  delete copy.lineLink;
+  delete copy.lineGroup;
   const block = trackBlocks(doc).find(items => items.includes(track));
   doc.tracks.splice(doc.tracks.indexOf(block.at(-1)) + 1, 0, copy);
   return copy;
@@ -418,73 +420,130 @@ function detachTrackPair(doc, track) {
   }
 }
 
-// 1.77: two neighbouring tracks can break lines together (track.lineLink names the partner, on both tracks).
-// Their lines alternate on screen and in score exports, and they keep the same line breaks.
-function lineLinkPartner(doc, track) {
-  const index = doc.tracks.indexOf(track);
-  if (index < 0 || !track.lineLink) return null;
-  return [doc.tracks[index - 1], doc.tracks[index + 1]]
-    .find(item => item?.id === track.lineLink && item.lineLink === track.id) ?? null;
+// 1.77, 1.78: neighbouring tracks can break lines together. A line group is a run of two or more
+// neighbouring tracks with the same track.lineGroup label; their lines alternate on screen and in score
+// exports, and they keep the same line breaks. (1.77 linked only pairs, stored as track.lineLink, the
+// partner's id; readProject turns such pairs into groups.)
+function lineGroupOf(doc, track) {
+  let first = doc.tracks.indexOf(track);
+  if (first < 0 || track.lineGroup === undefined) return null;
+  let last = first;
+  while (doc.tracks[first - 1]?.lineGroup === track.lineGroup) first--;
+  while (doc.tracks[last + 1]?.lineGroup === track.lineGroup) last++;
+  return last > first ? doc.tracks.slice(first, last + 1) : null;
 }
 
-// Drop links whose partner is missing, does not link back or is no longer a neighbour.
-function restoreLineLinks(doc) {
-  let dropped = false;
-  for (const track of doc.tracks) {
-    if (track.lineLink === undefined || lineLinkPartner(doc, track)) continue;
-    delete track.lineLink;
-    dropped = true;
+// Every line group, top to bottom.
+function lineGroups(doc) {
+  return doc.tracks.map(track => lineGroupOf(doc, track)).filter((group, index) => group?.[0] === doc.tracks[index]);
+}
+
+function newLineGroupLabel(doc) {
+  let number = 1;
+  while (doc.tracks.some(track => track.lineGroup === `g${number}`)) number++;
+  return `g${number}`;
+}
+
+// A track left alone loses its label; a label used again further down (a group split by a track that left it)
+// gets a new one there. Returns whether a label changed.
+function restoreLineGroups(doc) {
+  let changed = false;
+  const seen = new Set();
+  for (let index = 0; index < doc.tracks.length;) {
+    const label = doc.tracks[index].lineGroup;
+    let end = index + 1;
+    if (label === undefined) {
+      index = end;
+      continue;
+    }
+    while (doc.tracks[end]?.lineGroup === label) end++;
+    const run = doc.tracks.slice(index, end);
+    if (run.length < 2) {
+      delete run[0].lineGroup;
+      changed = true;
+    } else if (seen.has(label)) {
+      const fresh = newLineGroupLabel(doc);
+      for (const track of run) track.lineGroup = fresh;
+      seen.add(fresh);
+      changed = true;
+    } else seen.add(label);
+    index = end;
   }
-  return dropped;
+  return changed;
 }
 
-// The target takes the source's line breaks; it keeps its own breaks after the source's last measure
-// (the extra lines of a longer track).
-function copyLineBreaks(doc, source, target) {
-  const bars = trackBars(doc, source);
-  setTrackLineBreaks(doc, target, [...trackLineBreaks(doc, source), ...trackLineBreaks(doc, target).filter(bar => bar >= bars)]);
+// 1.77 files: two neighbouring tracks that name each other in track.lineLink become a line group.
+function readLineLinks(doc) {
+  doc.tracks.forEach((track, index) => {
+    const next = doc.tracks[index + 1];
+    if (next && track.lineLink === next.id && next.lineLink === track.id &&
+        track.lineGroup === undefined && next.lineGroup === undefined) {
+      track.lineGroup = next.lineGroup = newLineGroupLabel(doc);
+    }
+  });
+  for (const track of doc.tracks) delete track.lineLink;
 }
 
-function sameLineBreaks(doc, upper, lower) {
-  const shared = Math.min(trackBars(doc, upper), trackBars(doc, lower));
-  const inside = track => String(trackLineBreaks(doc, track).filter(bar => bar < shared));
-  return inside(upper) === inside(lower);
-}
-
-// After a change (before: the score just before it; none when a file is read): when the lower track of a
-// linked pair alone changed its line breaks, the upper track takes them; otherwise the lower track takes the
-// upper track's. Returns whether a link was dropped or line breaks were copied.
-function syncLineLinks(doc, before = null) {
-  let changed = restoreLineLinks(doc);
-  const moved = track => {
-    const old = before?.tracks.find(item => item.id === track.id);
-    return !old || String(trackLineBreaks(before, old)) !== String(trackLineBreaks(doc, track));
-  };
-  for (let index = 0; index + 1 < doc.tracks.length; index++) {
-    const upper = doc.tracks[index], lower = doc.tracks[index + 1];
-    if (upper.lineLink !== lower.id || lower.lineLink !== upper.id || sameLineBreaks(doc, upper, lower)) continue;
-    if (before && moved(lower) && !moved(upper)) copyLineBreaks(doc, lower, upper);
-    else copyLineBreaks(doc, upper, lower);
+// Give every track of a group the same line breaks. The tracks are asked in `order` (the first leads): the
+// break before a measure is taken from the first track in that order that has the measure, so a longer track
+// keeps its own breaks after the end of the shorter ones. Returns whether a track changed.
+function alignLineBreaks(doc, group, order = group) {
+  const bars = new Map(group.map(track => [track, trackBars(doc, track)]));
+  const breaks = new Map(group.map(track => [track, trackLineBreaks(doc, track)]));
+  const shared = [];
+  for (let bar = 1; bar < Math.max(...bars.values()); bar++) {
+    if (breaks.get(order.find(track => bar < bars.get(track))).includes(bar)) shared.push(bar);
+  }
+  let changed = false;
+  for (const track of group) {
+    const next = shared.filter(bar => bar < bars.get(track));
+    if (String(next) === String(breaks.get(track))) continue;
+    setTrackLineBreaks(doc, track, next);
     changed = true;
   }
   return changed;
 }
 
-// The track whose menu was used passes on its line breaks; without any it takes the other track's.
+// After a change (before: the score just before it; none when a file is read): when exactly one track of a
+// group changed its line breaks, it leads; otherwise the tracks lead from the top down. Returns whether a
+// label was dropped or changed, or line breaks were copied.
+function syncLineGroups(doc, before = null) {
+  let changed = restoreLineGroups(doc);
+  for (const group of lineGroups(doc)) {
+    const moved = before ? group.filter(track => {
+      const old = before.tracks.find(item => item.id === track.id);
+      return !old || String(trackLineBreaks(before, old)) !== String(trackLineBreaks(doc, track));
+    }) : [];
+    const order = moved.length === 1 ? [moved[0], ...group.filter(track => track !== moved[0])] : group;
+    if (alignLineBreaks(doc, group, order)) changed = true;
+  }
+  return changed;
+}
+
+// Link a track with its neighbour `other`; either may already be in a group, and the groups join. The track
+// whose menu was used passes on its line breaks (its group's); without any it takes the other track's.
 function linkTrackLines(doc, track, other) {
   const index = doc.tracks.indexOf(track), next = doc.tracks.indexOf(other);
-  if (index < 0 || next < 0 || Math.abs(next - index) !== 1 || track.lineLink || other.lineLink) return false;
-  if (trackLineBreaks(doc, track).length) copyLineBreaks(doc, track, other);
-  else copyLineBreaks(doc, other, track);
-  track.lineLink = other.id;
-  other.lineLink = track.id;
+  if (index < 0 || next < 0 || Math.abs(next - index) !== 1) return false;
+  const mine = lineGroupOf(doc, track) ?? [track], theirs = lineGroupOf(doc, other) ?? [other];
+  if (mine.includes(other)) return false;
+  const order = trackLineBreaks(doc, track).length ? [track, ...mine.filter(item => item !== track), ...theirs]
+    : [other, ...theirs.filter(item => item !== other), ...mine];
+  const group = index < next ? [...mine, ...theirs] : [...theirs, ...mine];
+  const label = group[0].lineGroup ?? group.at(-1).lineGroup ?? newLineGroupLabel(doc);
+  for (const item of group) item.lineGroup = label;
+  alignLineBreaks(doc, group, order);
   return true;
 }
 
-function unlinkTrackLines(doc, track) {
-  const partner = lineLinkPartner(doc, track);
-  delete track.lineLink;
-  if (partner) delete partner.lineLink;
+// The track leaves its group; the tracks above and below it stay groups where two or more remain together.
+function leaveLineGroup(doc, track) {
+  delete track.lineGroup;
+  restoreLineGroups(doc);
+}
+
+function unlinkLineGroup(doc, track) {
+  for (const item of lineGroupOf(doc, track) ?? []) delete item.lineGroup;
 }
 
 function makeProject(subdivision = 3, bars = 1, meter = null) {
@@ -590,8 +649,10 @@ function readProject(input) {
     if (type === 'bell' && (track.bellFor === null || typeof track.bellFor === 'string')) {
       part.bellFor = track.bellFor;
     }
-    // 1.77: the partner of a track that breaks lines together (checked once every track is read).
+    // 1.77: the partner of a track that breaks lines together; 1.78: the label of its line group (both checked
+    // once every track is read).
     if (typeof track.lineLink === 'string' && /^[a-z0-9-]{1,40}$/i.test(track.lineLink)) part.lineLink = track.lineLink;
+    if (typeof track.lineGroup === 'string' && /^[a-z0-9-]{1,40}$/i.test(track.lineGroup)) part.lineGroup = track.lineGroup;
     if (track.tempoRatio !== undefined) {
       if (!inRange(track.tempoRatio, MIN_TEMPO_RATIO, MAX_TEMPO_RATIO)) throw new Error(t('err.measures'));
       part.tempoRatio = track.tempoRatio;
@@ -607,7 +668,8 @@ function readProject(input) {
     doc.tracks.push(part);
   }
   restoreTrackPairs(doc);
-  syncLineLinks(doc);
+  readLineLinks(doc);
+  syncLineGroups(doc);
   if (input.version !== 1) doc.repeat = readRepeat(input.repeat, scoreBars(doc));
   if (projectSampleBytes(doc) > SAMPLE_BUDGET) throw new Error(t('err.sampleBudget'));
   return doc;

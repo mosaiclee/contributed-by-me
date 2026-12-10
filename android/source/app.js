@@ -373,8 +373,8 @@ function change(action, rebuild = false, updatedTrack) {
   }
   action();
   // 1.77: tracks that break lines together get the same line breaks; when that touched another track, the
-  // whole score is drawn again.
-  const linked = syncLineLinks(doc, undoStack.at(-1));
+  // whole score is drawn again (1.78: line groups of any size).
+  const linked = syncLineGroups(doc, undoStack.at(-1));
   syncVersion(doc);
   if (rebuild) render(linked ? undefined : updatedTrack);
   persist();
@@ -584,13 +584,14 @@ function boundaryAt(track, bar, measure, side = '', showPending = true) {
   return line;
 }
 
-// 1.77: whether a drawn track sits where its line link puts it: in a line-link box with its partner, or on
-// its own. A track redrawn alone keeps its place there; otherwise the whole score is drawn again.
+// 1.77: whether a drawn track sits where its line link puts it: in a line-link box with exactly the tracks of
+// its line group (1.78: two or more), or on its own. A track redrawn alone keeps its place there; otherwise
+// the whole score is drawn again.
 function lineLinkLayoutFits(track, row) {
   const box = row.parentElement?.classList.contains('staff-link') ? row.parentElement : null;
-  const partner = lineLinkPartner(doc, track);
-  if (!box || !partner) return !box && !partner;
-  return [...box.children].some(node => node !== row && node.dataset.trackId === partner.id);
+  const group = lineGroupOf(doc, track);
+  if (!box || !group) return !box && !group;
+  return String([...box.children].map(node => node.dataset.trackId)) === String(group.map(item => item.id));
 }
 
 function renderScore(updatedTrack) {
@@ -604,11 +605,13 @@ function renderScore(updatedTrack) {
     const row = document.createElement('section');
     row.className = 'staff';
     row.dataset.trackId = track.id;
-    // 1.77: two tracks that break lines together share one box. Below both headers their lines alternate
-    // (upper line 1, lower line 1, upper line 2, …); each line shows the track name, a brace joins each pair.
-    const partner = lineLinkPartner(doc, track);
-    const upper = Boolean(partner) && doc.tracks.indexOf(track) < doc.tracks.indexOf(partner);
-    if (partner) row.classList.add('linked', upper ? 'link-upper' : 'link-lower');
+    // 1.77: tracks that break lines together share one box (1.78: a line group of two or more). Below all
+    // their headers the lines alternate (line 1 of each track, then line 2 of each, …); each line shows the
+    // track name, and a brace joins the lines of one row.
+    const linkGroup = lineGroupOf(doc, track);
+    const member = linkGroup ? linkGroup.indexOf(track) : -1;
+    const lineCounts = linkGroup?.map(item => trackLineBreaks(doc, item).length + 1);
+    if (linkGroup) row.classList.add('linked', member === 0 ? 'link-upper' : 'link-lower');
     for (const type of ['click', 'contextmenu']) {
       row.addEventListener(type, event => {
         if (!blockOtherTrack(track.id)) return;
@@ -618,7 +621,7 @@ function renderScore(updatedTrack) {
     }
     const header = document.createElement('div');
     header.className = 'staff-head';
-    if (partner) header.style.order = upper ? 0 : 1;
+    if (linkGroup) header.style.order = member;
     const title = document.createElement('strong');
     title.textContent = track.name;
     header.append(title);
@@ -644,8 +647,12 @@ function renderScore(updatedTrack) {
     const newLine = () => {
       const node = document.createElement('div');
       node.className = 'staff-line';
-      if (partner) {
-        node.style.order = 2 + lines.length * 2 + (upper ? 0 : 1);
+      if (linkGroup) {
+        const index = lines.length, size = linkGroup.length;
+        node.style.order = size + index * size + member;
+        // The first and the last line of a row start and end its brace.
+        if (!lineCounts.slice(0, member).some(count => count > index)) node.classList.add('row-first');
+        if (!lineCounts.slice(member + 1).some(count => count > index)) node.classList.add('row-last');
         const brace = document.createElement('span');
         brace.className = 'line-brace';
         brace.setAttribute('aria-hidden', 'true');
@@ -814,8 +821,8 @@ function renderScore(updatedTrack) {
     row.append(header);
     for (const staffLine of lines) row.append(staffLine);
     if (lines.length > 1) row.classList.add('wrapped');
-    if (partner && !previousRow) {
-      if (upper) {
+    if (linkGroup && !previousRow) {
+      if (member === 0) {
         linkBox = document.createElement('div');
         linkBox.className = 'staff-link';
         content.append(linkBox);
@@ -1211,8 +1218,8 @@ function renderAndroidSegment(force = false) {
 async function exportFollowDiagnostics() {
   if (ANDROID_HOST && engine.running && !engine.paused) await togglePlayback();
   logAndroidFollow('export');
-  const data={version:'1.77',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
-  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.77.json');
+  const data={version:'1.78',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.78.json');
   notify(t('msg.followDiagnosticsExport'));
 }
 
@@ -2829,10 +2836,11 @@ function openTrackMenu(track, anchor) {
   const range = track.loops.find(loop => loop.from <= bar && bar < loop.to);
   const blocks = trackBlocks(doc);
   const index = blocks.findIndex(block => block.includes(track));
-  const partner = lineLinkPartner(doc, track);
+  const linkGroup = lineGroupOf(doc, track);
   const position = doc.tracks.indexOf(track);
+  // 1.78: a track also links with a neighbour outside its line group; that neighbour's group joins in.
   const neighbours = [['track.linkUp', doc.tracks[position - 1]], ['track.linkDown', doc.tracks[position + 1]]]
-    .filter(([, other]) => other);
+    .filter(([, other]) => other && !linkGroup?.includes(other));
   function move(direction) {
     const next = index + direction;
     change(() => {
@@ -2854,16 +2862,19 @@ function openTrackMenu(track, anchor) {
     [t('tempo.track'), () => openTempoEditor(track)],
     [t('track.edit'), () => openTrackEditor(track)],
     [t('track.sample'), () => openSamplePanel(track)],
-    ...(partner ? [
-      [t('track.clearLinkedBreaks'), () => {
-        change(() => { setTrackLineBreaks(doc, track, []); setTrackLineBreaks(doc, partner, []); });
+    ...(linkGroup ? [
+      [linkGroup.length === 2 ? t('track.clearLinkedBreaks') : t('track.clearGroupBreaks', {count: linkGroup.length}), () => {
+        change(() => { for (const item of linkGroup) setTrackLineBreaks(doc, item, []); });
         renderScore();
-      }, !trackLineBreaks(doc, track).length && !trackLineBreaks(doc, partner).length],
-      [t('track.unlinkLines', {track: partner.name}), () => unlinkLines(track)]
+      }, !linkGroup.some(item => trackLineBreaks(doc, item).length)],
+      ...(linkGroup.length === 2 ? [[t('track.unlinkLines', {track: linkGroup.find(item => item !== track).name}), () => unlinkLines(track)]] : [
+        [t('track.leaveLines'), () => leaveLines(track)],
+        [t('track.unlinkGroup', {count: linkGroup.length}), () => unlinkLines(track)]
+      ])
     ] : [
-      [t('track.clearBreaks'), () => { change(() => setTrackLineBreaks(doc, track, [])); renderScore(); }, !trackLineBreaks(doc, track).length],
-      ...neighbours.map(([key, other]) => [t(key, {track: other.name}), () => linkLines(track, other), Boolean(other.lineLink)])
+      [t('track.clearBreaks'), () => { change(() => setTrackLineBreaks(doc, track, [])); renderScore(); }, !trackLineBreaks(doc, track).length]
     ]),
+    ...neighbours.map(([key, other]) => [t(key, {track: other.name}), () => linkLines(track, other)]),
     [track.mute ? t('track.unmute') : t('track.mute'), () => { change(() => { track.mute = !track.mute; }); refreshMix(); }],
     [t('track.mix'), showMixer],
     [t('track.clearNotes'), () => confirmClearTrackNotes(track), !track.cells.some(Boolean)],
@@ -2889,7 +2900,8 @@ function openTrackBoundary(track, bar, anchor, side = '') {
   const incoming = track.loops.find(range => range.to === bar);
   const bars = trackBars(doc, track);
   const broken = trackLineBreaks(doc, track).includes(bar);
-  const partner = lineLinkPartner(doc, track);
+  const linkGroup = lineGroupOf(doc, track);
+  const partner = linkGroup?.length === 2 ? linkGroup.find(item => item !== track) : null;
   const copyingFrom = measureCopyStart?.track === track ? measureCopyStart.bar : null;
   const copyable = measure && side !== 'end';
   const copyEnd = copyBoundaryEnd(copyingFrom, bar, side, bars);
@@ -2910,7 +2922,9 @@ function openTrackBoundary(track, bar, anchor, side = '') {
     ...(incoming ? [[t('loop.timesIncoming', {state: loopTimesState(incoming)}), () => openLoopTimesDialog(track, incoming)]] : []),
     ...(outgoing ? [[t('loop.timesOutgoing', {state: loopTimesState(outgoing)}), () => openLoopTimesDialog(track, outgoing)]] : []),
     [t('bar.insert'), () => insertTrackMeasureAt(track, bar, side)],
-    [partner ? t(broken ? 'bar.unbreakLinked' : 'bar.breakLinked', {track: partner.name}) : broken ? t('bar.unbreak') : t('bar.break'),
+    [partner ? t(broken ? 'bar.unbreakLinked' : 'bar.breakLinked', {track: partner.name})
+      : linkGroup ? t(broken ? 'bar.unbreakGroup' : 'bar.breakGroup', {count: linkGroup.length})
+      : broken ? t('bar.unbreak') : t('bar.break'),
       () => toggleTrackBreakAt(track, bar), bar <= 0 || bar >= bars],
     [t('bar.delete', {bar: bar + 1}), () => deleteTrackMeasure(track, bar), !measure || bars < 2],
     [t('bar.loopStart'), () => {
@@ -2982,29 +2996,52 @@ function toggleTrackBreakAt(track, bar) {
   // Display only: no playback restart, the playhead is repainted on the new layout.
   change(() => toggleTrackLineBreak(doc, track, bar));
   renderScore();
-  // 1.77: on a track that breaks lines together the partner changes too (inside the partner's measures).
-  const partner = lineLinkPartner(doc, track);
-  if (partner && trackLineBreaks(doc, partner).includes(bar) === adding) {
-    notify(t(adding ? 'bar.breakOnLinked' : 'bar.breakOffLinked', {track: track.name, partner: partner.name, bar: bar + 1}));
+  // 1.77: on a track that breaks lines together the other tracks of its line group change too (inside their
+  // own measures; 1.78: groups of any size).
+  const group = lineGroupOf(doc, track) ?? [];
+  const others = group.filter(item => item !== track && trackLineBreaks(doc, item).includes(bar) === adding);
+  if (others.length === 1) {
+    notify(t(adding ? 'bar.breakOnLinked' : 'bar.breakOffLinked', {track: track.name, partner: others[0].name, bar: bar + 1}));
+  } else if (others.length) {
+    const tracks = trackNameList(group.filter(item => item === track || others.includes(item)));
+    notify(t(adding ? 'bar.breakOnGroup' : 'bar.breakOffGroup', {tracks, bar: bar + 1}));
   } else notify(t(adding ? 'bar.breakOn' : 'bar.breakOff', {track: track.name, bar: bar + 1}));
 }
 
-// 1.77: lock two neighbouring tracks so they break lines together (their lines alternate), or unlock them.
+// 1.78: track names for a notice: 「A」、「B」与「C」 or “A”, “B” and “C”.
+function trackNameList(tracks) {
+  const names = tracks.map(item => lang === 'zh' ? `「${item.name}」` : `“${item.name}”`);
+  return names.length < 2 ? names.join('') :
+    names.slice(0, -1).join(lang === 'zh' ? '、' : ', ') + (lang === 'zh' ? '与' : ' and ') + names.at(-1);
+}
+
+// 1.77: lock two neighbouring tracks so they break lines together (their lines alternate), or unlock them
+// (1.78: the neighbour may be in a line group, which the track joins; a group can be unlocked as a whole).
 // Display only, like line breaks: playback goes on.
 function linkLines(track, other) {
-  const [upper, lower] = doc.tracks.indexOf(track) < doc.tracks.indexOf(other) ? [track, other] : [other, track];
   change(() => linkTrackLines(doc, track, other));
   renderScore();
-  notify(t('track.linesLinked', {upper: upper.name, lower: lower.name}));
+  const group = lineGroupOf(doc, track) ?? [];
+  if (group.length === 2) notify(t('track.linesLinked', {upper: group[0].name, lower: group[1].name}));
+  else notify(t('track.groupLinked', {tracks: trackNameList(group)}));
 }
 
 function unlinkLines(track) {
-  const partner = lineLinkPartner(doc, track);
-  if (!partner) return;
-  const [upper, lower] = doc.tracks.indexOf(track) < doc.tracks.indexOf(partner) ? [track, partner] : [partner, track];
-  change(() => unlinkTrackLines(doc, track));
+  const group = lineGroupOf(doc, track);
+  if (!group) return;
+  change(() => unlinkLineGroup(doc, track));
   renderScore();
-  notify(t('track.linesUnlinked', {upper: upper.name, lower: lower.name}));
+  if (group.length === 2) notify(t('track.linesUnlinked', {upper: group[0].name, lower: group[1].name}));
+  else notify(t('track.groupUnlinked', {tracks: trackNameList(group)}));
+}
+
+// 1.78: one track leaves a group of three or more; the tracks above and below it stay groups where two or
+// more remain together.
+function leaveLines(track) {
+  if (!lineGroupOf(doc, track)) return;
+  change(() => leaveLineGroup(doc, track));
+  renderScore();
+  notify(t('track.groupLeft', {track: track.name}));
 }
 
 function cancelLoopStart() {

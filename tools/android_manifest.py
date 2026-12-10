@@ -6,8 +6,8 @@ Usage: python3 android_manifest.py VERSION OUT.xml [CHECK_OLD_MANIFEST OLD_VERSI
 open in it ("Open with" / "Share"). 1.74 adds the Application class .App, which gives the editor page the
 share bridge, and the provider .SharedFiles, which serves the score files RhythmDesk shares (not exported;
 readable only with the share intent's grant). The launcher activity .Main is unchanged, so home-screen icons
-keep working. 1.75, 1.76 and 1.77 change only the version. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION
-1.72: the original layout; 1.73: with .Inbox; 1.74, 1.75 and 1.76: with .App and .SharedFiles as well) is encoded
+keep working. 1.75 to 1.78 change only the version. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION
+1.72: the original layout; 1.73: with .Inbox; 1.74 to 1.77: with .App and .SharedFiles as well) is encoded
 first and must equal that file byte for byte, which shows the encoder still writes it.
 """
 import struct
@@ -152,11 +152,11 @@ def encode(root):
 
 
 def encode_old(version):
-    """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox), 1.73 (with .Inbox), 1.74, 1.75 or 1.76
-    (with .App and .SharedFiles as well, the layout 1.75, 1.76 and 1.77 keep)."""
+    """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox), 1.73 (with .Inbox), or 1.74 to 1.77
+    (with .App and .SharedFiles as well, the layout 1.75 to 1.78 keep)."""
     global MAPPED
     layouts = {'1.72': (9, False, False), '1.73': (13, True, False), '1.74': (15, True, True), '1.75': (15, True, True),
-               '1.76': (15, True, True)}
+               '1.76': (15, True, True), '1.77': (15, True, True)}
     if version not in layouts:
         raise SystemExit(f'OLD_VERSION must be one of {", ".join(layouts)}')
     mapped, inbox, share = layouts[version]

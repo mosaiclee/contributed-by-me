@@ -18,6 +18,8 @@
 //     long) and the titles at the score's left edge;
 //   - English labels; playback runs over linked lines; the help text describes the feature; no network
 //     requests and no page errors.
+// 1.78 stores line groups (track.lineGroup) instead of pairs (track.lineLink) and lets a linked track link with
+// a neighbour outside its group: the checks read a track's partner from its group and expect those menu items.
 // Run:
 //   node editor177.e2e.cjs ../../RhythmDesk.html ../../../android/index.html ../../../ios/index.html [iPhone offline .html]
 const assert = require('node:assert/strict');
@@ -35,7 +37,7 @@ function kindOf(html) {
 }
 
 const state = page => page.evaluate(() => Object.fromEntries(doc.tracks.map(track =>
-  [track.name, {link: doc.tracks.find(item => item.id === track.lineLink)?.name ?? null, breaks: trackLineBreaks(doc, track),
+  [track.name, {link: lineGroupOf(doc, track)?.filter(item => item !== track).map(item => item.name).join('+') ?? null, breaks: trackLineBreaks(doc, track),
     bars: trackBars(doc, track)}])));
 const order = page => page.evaluate(() => doc.tracks.map(track => track.name));
 const notice = page => page.evaluate(() => el.status.textContent);
@@ -118,8 +120,8 @@ async function checks(browser, file) {
 
   // Help text.
   const body = await page.evaluate(() => document.body.innerHTML);
-  assert(body.includes('<dt>同步换行（两轨交替排列）</dt>') && body.includes('<dt>Synchronized line breaks (alternating lines)</dt>'), 'guide entry');
-  assert(body.includes('配对轨道和同步换行的两轨作为一组移动') && body.includes('同步换行的两轨同样交替排列并标注轨道名'), 'guide mentions moving and export');
+  assert(body.includes('<dt>同步换行（多轨交替排列）</dt>') && body.includes('<dt>Synchronized line breaks (alternating lines)</dt>'), 'guide entry');
+  assert(body.includes('配对轨道和同步换行的轨道作为一组移动') && body.includes('同步换行的轨道同样交替排列并标注轨道名'), 'guide mentions moving and export');
 
   // The demo score with 8 measures in every track: Break, Shekere, Djembe 1, Djembe 2, Kenkeni Bell, Kenkeni,
   // Sangba Bell, Sangba, Dununba Bell, Dununba.
@@ -179,9 +181,10 @@ async function checks(browser, file) {
   assert.equal(await page.locator('.staff-link').count(), 1);
   items = await trackMenu(page, 'Dununba Bell');
   assert(items.includes('清除两轨换行') && items.includes('取消与「Dununba」同步换行'));
-  assert(!items.some(item => item.includes('同步换行') && item.startsWith('与')), 'a linked track offers no other link');
+  assert.deepEqual(items.filter(item => item.includes('同步换行') && item.startsWith('与')), ['与上方「Sangba」同步换行'],
+    'a linked track only offers its neighbour outside the pair (1.78)');
   items = await trackMenu(page, 'Sangba');
-  assert(await isDisabled(page, '与下方「Dununba Bell」同步换行'), 'a linked neighbour cannot be linked again');
+  assert.equal(await isDisabled(page, '与下方「Dununba Bell」同步换行'), false, 'a linked neighbour can be linked: its group joins (1.78)');
   await page.evaluate(() => closePopups());
   console.log(`  PASS linking (${kind}): menu, line breaks taken over, alternating lines, undo/redo`);
 
@@ -263,7 +266,7 @@ async function checks(browser, file) {
   s = await state(page);
   assert.deepEqual([s.Shekere.breaks, s['Djembe 1'].breaks], [[3], [3]], 'the menu track passes on its breaks');
   await trackMenu(page, 'Djembe 2');
-  assert(await isDisabled(page, '与上方「Djembe 1」同步换行'));
+  assert.equal(await isDisabled(page, '与上方「Djembe 1」同步换行'), false, 'a linked neighbour can be linked (1.78)');
   await choose(page, '与下方「Kenkeni Bell」同步换行');
   s = await state(page);
   assert.deepEqual([s['Djembe 2'].breaks, s['Kenkeni Bell'].breaks], [[2], [2]], 'a menu track without breaks takes the partner’s');
@@ -313,11 +316,12 @@ async function checks(browser, file) {
     const text = JSON.stringify(doc);
     const read = data => {
       const project = readProject(data);
-      return project.tracks.map(track => [track.name, project.tracks.find(item => item.id === track.lineLink)?.name ?? null, trackLineBreaks(project, track)]);
+      return project.tracks.map(track => [track.name, lineGroupOf(project, track)?.filter(item => item !== track).map(item => item.name).join('+') ?? null,
+        trackLineBreaks(project, track)]);
     };
     const data = JSON.parse(text);
     const plain = JSON.parse(text);
-    for (const track of plain.tracks) delete track.lineLink;
+    for (const track of plain.tracks) delete track.lineGroup;
     const broken = JSON.parse(text);
     const byName = name => broken.tracks.find(track => track.name === name);
     byName('Break').lineLink = byName('Dununba').id;          // one-sided and not a neighbour
@@ -326,7 +330,7 @@ async function checks(browser, file) {
     byName('Dununba Bell').lineBreaks = [1];                  // the upper track's breaks win
     const bad = JSON.parse(text);
     bad.tracks[0].lineLink = 'not valid!';
-    return {round: read(data), plain: read(plain), broken: read(broken), bad: read(bad)[0], saved: text.includes('"lineLink"')};
+    return {round: read(data), plain: read(plain), broken: read(broken), bad: read(bad)[0], saved: text.includes('"lineGroup"')};
   });
   assert(files.saved, 'the score file stores the links');
   assert.deepEqual(files.round.map(([name, link]) => [name, link]).filter(([, link]) => link),

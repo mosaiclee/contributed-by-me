@@ -131,10 +131,12 @@ h2 { margin: 0; font-size: 19px; white-space: nowrap; }
 .staff-link { display: flex; flex-direction: column; margin-bottom: 10px; }
 .staff.linked { display: contents; }
 .staff.linked .staff-line { position: relative; padding-left: 136px; }
-.staff.link-lower .staff-line.wrapped-line { margin-top: 0; border-top: 0; }
-.line-brace { position: absolute; left: 5px; width: 4px; border-radius: 2px; background: #9fb3cc; pointer-events: none; }
-.link-upper .line-brace { top: 38px; bottom: 0; }
-.link-lower .line-brace { top: 0; bottom: 6px; }
+/* 1.78: a row holds line n of every track in a line group; the dashed rule and gap only come before a row, and
+   its brace runs from the first line's notes to the bottom of its last line. */
+.staff.linked .staff-line.wrapped-line:not(.row-first) { margin-top: 0; border-top: 0; }
+.line-brace { position: absolute; top: 0; bottom: 0; left: 5px; width: 4px; border-radius: 2px; background: #9fb3cc; pointer-events: none; }
+.staff-line.row-first > .line-brace { top: 38px; }
+.staff-line.row-last > .line-brace { bottom: 6px; }
 .line-tag { position: absolute; left: 16px; width: 112px; top: calc(50% + 20px); transform: translateY(-50%); overflow: hidden; color: #3b4652; font-size: 16px; font-weight: 600; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
 .barline.line-end::after { content: "↵"; position: absolute; right: -13px; top: -11px; color: #8d9098; font-size: 12px; pointer-events: none; }
 .transport { background: var(--chrome); border-top: 1px solid var(--rule); z-index: 3; }
