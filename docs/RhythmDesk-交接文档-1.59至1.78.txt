@@ -1,6 +1,6 @@
 ﻿RhythmDesk（鼓谱工作台）开发交接文档
-覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）→ 1.75（第 15 段提示词：新增 iOS 应用；第 14 段只要下载链接，未修改程序）→ 1.76（第 16 段提示词：音色库导出与导入）→ 1.77（第 17 段提示词：两轨同步换行）
-编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74、1.75，2026-12-10 续写 1.76、1.77
+覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）→ 1.75（第 15 段提示词：新增 iOS 应用；第 14 段只要下载链接，未修改程序）→ 1.76（第 16 段提示词：音色库导出与导入）→ 1.77（第 17 段提示词：两轨同步换行）→ 1.78（第 18 段提示词：三条以上轨道同步换行）
+编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74、1.75，2026-12-10 续写 1.76、1.77、1.78
 
 ==============================================================================
 一、项目结构与各平台的关系
@@ -12,7 +12,7 @@
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.77 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.78 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
    · 外壳 classes.dex（WebView，Main 与 Chrome 两个类，没有源码）一直未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
@@ -21,13 +21,13 @@
      处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72、1.73 的清单）。详见第十五节。
    · 1.74 在 classes2.dex 中再加 App（Application，给 Main 的 WebView 加上 JavaScript 接口 rhythmDeskShare）、Share（打开系统分享面板）和
      SharedFiles（只读提供分享文件的 ContentProvider），让「分享鼓谱…」直接分享到其他应用。详见第十六节。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch177.py），
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch178.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）、1.75（patch175.py）、1.76（patch176.py）、1.77（patch177.py）同样逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）、1.75（patch175.py）、1.76（patch176.py）、1.77（patch177.py）、1.78（patch178.py）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
      versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。1.73 起用 --manifest 换入 android_manifest.py 生成的完整清单，
      用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放；APK 中已有时替换）。
@@ -37,36 +37,36 @@
      7E:CB:F5:86:D6:AD:73:D4:2D:A0:6C:77:3C:58:6F:E1:38:4E:4A:B3:46:D9:CC:6C:AD:CE:34:77:69:A4:B7:4F
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
-3. iOS 版（1.75 起，测试版：RhythmDesk-iOS-1.77.ipa，包标识 org.rhythmdesk.app，iOS 15.4 起，iPhone 与 iPad）
+3. iOS 版（1.75 起，测试版：RhythmDesk-iOS-1.78.ipa，包标识 org.rhythmdesk.app，iOS 15.4 起，iPhone 与 iPad）
    · Swift（UIKit）应用 ios/app，界面是一个 WKWebView，载入 App 内的 ios/index.html；地址与安卓相同（https://rhythmdesk.invalid/），谱库保存在 App 自己的数据中。
    · 页面由 tools/build_ios_page.py 拼装：与 Win11、iPhone 网页版相同的 source/ui（app.js 也相同），换入 6 条 iOS 说明书条目（ios/source/guide-entries.json），
      内嵌音色数据和 ios/source/bridge.js（把下载、导出、分享交给 iOS 分享面板，把其他应用打开的鼓谱交给页面）。页面不需要按补丁清单单独修改。
-   · .ipa 由 .github/workflows/ios.yml 在 GitHub 的 macOS 机器上编译（XcodeGen 生成工程，Xcode 16.4，不签名），安装时由侧载工具用安装者的 Apple ID 签名。详见第十八节（1.76、1.77 的版本见第十九、二十节）。
+   · .ipa 由 .github/workflows/ios.yml 在 GitHub 的 macOS 机器上编译（XcodeGen 生成工程，Xcode 16.4，不签名），安装时由侧载工具用安装者的 Apple ID 签名。详见第十八节（1.76、1.77、1.78 的版本见第十九至二十一节）。
 
 4. 构建命令
-   python3 tools/patch177.py RhythmDesk-Win11 android/index.html android/source   （在 1.76 包、1.76 APK 页面和 1.76 android/source 上应用 1.77 修改，已应用过的不要重复执行）
+   python3 tools/patch178.py RhythmDesk-Win11 android/index.html android/source   （在 1.77 包、1.77 APK 页面和 1.77 android/source 上应用 1.78 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
    python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
         （android.jar：Android SDK Platform 34；r8.jar：Google Maven 上的 com.android.tools:r8:8.13.25；javac 需 JDK 17 或更新，本轮用 21）
-   python3 tools/android_manifest.py 1.77 AndroidManifest.xml 1.76的AndroidManifest.xml 1.76   （后两个参数可省略：先逐字节重建 1.76（或 1.75、1.74、1.73、1.72）清单作核对）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.76.apk android/index.html unsigned.apk 1.77 --manifest AndroidManifest.xml
-        （1.75–1.77 沿用 1.74 的 classes2.dex，不需要 --add；1.73、1.74 的重打包见第十五、十六节）
+   python3 tools/android_manifest.py 1.78 AndroidManifest.xml 1.77的AndroidManifest.xml 1.77   （后两个参数可省略：先逐字节重建 1.77（或 1.76–1.72）清单作核对）
+   python3 tools/repack_apk.py RhythmDesk-Android-1.77.apk android/index.html unsigned.apk 1.78 --manifest AndroidManifest.xml
+        （1.75–1.78 沿用 1.74 的 classes2.dex，不需要 --add；1.73、1.74 的重打包见第十五、十六节）
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.77.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.77.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.78.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.78.apk
    python3 tools/build_ios_page.py RhythmDesk-Win11 ios/source ios/index.html   （iOS 页面）
-   iOS 应用（Mac，Xcode 16 与 XcodeGen；推送 ios/app 或 ios/index.html 后 GitHub Actions 自动执行，产物名 RhythmDesk-iOS-1.77）：
+   iOS 应用（Mac，Xcode 16 与 XcodeGen；推送 ios/app 或 ios/index.html 后 GitHub Actions 自动执行，产物名 RhythmDesk-iOS-1.78）：
         xcodegen generate --spec ios/app/project.yml
         xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configuration Release -sdk iphoneos SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build
-        mkdir -p out/Payload && cp -R build/Release-iphoneos/RhythmDesk.app out/Payload/ && (cd out && zip -qry RhythmDesk-iOS-1.77.ipa Payload)
+        mkdir -p out/Payload && cp -R build/Release-iphoneos/RhythmDesk.app out/Payload/ && (cd out && zip -qry RhythmDesk-iOS-1.78.ipa Payload)
 
 5. 测试（RhythmDesk-Win11/source/tests）
-   node interaction177.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback177.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo177.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline177.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+   node interaction178.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback178.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo178.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline178.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -83,9 +83,12 @@
                                                              用「导入鼓谱…」及安卓、iOS 的接收路线导入；各页面按自己平台的方式保存（模拟安卓外壳与 iOS App）
    node editor177.e2e.cjs 页面...                            （需 Playwright + Chromium）1.77：同步换行的菜单、两轨交替排列（按元素位置检查）、换行保持一致、撤销重做、
                                                              成组移动、复制与删除、读写文件与失效的锁定、导出谱面的轨道名与竖线、取消锁定、英文界面、播放
+   node editor178.e2e.cjs 页面...                            （需 Playwright + Chromium）1.78：三轨以上的同步换行组：从外部或组的首尾扩展、两组合并、组的菜单、
+                                                             逐段交替排列与连续竖线（按元素位置检查）、中间轨道的换行与插入删除小节、退出（拆分与解除）、取消整组、
+                                                             清除、成组移动、复制与删除中间一轨、读写文件（1.77 的两轨同步、异常标签）、导出谱面、英文界面、播放
    javac -d out -cp android.jar android/shell/src/org/rhythmdesk/app/*.java android/shell/test/org/rhythmdesk/app/SharedFilesTest.java
    LC_ALL=C.UTF-8 java -cp out:android.jar org.rhythmdesk.app.SharedFilesTest   1.74：分享文件的命名、路径解析与过期清理（电脑上的 Java，41 项）
-   1.77 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iOS 应用页面上全部通过（offline177 用 iPhone 离线包目录；editor172–177 另在 iPhone 离线单文件上通过）；
+   1.78 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iOS 应用页面上全部通过（offline178 用 iPhone 离线包目录；editor172–178 另在 iPhone 离线单文件上通过）；
    未在安卓真机、iPhone／iPad 和 Windows Edge 上实测。安卓外壳部分（1.73 的接收界面、1.74 的分享接口与清单）只能在安卓系统上运行，未在真机或模拟器上测试；
    iOS 应用的 Swift 部分只在 GitHub 的 macOS 机器上编译通过（无警告），没有在 iPhone、iPad 或模拟器上运行，页面一侧由 editor175、editor176 用模拟的 App 检查。
 
@@ -112,6 +115,8 @@
          四个平台相同（共用代码）。versionCode 176，CFBundleVersion 176。
    1.77  2026-12-10：新增「同步换行」：相邻两条轨道（如 Dununba 与它的 Bell）可锁定同步换行，两轨的行上下交替排列、换行位置一致、每行标注轨道名，
          导出 JPG／PDF 谱面相同。四个平台相同（共用代码）。versionCode 177，CFBundleVersion 177。
+   1.78  2026-12-10：「同步换行」支持三条或更多相邻轨道组成一组（如 Kenkeni、Sangba、Dununba 与各自的 Bell），各轨的行逐段交替排列、换行位置一致；
+         可让一轨单独退出或取消整组，导出 JPG／PDF 谱面相同。四个平台相同（共用代码）。versionCode 178，CFBundleVersion 178。
 
 ==============================================================================
 二、提示词汇总
@@ -245,6 +250,13 @@
   需求 2：锁定后两轨换行时「两行两行」地换：两轨的行交替排列，同一位置的两行离得最近，能看清两件乐器怎样配合、合拍。
   需求 3：这在导出谱面（提示词中「古谱」是语音识别的「鼓谱」）时最有用：编辑时就能这样设置，导出的谱面呈现同样的效果。
   （见第二十节。四个平台同步；按惯例同步版本号、说明书和关于页，并延续本交接文档。）
+
+第 18 段提示词（产出 1.78，并延续本文档）：
+可以支持三条以上轨道一起同步换行吗
+
+  需求 1：1.77 的同步换行只能两条轨道成对锁定；希望三条或更多轨道也能一起同步换行（例如 Kenkeni、Sangba、Dununba 与各自的 Bell），
+          各轨的行同样交替排列、换行位置一致，导出谱面相同。
+  （见第二十一节。四个平台同步；按惯例同步版本号、说明书和关于页，并延续本交接文档。）
 
 ==============================================================================
 三、第 1 段提示词的程序修改（1.59 → 1.60）
@@ -14235,7 +14247,1373 @@ AndroidManifest.xml
   · Playwright 测试中，打开轨道菜单前先把按钮滚动到可见处并等两帧：滚动本身会关闭已打开的弹窗（原有行为），否则菜单会在点开后立刻关闭。
 
 ==============================================================================
-二十一、后续开发建议
+二十一、第 18 段提示词的程序修改（1.77 → 1.78）
+==============================================================================
+说明：「修改前」取自 1.77 文件，「修改后」取自 1.78 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/，android/source/ 是仓库中的安卓专用页面源码。
+本轮补丁清单：tools/patch178.py（34 处页面修改，全部是共用代码，app.js 的修改同样写入 android/source/app.js）。iOS 页面由 build_ios_page.py 重新生成；安卓与 iOS 的专用说明书条目没有改动；score-export.js 没有改动。
+
+==============================================================================
+需求 1：三条或更多轨道一起同步换行（同步换行组，组内各轨的行交替排列，导出谱面相同）（1.77 → 1.78）
+==============================================================================
+
+修改说明：
+  「同步换行」从两条轨道扩展为任意多条相邻轨道组成的「同步换行组」，例如 Kenkeni Bell、Kenkeni、Sangba Bell、Sangba、Dununba Bell、Dununba
+  六条轨道一组。组内各轨的行逐段交替排列（各轨第 1 行、各轨第 2 行……），换行位置始终一致，每行左侧标注轨道名，同一段的各行由一道连续的竖线连在一起；
+  导出 JPG／PDF 谱面相同。只改变显示，播放、循环和音符不受影响；锁定、合并、退出、取消、换行都可以撤销。
+  · 数据（model.js）：组内每条轨道记录同一个组标签 track.lineGroup（g1、g2……）；一组是标签相同、紧挨着的两条或更多轨道。lineGroupOf(doc, track)
+    返回轨道所在的组（不足两条时为 null），lineGroups(doc) 从上到下列出全部组，newLineGroupLabel 取第一个未用的标签。restoreLineGroups 删除只剩
+    一条轨道的标签，并给后面重复使用同一标签的另一段换一个新标签。1.77 的 track.lineLink（互相指向的两轨）不再写入：readProject 读取 lineLink 和
+    lineGroup（都只接受 1–40 个字母、数字、连字符），读完全部轨道后先 restoreTrackPairs，再由 readLineLinks 把 1.77 文件中互相指向的相邻两轨各自
+    转换成一组（相邻的两对各得一个标签，不会合并）并删除 lineLink，最后 syncLineGroups 清理标签、统一换行。文件格式的版本号不变；1.77 及更早的版本
+    读 1.78 的文件时忽略 lineGroup，各轨照常各自显示。
+  · 保持一致（model.js 的 alignLineBreaks、syncLineGroups，app.js 的 change() 在每次修改后调用）：每个小节之前是否换行，取自按顺序排在最前、
+    并且有这个小节的那一轨，因此较长的轨道在较短轨道结束之后保留自己的换行。一次修改只改动了组内一轨的换行时，这一轨排在最前、带动其他各轨；
+    否则（以及读文件时）从上到下。两轨一组时与 1.77 的规则相同。1.77 的 lineLinkPartner、restoreLineLinks、copyLineBreaks、sameLineBreaks、
+    syncLineLinks、unlinkTrackLines 由这些函数取代。
+  · 锁定（linkTrackLines）：轨道与相邻轨道同步换行时，双方原来所在的组合成一组（两组相邻时也直接合并）；所用菜单的那一轨有换行，就由它和它原来的组
+    带动其他轨道，没有换行就由另一侧带动。组标签取合并后最上一轨或最下一轨已有的标签，都没有时取新标签。leaveLineGroup 让一轨退出（删除它的标签后
+    调用 restoreLineGroups：它上方、下方的轨道各自仍成组，只剩一条的解除）；unlinkLineGroup 取消整组。各轨都保留当时的换行。
+  · 菜单（app.js）：轨道标题「⋯」中，相邻轨道只要不在本组内，就列出「与上方『轨道名』同步换行」「与下方『轨道名』同步换行」（1.77 在邻轨已锁定时
+    不可用；现在可用，选中后两组合并）。两轨一组时仍为「清除两轨换行」「取消与『轨道名』同步换行」；三轨以上时为「清除同步的 N 条轨道的换行」
+    「退出同步换行（仅本轨）」「取消全部 N 条轨道的同步换行」。小节竖线菜单：两轨一组时同 1.77，三轨以上时为「在此换行（同步的 N 条轨道，只改显示）」
+    「取消换行（同步的 N 条轨道）」。完成后的提示列出所有跟着改变的轨道（trackNameList：「A」、「B」与「C」，英文 “A”, “B” and “C”）；
+    只有本轨改变（例如较长轨道多出的小节）时用普通的提示。
+  · 轨道顺序（model.js 的 trackBlocks）：同一组的各块合成一块，整组上下移动（Bell／Drum 配对同样保持）；「复制本轨道」的副本放在整组下方，
+    不带组标签（duplicateTrack 删除 copy.lineGroup）；删除组内一轨后，其余仍相邻的轨道继续同步，只剩一轨时解除。
+  · 显示（app.js 的 renderScore，style.css）：一组的各轨放进同一个 div.staff-link，各轨的 section 设为 display: contents。CSS order：组内第 m 轨
+    （从 0 起）的标题为 m，第 i 行为 N + i×N + m（N 为组内轨道数），所以全部标题在最上，下面一段一段排列；某一轨较长时，多出的行排在最后。
+    按各轨的行数（lineCounts）判断，每段的第一行加 row-first、最后一行加 row-last（某段只有部分轨道有行时同样正确）；不是段首的行去掉上边距和上边框；
+    竖线 span.line-brace 在每行内从上到下（top: 0; bottom: 0），段首的从 38 px 起，段尾的在离底边 6 px 处结束，因此一段各行的竖线连成一条。
+    只重画一轨时，lineLinkLayoutFits 检查盒子里的轨道是否正好是这一组，否则整个谱面重画。
+  · 导出（score-export.js 未改）：导出按屏幕上的元素位置取轨道名和竖线，因此三轨以上的组同样逐段交替排列，每段一条连续的竖线。
+    新增中英文文字各 10 条（i18n.js 的 bar.breakGroup、bar.unbreakGroup、bar.breakOnGroup、bar.breakOffGroup、track.clearGroupBreaks、
+    track.leaveLines、track.unlinkGroup、track.groupLinked、track.groupUnlinked、track.groupLeft）。
+
+本需求共 24 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 1：source/ui/model.js
+  安卓 assets/index.html：修改前 第 2423–2426 行；修改后 第 2445–2449 行
+【修改前 1.77】第 386–389 行
+------------------------------------------------------------------------------
+386 |   // 1.77: two tracks that break lines together stay neighbours: their blocks join into one.
+387 |   return blocks.reduce((joined, block) => {
+388 |     const last = joined.at(-1)?.at(-1);
+389 |     if (last && last.lineLink === block[0].id && block[0].lineLink === last.id) joined.at(-1).push(...block);
+------------------------------------------------------------------------------
+【修改后 1.78】第 386–390 行
+------------------------------------------------------------------------------
+386 |   // 1.77: tracks that break lines together stay neighbours: their blocks join into one (1.78: every block
+387 |   // of the same line group).
+388 |   return blocks.reduce((joined, block) => {
+389 |     const last = joined.at(-1)?.at(-1);
+390 |     if (last && last.lineGroup !== undefined && last.lineGroup === block[0].lineGroup) joined.at(-1).push(...block);
+------------------------------------------------------------------------------
+
+修改 2：source/ui/model.js
+  安卓 assets/index.html：修改前 第 2434–2435 行；修改后 第 2457–2459 行
+【修改前 1.77】第 397–398 行
+------------------------------------------------------------------------------
+397 | // track or below its Bell/Drum pair. A copied Bell is not paired with any drum. 1.77: the copy goes below a
+398 | // pair of tracks that break lines together, and it does not break lines with any track.
+------------------------------------------------------------------------------
+【修改后 1.78】第 398–400 行
+------------------------------------------------------------------------------
+398 | // track or below its Bell/Drum pair. A copied Bell is not paired with any drum. 1.77: the copy goes below a
+399 | // pair of tracks that break lines together (1.78: below the whole line group), and it does not break lines
+400 | // with any track.
+------------------------------------------------------------------------------
+
+修改 3：source/ui/model.js
+  安卓 assets/index.html：修改前 第 2444 行；修改后 第 2468 行
+【修改前 1.77】第 407 行
+------------------------------------------------------------------------------
+407 |   delete copy.lineLink;
+------------------------------------------------------------------------------
+【修改后 1.78】第 409 行
+------------------------------------------------------------------------------
+409 |   delete copy.lineGroup;
+------------------------------------------------------------------------------
+
+修改 4：source/ui/model.js
+  安卓 assets/index.html：修改前 第 2458–2525 行；修改后 第 2482–2606 行
+【修改前 1.77】第 421–488 行
+------------------------------------------------------------------------------
+421 | // 1.77: two neighbouring tracks can break lines together (track.lineLink names the partner, on both tracks).
+422 | // Their lines alternate on screen and in score exports, and they keep the same line breaks.
+423 | function lineLinkPartner(doc, track) {
+424 |   const index = doc.tracks.indexOf(track);
+425 |   if (index < 0 || !track.lineLink) return null;
+426 |   return [doc.tracks[index - 1], doc.tracks[index + 1]]
+427 |     .find(item => item?.id === track.lineLink && item.lineLink === track.id) ?? null;
+428 | }
+429 | 
+430 | // Drop links whose partner is missing, does not link back or is no longer a neighbour.
+431 | function restoreLineLinks(doc) {
+432 |   let dropped = false;
+433 |   for (const track of doc.tracks) {
+434 |     if (track.lineLink === undefined || lineLinkPartner(doc, track)) continue;
+435 |     delete track.lineLink;
+436 |     dropped = true;
+437 |   }
+438 |   return dropped;
+439 | }
+440 | 
+441 | // The target takes the source's line breaks; it keeps its own breaks after the source's last measure
+442 | // (the extra lines of a longer track).
+443 | function copyLineBreaks(doc, source, target) {
+444 |   const bars = trackBars(doc, source);
+445 |   setTrackLineBreaks(doc, target, [...trackLineBreaks(doc, source), ...trackLineBreaks(doc, target).filter(bar => bar >= bars)]);
+446 | }
+447 | 
+448 | function sameLineBreaks(doc, upper, lower) {
+449 |   const shared = Math.min(trackBars(doc, upper), trackBars(doc, lower));
+450 |   const inside = track => String(trackLineBreaks(doc, track).filter(bar => bar < shared));
+451 |   return inside(upper) === inside(lower);
+452 | }
+453 | 
+454 | // After a change (before: the score just before it; none when a file is read): when the lower track of a
+455 | // linked pair alone changed its line breaks, the upper track takes them; otherwise the lower track takes the
+456 | // upper track's. Returns whether a link was dropped or line breaks were copied.
+457 | function syncLineLinks(doc, before = null) {
+458 |   let changed = restoreLineLinks(doc);
+459 |   const moved = track => {
+460 |     const old = before?.tracks.find(item => item.id === track.id);
+461 |     return !old || String(trackLineBreaks(before, old)) !== String(trackLineBreaks(doc, track));
+462 |   };
+463 |   for (let index = 0; index + 1 < doc.tracks.length; index++) {
+464 |     const upper = doc.tracks[index], lower = doc.tracks[index + 1];
+465 |     if (upper.lineLink !== lower.id || lower.lineLink !== upper.id || sameLineBreaks(doc, upper, lower)) continue;
+466 |     if (before && moved(lower) && !moved(upper)) copyLineBreaks(doc, lower, upper);
+467 |     else copyLineBreaks(doc, upper, lower);
+468 |     changed = true;
+469 |   }
+470 |   return changed;
+471 | }
+472 | 
+473 | // The track whose menu was used passes on its line breaks; without any it takes the other track's.
+474 | function linkTrackLines(doc, track, other) {
+475 |   const index = doc.tracks.indexOf(track), next = doc.tracks.indexOf(other);
+476 |   if (index < 0 || next < 0 || Math.abs(next - index) !== 1 || track.lineLink || other.lineLink) return false;
+477 |   if (trackLineBreaks(doc, track).length) copyLineBreaks(doc, track, other);
+478 |   else copyLineBreaks(doc, other, track);
+479 |   track.lineLink = other.id;
+480 |   other.lineLink = track.id;
+481 |   return true;
+482 | }
+483 | 
+484 | function unlinkTrackLines(doc, track) {
+485 |   const partner = lineLinkPartner(doc, track);
+486 |   delete track.lineLink;
+487 |   if (partner) delete partner.lineLink;
+488 | }
+------------------------------------------------------------------------------
+【修改后 1.78】第 423–547 行
+------------------------------------------------------------------------------
+423 | // 1.77, 1.78: neighbouring tracks can break lines together. A line group is a run of two or more
+424 | // neighbouring tracks with the same track.lineGroup label; their lines alternate on screen and in score
+425 | // exports, and they keep the same line breaks. (1.77 linked only pairs, stored as track.lineLink, the
+426 | // partner's id; readProject turns such pairs into groups.)
+427 | function lineGroupOf(doc, track) {
+428 |   let first = doc.tracks.indexOf(track);
+429 |   if (first < 0 || track.lineGroup === undefined) return null;
+430 |   let last = first;
+431 |   while (doc.tracks[first - 1]?.lineGroup === track.lineGroup) first--;
+432 |   while (doc.tracks[last + 1]?.lineGroup === track.lineGroup) last++;
+433 |   return last > first ? doc.tracks.slice(first, last + 1) : null;
+434 | }
+435 | 
+436 | // Every line group, top to bottom.
+437 | function lineGroups(doc) {
+438 |   return doc.tracks.map(track => lineGroupOf(doc, track)).filter((group, index) => group?.[0] === doc.tracks[index]);
+439 | }
+440 | 
+441 | function newLineGroupLabel(doc) {
+442 |   let number = 1;
+443 |   while (doc.tracks.some(track => track.lineGroup === `g${number}`)) number++;
+444 |   return `g${number}`;
+445 | }
+446 | 
+447 | // A track left alone loses its label; a label used again further down (a group split by a track that left it)
+448 | // gets a new one there. Returns whether a label changed.
+449 | function restoreLineGroups(doc) {
+450 |   let changed = false;
+451 |   const seen = new Set();
+452 |   for (let index = 0; index < doc.tracks.length;) {
+453 |     const label = doc.tracks[index].lineGroup;
+454 |     let end = index + 1;
+455 |     if (label === undefined) {
+456 |       index = end;
+457 |       continue;
+458 |     }
+459 |     while (doc.tracks[end]?.lineGroup === label) end++;
+460 |     const run = doc.tracks.slice(index, end);
+461 |     if (run.length < 2) {
+462 |       delete run[0].lineGroup;
+463 |       changed = true;
+464 |     } else if (seen.has(label)) {
+465 |       const fresh = newLineGroupLabel(doc);
+466 |       for (const track of run) track.lineGroup = fresh;
+467 |       seen.add(fresh);
+468 |       changed = true;
+469 |     } else seen.add(label);
+470 |     index = end;
+471 |   }
+472 |   return changed;
+473 | }
+474 | 
+475 | // 1.77 files: two neighbouring tracks that name each other in track.lineLink become a line group.
+476 | function readLineLinks(doc) {
+477 |   doc.tracks.forEach((track, index) => {
+478 |     const next = doc.tracks[index + 1];
+479 |     if (next && track.lineLink === next.id && next.lineLink === track.id &&
+480 |         track.lineGroup === undefined && next.lineGroup === undefined) {
+481 |       track.lineGroup = next.lineGroup = newLineGroupLabel(doc);
+482 |     }
+483 |   });
+484 |   for (const track of doc.tracks) delete track.lineLink;
+485 | }
+486 | 
+487 | // Give every track of a group the same line breaks. The tracks are asked in `order` (the first leads): the
+488 | // break before a measure is taken from the first track in that order that has the measure, so a longer track
+489 | // keeps its own breaks after the end of the shorter ones. Returns whether a track changed.
+490 | function alignLineBreaks(doc, group, order = group) {
+491 |   const bars = new Map(group.map(track => [track, trackBars(doc, track)]));
+492 |   const breaks = new Map(group.map(track => [track, trackLineBreaks(doc, track)]));
+493 |   const shared = [];
+494 |   for (let bar = 1; bar < Math.max(...bars.values()); bar++) {
+495 |     if (breaks.get(order.find(track => bar < bars.get(track))).includes(bar)) shared.push(bar);
+496 |   }
+497 |   let changed = false;
+498 |   for (const track of group) {
+499 |     const next = shared.filter(bar => bar < bars.get(track));
+500 |     if (String(next) === String(breaks.get(track))) continue;
+501 |     setTrackLineBreaks(doc, track, next);
+502 |     changed = true;
+503 |   }
+504 |   return changed;
+505 | }
+506 | 
+507 | // After a change (before: the score just before it; none when a file is read): when exactly one track of a
+508 | // group changed its line breaks, it leads; otherwise the tracks lead from the top down. Returns whether a
+509 | // label was dropped or changed, or line breaks were copied.
+510 | function syncLineGroups(doc, before = null) {
+511 |   let changed = restoreLineGroups(doc);
+512 |   for (const group of lineGroups(doc)) {
+513 |     const moved = before ? group.filter(track => {
+514 |       const old = before.tracks.find(item => item.id === track.id);
+515 |       return !old || String(trackLineBreaks(before, old)) !== String(trackLineBreaks(doc, track));
+516 |     }) : [];
+517 |     const order = moved.length === 1 ? [moved[0], ...group.filter(track => track !== moved[0])] : group;
+518 |     if (alignLineBreaks(doc, group, order)) changed = true;
+519 |   }
+520 |   return changed;
+521 | }
+522 | 
+523 | // Link a track with its neighbour `other`; either may already be in a group, and the groups join. The track
+524 | // whose menu was used passes on its line breaks (its group's); without any it takes the other track's.
+525 | function linkTrackLines(doc, track, other) {
+526 |   const index = doc.tracks.indexOf(track), next = doc.tracks.indexOf(other);
+527 |   if (index < 0 || next < 0 || Math.abs(next - index) !== 1) return false;
+528 |   const mine = lineGroupOf(doc, track) ?? [track], theirs = lineGroupOf(doc, other) ?? [other];
+529 |   if (mine.includes(other)) return false;
+530 |   const order = trackLineBreaks(doc, track).length ? [track, ...mine.filter(item => item !== track), ...theirs]
+531 |     : [other, ...theirs.filter(item => item !== other), ...mine];
+532 |   const group = index < next ? [...mine, ...theirs] : [...theirs, ...mine];
+533 |   const label = group[0].lineGroup ?? group.at(-1).lineGroup ?? newLineGroupLabel(doc);
+534 |   for (const item of group) item.lineGroup = label;
+535 |   alignLineBreaks(doc, group, order);
+536 |   return true;
+537 | }
+538 | 
+539 | // The track leaves its group; the tracks above and below it stay groups where two or more remain together.
+540 | function leaveLineGroup(doc, track) {
+541 |   delete track.lineGroup;
+542 |   restoreLineGroups(doc);
+543 | }
+544 | 
+545 | function unlinkLineGroup(doc, track) {
+546 |   for (const item of lineGroupOf(doc, track) ?? []) delete item.lineGroup;
+547 | }
+------------------------------------------------------------------------------
+
+修改 5：source/ui/model.js
+  安卓 assets/index.html：修改前 第 2630–2631 行；修改后 第 2711–2714 行
+【修改前 1.77】第 593–594 行
+------------------------------------------------------------------------------
+593 |     // 1.77: the partner of a track that breaks lines together (checked once every track is read).
+594 |     if (typeof track.lineLink === 'string' && /^[a-z0-9-]{1,40}$/i.test(track.lineLink)) part.lineLink = track.lineLink;
+------------------------------------------------------------------------------
+【修改后 1.78】第 652–655 行
+------------------------------------------------------------------------------
+652 |     // 1.77: the partner of a track that breaks lines together; 1.78: the label of its line group (both checked
+653 |     // once every track is read).
+654 |     if (typeof track.lineLink === 'string' && /^[a-z0-9-]{1,40}$/i.test(track.lineLink)) part.lineLink = track.lineLink;
+655 |     if (typeof track.lineGroup === 'string' && /^[a-z0-9-]{1,40}$/i.test(track.lineGroup)) part.lineGroup = track.lineGroup;
+------------------------------------------------------------------------------
+
+修改 6：source/ui/model.js
+  安卓 assets/index.html：修改前 第 2646–2647 行；修改后 第 2729–2731 行
+【修改前 1.77】第 609–610 行
+------------------------------------------------------------------------------
+609 |   restoreTrackPairs(doc);
+610 |   syncLineLinks(doc);
+------------------------------------------------------------------------------
+【修改后 1.78】第 670–672 行
+------------------------------------------------------------------------------
+670 |   restoreTrackPairs(doc);
+671 |   readLineLinks(doc);
+672 |   syncLineGroups(doc);
+------------------------------------------------------------------------------
+
+修改 7：source/ui/app.js
+  安卓 assets/index.html：修改前 第 4999–5001 行；修改后 第 5083–5085 行
+【修改前 1.77】第 371–373 行
+------------------------------------------------------------------------------
+371 |   // 1.77: tracks that break lines together get the same line breaks; when that touched another track, the
+372 |   // whole score is drawn again.
+373 |   const linked = syncLineLinks(doc, undoStack.at(-1));
+------------------------------------------------------------------------------
+【修改后 1.78】第 371–373 行
+------------------------------------------------------------------------------
+371 |   // 1.77: tracks that break lines together get the same line breaks; when that touched another track, the
+372 |   // whole score is drawn again (1.78: line groups of any size).
+373 |   const linked = syncLineGroups(doc, undoStack.at(-1));
+------------------------------------------------------------------------------
+
+修改 8：source/ui/app.js
+  安卓 assets/index.html：修改前 第 5211–5218 行；修改后 第 5295–5303 行
+【修改前 1.77】第 583–590 行
+------------------------------------------------------------------------------
+583 | // 1.77: whether a drawn track sits where its line link puts it: in a line-link box with its partner, or on
+584 | // its own. A track redrawn alone keeps its place there; otherwise the whole score is drawn again.
+585 | function lineLinkLayoutFits(track, row) {
+586 |   const box = row.parentElement?.classList.contains('staff-link') ? row.parentElement : null;
+587 |   const partner = lineLinkPartner(doc, track);
+588 |   if (!box || !partner) return !box && !partner;
+589 |   return [...box.children].some(node => node !== row && node.dataset.trackId === partner.id);
+590 | }
+------------------------------------------------------------------------------
+【修改后 1.78】第 583–591 行
+------------------------------------------------------------------------------
+583 | // 1.77: whether a drawn track sits where its line link puts it: in a line-link box with exactly the tracks of
+584 | // its line group (1.78: two or more), or on its own. A track redrawn alone keeps its place there; otherwise
+585 | // the whole score is drawn again.
+586 | function lineLinkLayoutFits(track, row) {
+587 |   const box = row.parentElement?.classList.contains('staff-link') ? row.parentElement : null;
+588 |   const group = lineGroupOf(doc, track);
+589 |   if (!box || !group) return !box && !group;
+590 |   return String([...box.children].map(node => node.dataset.trackId)) === String(group.map(item => item.id));
+591 | }
+------------------------------------------------------------------------------
+
+修改 9：source/ui/app.js
+  安卓 assets/index.html：修改前 第 5231–5235 行；修改后 第 5316–5322 行
+【修改前 1.77】第 603–607 行
+------------------------------------------------------------------------------
+603 |     // 1.77: two tracks that break lines together share one box. Below both headers their lines alternate
+604 |     // (upper line 1, lower line 1, upper line 2, …); each line shows the track name, a brace joins each pair.
+605 |     const partner = lineLinkPartner(doc, track);
+606 |     const upper = Boolean(partner) && doc.tracks.indexOf(track) < doc.tracks.indexOf(partner);
+607 |     if (partner) row.classList.add('linked', upper ? 'link-upper' : 'link-lower');
+------------------------------------------------------------------------------
+【修改后 1.78】第 604–610 行
+------------------------------------------------------------------------------
+604 |     // 1.77: tracks that break lines together share one box (1.78: a line group of two or more). Below all
+605 |     // their headers the lines alternate (line 1 of each track, then line 2 of each, …); each line shows the
+606 |     // track name, and a brace joins the lines of one row.
+607 |     const linkGroup = lineGroupOf(doc, track);
+608 |     const member = linkGroup ? linkGroup.indexOf(track) : -1;
+609 |     const lineCounts = linkGroup?.map(item => trackLineBreaks(doc, item).length + 1);
+610 |     if (linkGroup) row.classList.add('linked', member === 0 ? 'link-upper' : 'link-lower');
+------------------------------------------------------------------------------
+
+修改 10：source/ui/app.js
+  安卓 assets/index.html：修改前 第 5245 行；修改后 第 5332 行
+【修改前 1.77】第 617 行
+------------------------------------------------------------------------------
+617 |     if (partner) header.style.order = upper ? 0 : 1;
+------------------------------------------------------------------------------
+【修改后 1.78】第 620 行
+------------------------------------------------------------------------------
+620 |     if (linkGroup) header.style.order = member;
+------------------------------------------------------------------------------
+
+修改 11：source/ui/app.js
+  安卓 assets/index.html：修改前 第 5271–5272 行；修改后 第 5358–5363 行
+【修改前 1.77】第 643–644 行
+------------------------------------------------------------------------------
+643 |       if (partner) {
+644 |         node.style.order = 2 + lines.length * 2 + (upper ? 0 : 1);
+------------------------------------------------------------------------------
+【修改后 1.78】第 646–651 行
+------------------------------------------------------------------------------
+646 |       if (linkGroup) {
+647 |         const index = lines.length, size = linkGroup.length;
+648 |         node.style.order = size + index * size + member;
+649 |         // The first and the last line of a row start and end its brace.
+650 |         if (!lineCounts.slice(0, member).some(count => count > index)) node.classList.add('row-first');
+651 |         if (!lineCounts.slice(member + 1).some(count => count > index)) node.classList.add('row-last');
+------------------------------------------------------------------------------
+
+修改 12：source/ui/app.js
+  安卓 assets/index.html：修改前 第 5441–5442 行；修改后 第 5532–5533 行
+【修改前 1.77】第 813–814 行
+------------------------------------------------------------------------------
+813 |     if (partner && !previousRow) {
+814 |       if (upper) {
+------------------------------------------------------------------------------
+【修改后 1.78】第 820–821 行
+------------------------------------------------------------------------------
+820 |     if (linkGroup && !previousRow) {
+821 |       if (member === 0) {
+------------------------------------------------------------------------------
+
+修改 13：source/ui/app.js
+  安卓 assets/index.html：修改前 第 7456–7459 行；修改后 第 7547–7551 行
+【修改前 1.77】第 2762–2765 行
+------------------------------------------------------------------------------
+2762 |   const partner = lineLinkPartner(doc, track);
+2763 |   const position = doc.tracks.indexOf(track);
+2764 |   const neighbours = [['track.linkUp', doc.tracks[position - 1]], ['track.linkDown', doc.tracks[position + 1]]]
+2765 |     .filter(([, other]) => other);
+------------------------------------------------------------------------------
+【修改后 1.78】第 2769–2773 行
+------------------------------------------------------------------------------
+2769 |   const linkGroup = lineGroupOf(doc, track);
+2770 |   const position = doc.tracks.indexOf(track);
+2771 |   // 1.78: a track also links with a neighbour outside its line group; that neighbour's group joins in.
+2772 |   const neighbours = [['track.linkUp', doc.tracks[position - 1]], ['track.linkDown', doc.tracks[position + 1]]]
+2773 |     .filter(([, other]) => other && !linkGroup?.includes(other));
+------------------------------------------------------------------------------
+
+修改 14：source/ui/app.js
+  安卓 assets/index.html：修改前 第 7481–7490 行；修改后 第 7573–7585 行
+【修改前 1.77】第 2787–2796 行
+------------------------------------------------------------------------------
+2787 |     ...(partner ? [
+2788 |       [t('track.clearLinkedBreaks'), () => {
+2789 |         change(() => { setTrackLineBreaks(doc, track, []); setTrackLineBreaks(doc, partner, []); });
+2790 |         renderScore();
+2791 |       }, !trackLineBreaks(doc, track).length && !trackLineBreaks(doc, partner).length],
+2792 |       [t('track.unlinkLines', {track: partner.name}), () => unlinkLines(track)]
+2793 |     ] : [
+2794 |       [t('track.clearBreaks'), () => { change(() => setTrackLineBreaks(doc, track, [])); renderScore(); }, !trackLineBreaks(doc, track).length],
+2795 |       ...neighbours.map(([key, other]) => [t(key, {track: other.name}), () => linkLines(track, other), Boolean(other.lineLink)])
+2796 |     ]),
+------------------------------------------------------------------------------
+【修改后 1.78】第 2795–2807 行
+------------------------------------------------------------------------------
+2795 |     ...(linkGroup ? [
+2796 |       [linkGroup.length === 2 ? t('track.clearLinkedBreaks') : t('track.clearGroupBreaks', {count: linkGroup.length}), () => {
+2797 |         change(() => { for (const item of linkGroup) setTrackLineBreaks(doc, item, []); });
+2798 |         renderScore();
+2799 |       }, !linkGroup.some(item => trackLineBreaks(doc, item).length)],
+2800 |       ...(linkGroup.length === 2 ? [[t('track.unlinkLines', {track: linkGroup.find(item => item !== track).name}), () => unlinkLines(track)]] : [
+2801 |         [t('track.leaveLines'), () => leaveLines(track)],
+2802 |         [t('track.unlinkGroup', {count: linkGroup.length}), () => unlinkLines(track)]
+2803 |       ])
+2804 |     ] : [
+2805 |       [t('track.clearBreaks'), () => { change(() => setTrackLineBreaks(doc, track, [])); renderScore(); }, !trackLineBreaks(doc, track).length]
+2806 |     ]),
+2807 |     ...neighbours.map(([key, other]) => [t(key, {track: other.name}), () => linkLines(track, other)]),
+------------------------------------------------------------------------------
+
+修改 15：source/ui/app.js
+  安卓 assets/index.html：修改前 第 7515–7516 行；修改后 第 7610–7612 行
+【修改前 1.77】第 2821–2822 行
+------------------------------------------------------------------------------
+2821 |   const broken = trackLineBreaks(doc, track).includes(bar);
+2822 |   const partner = lineLinkPartner(doc, track);
+------------------------------------------------------------------------------
+【修改后 1.78】第 2832–2834 行
+------------------------------------------------------------------------------
+2832 |   const broken = trackLineBreaks(doc, track).includes(bar);
+2833 |   const linkGroup = lineGroupOf(doc, track);
+2834 |   const partner = linkGroup?.length === 2 ? linkGroup.find(item => item !== track) : null;
+------------------------------------------------------------------------------
+
+修改 16：source/ui/app.js
+  安卓 assets/index.html：修改前 第 7537 行；修改后 第 7633–7635 行
+【修改前 1.77】第 2843 行
+------------------------------------------------------------------------------
+2843 |     [partner ? t(broken ? 'bar.unbreakLinked' : 'bar.breakLinked', {track: partner.name}) : broken ? t('bar.unbreak') : t('bar.break'),
+------------------------------------------------------------------------------
+【修改后 1.78】第 2855–2857 行
+------------------------------------------------------------------------------
+2855 |     [partner ? t(broken ? 'bar.unbreakLinked' : 'bar.breakLinked', {track: partner.name})
+2856 |       : linkGroup ? t(broken ? 'bar.unbreakGroup' : 'bar.breakGroup', {count: linkGroup.length})
+2857 |       : broken ? t('bar.unbreak') : t('bar.break'),
+------------------------------------------------------------------------------
+
+修改 17：source/ui/app.js
+  安卓 assets/index.html：修改前 第 7609–7632 行；修改后 第 7707–7753 行
+【修改前 1.77】第 2915–2938 行
+------------------------------------------------------------------------------
+2915 |   // 1.77: on a track that breaks lines together the partner changes too (inside the partner's measures).
+2916 |   const partner = lineLinkPartner(doc, track);
+2917 |   if (partner && trackLineBreaks(doc, partner).includes(bar) === adding) {
+2918 |     notify(t(adding ? 'bar.breakOnLinked' : 'bar.breakOffLinked', {track: track.name, partner: partner.name, bar: bar + 1}));
+2919 |   } else notify(t(adding ? 'bar.breakOn' : 'bar.breakOff', {track: track.name, bar: bar + 1}));
+2920 | }
+2921 | 
+2922 | // 1.77: lock two neighbouring tracks so they break lines together (their lines alternate), or unlock them.
+2923 | // Display only, like line breaks: playback goes on.
+2924 | function linkLines(track, other) {
+2925 |   const [upper, lower] = doc.tracks.indexOf(track) < doc.tracks.indexOf(other) ? [track, other] : [other, track];
+2926 |   change(() => linkTrackLines(doc, track, other));
+2927 |   renderScore();
+2928 |   notify(t('track.linesLinked', {upper: upper.name, lower: lower.name}));
+2929 | }
+2930 | 
+2931 | function unlinkLines(track) {
+2932 |   const partner = lineLinkPartner(doc, track);
+2933 |   if (!partner) return;
+2934 |   const [upper, lower] = doc.tracks.indexOf(track) < doc.tracks.indexOf(partner) ? [track, partner] : [partner, track];
+2935 |   change(() => unlinkTrackLines(doc, track));
+2936 |   renderScore();
+2937 |   notify(t('track.linesUnlinked', {upper: upper.name, lower: lower.name}));
+2938 | }
+------------------------------------------------------------------------------
+【修改后 1.78】第 2929–2975 行
+------------------------------------------------------------------------------
+2929 |   // 1.77: on a track that breaks lines together the other tracks of its line group change too (inside their
+2930 |   // own measures; 1.78: groups of any size).
+2931 |   const group = lineGroupOf(doc, track) ?? [];
+2932 |   const others = group.filter(item => item !== track && trackLineBreaks(doc, item).includes(bar) === adding);
+2933 |   if (others.length === 1) {
+2934 |     notify(t(adding ? 'bar.breakOnLinked' : 'bar.breakOffLinked', {track: track.name, partner: others[0].name, bar: bar + 1}));
+2935 |   } else if (others.length) {
+2936 |     const tracks = trackNameList(group.filter(item => item === track || others.includes(item)));
+2937 |     notify(t(adding ? 'bar.breakOnGroup' : 'bar.breakOffGroup', {tracks, bar: bar + 1}));
+2938 |   } else notify(t(adding ? 'bar.breakOn' : 'bar.breakOff', {track: track.name, bar: bar + 1}));
+2939 | }
+2940 | 
+2941 | // 1.78: track names for a notice: 「A」、「B」与「C」 or “A”, “B” and “C”.
+2942 | function trackNameList(tracks) {
+2943 |   const names = tracks.map(item => lang === 'zh' ? `「${item.name}」` : `“${item.name}”`);
+2944 |   return names.length < 2 ? names.join('') :
+2945 |     names.slice(0, -1).join(lang === 'zh' ? '、' : ', ') + (lang === 'zh' ? '与' : ' and ') + names.at(-1);
+2946 | }
+2947 | 
+2948 | // 1.77: lock two neighbouring tracks so they break lines together (their lines alternate), or unlock them
+2949 | // (1.78: the neighbour may be in a line group, which the track joins; a group can be unlocked as a whole).
+2950 | // Display only, like line breaks: playback goes on.
+2951 | function linkLines(track, other) {
+2952 |   change(() => linkTrackLines(doc, track, other));
+2953 |   renderScore();
+2954 |   const group = lineGroupOf(doc, track) ?? [];
+2955 |   if (group.length === 2) notify(t('track.linesLinked', {upper: group[0].name, lower: group[1].name}));
+2956 |   else notify(t('track.groupLinked', {tracks: trackNameList(group)}));
+2957 | }
+2958 | 
+2959 | function unlinkLines(track) {
+2960 |   const group = lineGroupOf(doc, track);
+2961 |   if (!group) return;
+2962 |   change(() => unlinkLineGroup(doc, track));
+2963 |   renderScore();
+2964 |   if (group.length === 2) notify(t('track.linesUnlinked', {upper: group[0].name, lower: group[1].name}));
+2965 |   else notify(t('track.groupUnlinked', {tracks: trackNameList(group)}));
+2966 | }
+2967 | 
+2968 | // 1.78: one track leaves a group of three or more; the tracks above and below it stay groups where two or
+2969 | // more remain together.
+2970 | function leaveLines(track) {
+2971 |   if (!lineGroupOf(doc, track)) return;
+2972 |   change(() => leaveLineGroup(doc, track));
+2973 |   renderScore();
+2974 |   notify(t('track.groupLeft', {track: track.name}));
+2975 | }
+------------------------------------------------------------------------------
+
+修改 18：source/ui/style.css
+  安卓 assets/index.html：修改前 第 144–147 行；修改后 第 144–149 行
+【修改前 1.77】第 134–137 行
+------------------------------------------------------------------------------
+134 | .staff.link-lower .staff-line.wrapped-line { margin-top: 0; border-top: 0; }
+135 | .line-brace { position: absolute; left: 5px; width: 4px; border-radius: 2px; background: #9fb3cc; pointer-events: none; }
+136 | .link-upper .line-brace { top: 38px; bottom: 0; }
+137 | .link-lower .line-brace { top: 0; bottom: 6px; }
+------------------------------------------------------------------------------
+【修改后 1.78】第 134–139 行
+------------------------------------------------------------------------------
+134 | /* 1.78: a row holds line n of every track in a line group; the dashed rule and gap only come before a row, and
+135 |    its brace runs from the first line's notes to the bottom of its last line. */
+136 | .staff.linked .staff-line.wrapped-line:not(.row-first) { margin-top: 0; border-top: 0; }
+137 | .line-brace { position: absolute; top: 0; bottom: 0; left: 5px; width: 4px; border-radius: 2px; background: #9fb3cc; pointer-events: none; }
+138 | .staff-line.row-first > .line-brace { top: 38px; }
+139 | .staff-line.row-last > .line-brace { bottom: 6px; }
+------------------------------------------------------------------------------
+
+修改 19：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1299 行；修改后 第 1301–1303 行
+【修改前 1.77】第 185 行
+------------------------------------------------------------------------------
+185 |     'bar.unbreakLinked': '取消换行（与「{track}」同步）',
+------------------------------------------------------------------------------
+【修改后 1.78】第 185–187 行
+------------------------------------------------------------------------------
+185 |     'bar.unbreakLinked': '取消换行（与「{track}」同步）',
+186 |     'bar.breakGroup': '在此换行（同步的 {count} 条轨道，只改显示）',
+187 |     'bar.unbreakGroup': '取消换行（同步的 {count} 条轨道）',
+------------------------------------------------------------------------------
+
+修改 20：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1313 行；修改后 第 1317–1319 行
+【修改前 1.77】第 199 行
+------------------------------------------------------------------------------
+199 |     'bar.breakOffLinked': '已取消「{track}」与「{partner}」第 {bar} 小节前的换行。',
+------------------------------------------------------------------------------
+【修改后 1.78】第 201–203 行
+------------------------------------------------------------------------------
+201 |     'bar.breakOffLinked': '已取消「{track}」与「{partner}」第 {bar} 小节前的换行。',
+202 |     'bar.breakOnGroup': '{tracks}从第 {bar} 小节起同步换行，只改变显示，播放不受影响。',
+203 |     'bar.breakOffGroup': '已取消{tracks}第 {bar} 小节前的换行。',
+------------------------------------------------------------------------------
+
+修改 21：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1327 行；修改后 第 1333–1339 行
+【修改前 1.77】第 213 行
+------------------------------------------------------------------------------
+213 |     'track.linesUnlinked': '「{upper}」与「{lower}」已取消同步换行，两轨各自保留现在的换行。',
+------------------------------------------------------------------------------
+【修改后 1.78】第 217–223 行
+------------------------------------------------------------------------------
+217 |     'track.linesUnlinked': '「{upper}」与「{lower}」已取消同步换行，两轨各自保留现在的换行。',
+218 |     'track.clearGroupBreaks': '清除同步的 {count} 条轨道的换行',
+219 |     'track.leaveLines': '退出同步换行（仅本轨）',
+220 |     'track.unlinkGroup': '取消全部 {count} 条轨道的同步换行',
+221 |     'track.groupLinked': '{tracks}已同步换行：各轨的行依次交替排列，换行位置保持一致，导出谱面相同。',
+222 |     'track.groupUnlinked': '{tracks}已取消同步换行，各轨保留现在的换行。',
+223 |     'track.groupLeft': '「{track}」已退出同步换行，保留现在的换行。',
+------------------------------------------------------------------------------
+
+修改 22：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1749 行；修改后 第 1761–1763 行
+【修改前 1.77】第 635 行
+------------------------------------------------------------------------------
+635 |     'bar.unbreakLinked': 'Remove Line Break (With “{track}”)',
+------------------------------------------------------------------------------
+【修改后 1.78】第 645–647 行
+------------------------------------------------------------------------------
+645 |     'bar.unbreakLinked': 'Remove Line Break (With “{track}”)',
+646 |     'bar.breakGroup': 'Line Break Here ({count} Synced Tracks, Display Only)',
+647 |     'bar.unbreakGroup': 'Remove Line Break ({count} Synced Tracks)',
+------------------------------------------------------------------------------
+
+修改 23：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1763 行；修改后 第 1777–1779 行
+【修改前 1.77】第 649 行
+------------------------------------------------------------------------------
+649 |     'bar.breakOffLinked': 'Removed the line break before measure {bar} of “{track}” and “{partner}”.',
+------------------------------------------------------------------------------
+【修改后 1.78】第 661–663 行
+------------------------------------------------------------------------------
+661 |     'bar.breakOffLinked': 'Removed the line break before measure {bar} of “{track}” and “{partner}”.',
+662 |     'bar.breakOnGroup': '{tracks} now wrap together before measure {bar}. Display only; playback is unaffected.',
+663 |     'bar.breakOffGroup': 'Removed the line break before measure {bar} of {tracks}.',
+------------------------------------------------------------------------------
+
+修改 24：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1776 行；修改后 第 1792–1798 行
+【修改前 1.77】第 662 行
+------------------------------------------------------------------------------
+662 |     'track.linesUnlinked': '“{upper}” and “{lower}” no longer break lines together; each keeps its current line breaks.',
+------------------------------------------------------------------------------
+【修改后 1.78】第 676–682 行
+------------------------------------------------------------------------------
+676 |     'track.linesUnlinked': '“{upper}” and “{lower}” no longer break lines together; each keeps its current line breaks.',
+677 |     'track.clearGroupBreaks': 'Clear Line Breaks ({count} Synced Tracks)',
+678 |     'track.leaveLines': 'Leave Synced Line Breaks (This Track)',
+679 |     'track.unlinkGroup': 'Stop Syncing Line Breaks for All {count} Tracks',
+680 |     'track.groupLinked': '{tracks} now break lines together: their lines alternate and wrap at the same measures, on screen and in score exports.',
+681 |     'track.groupUnlinked': '{tracks} no longer break lines together; each keeps its current line breaks.',
+682 |     'track.groupLeft': '“{track}” no longer syncs line breaks with its group and keeps its current line breaks.',
+------------------------------------------------------------------------------
+
+==============================================================================
+说明书与关于页同步（1.77 → 1.78）
+==============================================================================
+
+修改说明：
+  说明书：「轨道标题「⋯」」一条改为同步换行的轨道作为一组移动、副本放在同步换行组下方；「小节边界竖线」改为同组的其他轨道随之相同；
+  「同步换行（两轨交替排列）」改名为「同步换行（多轨交替排列）」并重写（三轨以上成组、两组合并、退出本轨与取消整组、1.77 的文件）；「导出谱面」改为
+  同步换行的轨道（英文说明书相应修改，条目标题不变；安卓与 iOS 的专用说明书条目没有改动）。关于页「本版更新」（help.aboutUpdate，中英文）改为 1.78 的内容，
+  并保留 1.77 的摘要；Readme 首行改为 1.78 并新增「1.78 更新」；版本号改为 1.78，发布日期仍为 2026-12-10。
+
+本需求共 10 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 25：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 924 行；修改后 第 926 行
+【修改前 1.77】第 47 行
+------------------------------------------------------------------------------
+47 |         <dt>轨道标题「⋯」</dt><dd>开始多选；向上／向下调整轨道顺序（首尾不能继续移动，配对轨道和同步换行的两轨作为一组移动）；「复制本轨道」把该轨的全部内容（音符、左右手、小节与拍号、细分、速度、循环、换行、音色与混音设置）复制为新轨，副本名称加「副本」，放在该轨（或其 Bell／Drum 配对组、同步换行的两轨）下方，副本不同步换行，可一次撤销；添加或取消当前小节的轨道循环；修改乐器、名称与说明；管理采样、清除该轨换行、与上方或下方相邻轨道同步换行或取消（见「同步换行」）、静音／取消静音、打开混音、清空该轨音符或删除乐器。至少保留一条轨道；删除与清空按弹窗确认。</dd>
+------------------------------------------------------------------------------
+【修改后 1.78】第 47 行
+------------------------------------------------------------------------------
+47 |         <dt>轨道标题「⋯」</dt><dd>开始多选；向上／向下调整轨道顺序（首尾不能继续移动，配对轨道和同步换行的轨道作为一组移动）；「复制本轨道」把该轨的全部内容（音符、左右手、小节与拍号、细分、速度、循环、换行、音色与混音设置）复制为新轨，副本名称加「副本」，放在该轨（或其 Bell／Drum 配对组、同步换行组）下方，副本不同步换行，可一次撤销；添加或取消当前小节的轨道循环；修改乐器、名称与说明；管理采样、清除该轨换行、与上方或下方相邻轨道同步换行或取消（见「同步换行」）、静音／取消静音、打开混音、清空该轨音符或删除乐器。至少保留一条轨道；删除与清空按弹窗确认。</dd>
+------------------------------------------------------------------------------
+
+修改 26：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 924 行；修改后 第 926 行
+【修改前 1.77】第 47 行
+------------------------------------------------------------------------------
+47 |         <dt>轨道标题「⋯」</dt><dd>开始多选；向上／向下调整轨道顺序（首尾不能继续移动，配对轨道和同步换行的两轨作为一组移动）；「复制本轨道」把该轨的全部内容（音符、左右手、小节与拍号、细分、速度、循环、换行、音色与混音设置）复制为新轨，副本名称加「副本」，放在该轨（或其 Bell／Drum 配对组、同步换行的两轨）下方，副本不同步换行，可一次撤销；添加或取消当前小节的轨道循环；修改乐器、名称与说明；管理采样、清除该轨换行、与上方或下方相邻轨道同步换行或取消（见「同步换行」）、静音／取消静音、打开混音、清空该轨音符或删除乐器。至少保留一条轨道；删除与清空按弹窗确认。</dd>
+------------------------------------------------------------------------------
+【修改后 1.78】第 47 行
+------------------------------------------------------------------------------
+47 |         <dt>轨道标题「⋯」</dt><dd>开始多选；向上／向下调整轨道顺序（首尾不能继续移动，配对轨道和同步换行的轨道作为一组移动）；「复制本轨道」把该轨的全部内容（音符、左右手、小节与拍号、细分、速度、循环、换行、音色与混音设置）复制为新轨，副本名称加「副本」，放在该轨（或其 Bell／Drum 配对组、同步换行组）下方，副本不同步换行，可一次撤销；添加或取消当前小节的轨道循环；修改乐器、名称与说明；管理采样、清除该轨换行、与上方或下方相邻轨道同步换行或取消（见「同步换行」）、静音／取消静音、打开混音、清空该轨音符或删除乐器。至少保留一条轨道；删除与清空按弹窗确认。</dd>
+------------------------------------------------------------------------------
+
+修改 27：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 925 行；修改后 第 927 行
+【修改前 1.77】第 48 行
+------------------------------------------------------------------------------
+48 |         <dt>小节边界竖线</dt><dd>可清空本节、复制本节、指定复制起点后再点终点复制连续小节、在边界插入、换行或取消换行、删除小节、设循环起止点、取消未完成的循环起点、移除相邻循环或改本节拍号。首尾边界不能换行，单轨最后一个小节不可删除；同步换行的两轨，在其中一轨换行或取消换行时另一轨随之相同。改拍号前先清理该节音符。</dd>
+------------------------------------------------------------------------------
+【修改后 1.78】第 48 行
+------------------------------------------------------------------------------
+48 |         <dt>小节边界竖线</dt><dd>可清空本节、复制本节、指定复制起点后再点终点复制连续小节、在边界插入、换行或取消换行、删除小节、设循环起止点、取消未完成的循环起点、移除相邻循环或改本节拍号。首尾边界不能换行，单轨最后一个小节不可删除；同步换行的轨道，在其中一轨换行或取消换行时同组的其他轨道随之相同。改拍号前先清理该节音符。</dd>
+------------------------------------------------------------------------------
+
+修改 28：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 926 行；修改后 第 928 行
+【修改前 1.77】第 49 行
+------------------------------------------------------------------------------
+49 |         <dt>同步换行（两轨交替排列）</dt><dd>在轨道标题「⋯」选「与上方『轨道名』同步换行」或「与下方『轨道名』同步换行」，把相邻的两条轨道锁定在一起，例如 Dununba 与它的 Bell。锁定后两轨的行上下交替排列：上轨第 1 行、下轨第 1 行、上轨第 2 行、下轨第 2 行……两轨的对应行紧挨在一起，每行左侧标出轨道名，并用竖线把每组两行连在一起，便于对照两件乐器的配合。锁定时，打开菜单的轨道有换行就把换行位置带给另一轨，没有换行就改用另一轨的换行。锁定后在任一轨换行、取消换行、插入或删除本轨小节，另一轨的换行位置随之相同；两轨小节数不同时，较长轨道多出的小节排在它自己的最后几行。两轨上下移动时作为一组；复制轨道得到的副本不同步换行；删除其中一轨即解除锁定。选「取消与『轨道名』同步换行」恢复各自独立，两轨保留当时的换行；「清除两轨换行」同时清除两轨的换行。每条轨道同时只能与一条相邻轨道同步换行。导出 JPG／PDF 谱面时两轨同样交替排列并标注轨道名。同步换行随鼓谱保存（旧版本打开时忽略此设置），只改变显示，播放不受影响。</dd>
+------------------------------------------------------------------------------
+【修改后 1.78】第 49 行
+------------------------------------------------------------------------------
+49 |         <dt>同步换行（多轨交替排列）</dt><dd>在轨道标题「⋯」选「与上方『轨道名』同步换行」或「与下方『轨道名』同步换行」，把相邻的轨道锁定在一起，例如 Dununba 与它的 Bell。在组内最上或最下一轨的菜单中继续与相邻轨道同步换行，可把三条或更多轨道组成一组，例如 Kenkeni、Sangba、Dununba 与各自的 Bell；相邻轨道已在另一组时，两组合为一组。锁定后组内各轨的行依次交替排列：各轨的第 1 行、各轨的第 2 行……对应的行紧挨在一起，每行左侧标出轨道名，并用竖线把同一段的各行连在一起，便于对照各件乐器的配合。锁定时，打开菜单的轨道有换行就把换行位置带给组内其他轨道，没有换行就改用对方的换行。锁定后在任一轨换行、取消换行、插入或删除本轨小节，组内其他轨道的换行位置随之相同；各轨小节数不同时，较长轨道多出的小节排在它自己的最后几行。整组上下移动；复制轨道得到的副本不同步换行；删除组内一轨后，其余仍相邻的轨道继续同步，只剩一轨时解除。两轨一组时选「取消与『轨道名』同步换行」恢复各自独立；三轨以上时选「退出同步换行（仅本轨）」只让本轨退出（本轨上方、下方的轨道各自仍成组，只剩一轨的解除），或选「取消全部 N 条轨道的同步换行」；各轨保留当时的换行。「清除两轨换行」或「清除同步的 N 条轨道的换行」同时清除组内各轨的换行。导出 JPG／PDF 谱面时同样交替排列并标注轨道名。同步换行随鼓谱保存（旧版本打开时忽略此设置；1.77 保存的两轨同步可直接打开），只改变显示，播放不受影响。</dd>
+------------------------------------------------------------------------------
+
+修改 29：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 984 行；修改后 第 986 行
+【修改前 1.77】第 107 行
+------------------------------------------------------------------------------
+107 |         <dt>导出谱面</dt><dd>选择 JPG 或 PDF 后点「生成」，完成后保存或分享。保留导出前缩放下的音符间距，显示拍号、速度和左右手标记，同步换行的两轨同样交替排列并标注轨道名；按最长轨道裁切并保留左右边距。长谱分为连续多页，先从左到右、再从上到下，JPG 文件名标注行列。拼接打印请使用 100% 实际尺寸，关闭「适合页面」。JPG 便于图片查看，PDF 便于打印；继续编辑请保留 .rhythm.json。</dd>
+------------------------------------------------------------------------------
+【修改后 1.78】第 107 行
+------------------------------------------------------------------------------
+107 |         <dt>导出谱面</dt><dd>选择 JPG 或 PDF 后点「生成」，完成后保存或分享。保留导出前缩放下的音符间距，显示拍号、速度和左右手标记，同步换行的轨道同样交替排列并标注轨道名；按最长轨道裁切并保留左右边距。长谱分为连续多页，先从左到右、再从上到下，JPG 文件名标注行列。拼接打印请使用 100% 实际尺寸，关闭「适合页面」。JPG 便于图片查看，PDF 便于打印；继续编辑请保留 .rhythm.json。</dd>
+------------------------------------------------------------------------------
+
+修改 30：source/ui/help/guide.en.html
+  安卓 assets/index.html：修改前 第 1030 行；修改后 第 1032 行
+【修改前 1.77】第 40 行
+------------------------------------------------------------------------------
+40 |     <dt>Track header ⋯</dt><dd>Start multi-selection, move the track up or down, duplicate the track with all of its content (notes, sticking, measures and meters, splits, tempo, loops, line breaks, sounds and mix; the copy is named with “copy”, appears below the track, its Bell/Drum pair or its pair of linked tracks, does not sync line breaks with any track and is undoable in one step), toggle a loop for the current measure, edit instrument/name/details, manage samples, clear track line breaks, sync line breaks with the track above or below or stop syncing (see Synchronized line breaks), toggle mute, open the mixer, clear notes or remove the instrument. Paired tracks, and tracks that sync line breaks, move together, and tracks at either end cannot move farther. Keep at least one track. Review confirmation prompts for deletion and clearing.</dd>
+------------------------------------------------------------------------------
+【修改后 1.78】第 40 行
+------------------------------------------------------------------------------
+40 |     <dt>Track header ⋯</dt><dd>Start multi-selection, move the track up or down, duplicate the track with all of its content (notes, sticking, measures and meters, splits, tempo, loops, line breaks, sounds and mix; the copy is named with “copy”, appears below the track, its Bell/Drum pair or its group of linked tracks, does not sync line breaks with any track and is undoable in one step), toggle a loop for the current measure, edit instrument/name/details, manage samples, clear track line breaks, sync line breaks with the track above or below or stop syncing (see Synchronized line breaks), toggle mute, open the mixer, clear notes or remove the instrument. Paired tracks, and tracks that sync line breaks, move together, and tracks at either end cannot move farther. Keep at least one track. Review confirmation prompts for deletion and clearing.</dd>
+------------------------------------------------------------------------------
+
+修改 31：source/ui/help/guide.en.html
+  安卓 assets/index.html：修改前 第 1031 行；修改后 第 1033 行
+【修改前 1.77】第 41 行
+------------------------------------------------------------------------------
+41 |     <dt>Barline</dt><dd>Clear or copy the measure, mark a copy start and copy through a later barline, insert at the boundary, toggle a line break, delete, set or cancel loop boundaries, remove adjacent loops, or set the measure meter. Line breaks require an interior boundary. On two tracks that sync line breaks, adding or removing a line break on one does the same on the other. Keep at least one measure in each track. Clear the measure’s notes before changing its meter.</dd>
+------------------------------------------------------------------------------
+【修改后 1.78】第 41 行
+------------------------------------------------------------------------------
+41 |     <dt>Barline</dt><dd>Clear or copy the measure, mark a copy start and copy through a later barline, insert at the boundary, toggle a line break, delete, set or cancel loop boundaries, remove adjacent loops, or set the measure meter. Line breaks require an interior boundary. On tracks that sync line breaks, adding or removing a line break on one does the same on the others in its group. Keep at least one measure in each track. Clear the measure’s notes before changing its meter.</dd>
+------------------------------------------------------------------------------
+
+修改 32：source/ui/help/guide.en.html
+  安卓 assets/index.html：修改前 第 1032 行；修改后 第 1034 行
+【修改前 1.77】第 42 行
+------------------------------------------------------------------------------
+42 |     <dt>Synchronized line breaks (alternating lines)</dt><dd>In a track header’s ⋯ menu, choose Sync Line Breaks with “…” Above or Sync Line Breaks with “…” Below to lock two neighbouring tracks together, for example Dununba and its Bell. Their lines then alternate: line 1 of the upper track, line 1 of the lower track, line 2 of the upper track, line 2 of the lower track, and so on, so matching lines sit right next to each other. Each line shows its track name on the left and a bar joins each pair of lines, which makes it easy to compare how the two instruments fit together. When you link them, the track whose menu you used passes its line breaks to the other; if it has none, it takes the other track’s. After that, adding or removing a line break, or inserting or deleting a measure in either track, gives the other the same line breaks; when the tracks have different lengths, the extra measures of the longer one stay on its own last lines. The two tracks move up and down together; a duplicated track does not sync line breaks; removing one of them ends the link. Choose Stop Syncing Line Breaks with “…” to make them independent again (both keep their current line breaks); Clear Line Breaks (Both Linked Tracks) clears both. A track syncs line breaks with one neighbour at a time. JPG and PDF score exports show the same alternating lines with track names. The link is saved with the score (older versions ignore it); it only changes the display, and playback is unaffected.</dd>
+------------------------------------------------------------------------------
+【修改后 1.78】第 42 行
+------------------------------------------------------------------------------
+42 |     <dt>Synchronized line breaks (alternating lines)</dt><dd>In a track header’s ⋯ menu, choose Sync Line Breaks with “…” Above or Sync Line Breaks with “…” Below to lock neighbouring tracks together, for example Dununba and its Bell. From the top or bottom track of a group, sync line breaks with the next track too to build a group of three or more, for example Kenkeni, Sangba, Dununba and their Bells; when that neighbour is already in another group, the two groups join. The lines of a group then alternate: line 1 of each track, then line 2 of each track, and so on, so matching lines sit right next to each other. Each line shows its track name on the left and a bar joins the lines of each row, which makes it easy to compare how the instruments fit together. When you link, the track whose menu you used passes its line breaks to the rest of the group; if it has none, it takes the other side’s. After that, adding or removing a line break, or inserting or deleting a measure in any track, gives the others in the group the same line breaks; when the tracks have different lengths, the extra measures of a longer one stay on its own last lines. A group moves up and down as one; a duplicated track does not sync line breaks; when one track of a group is removed, the remaining neighbours stay synced, and a track left alone is unlinked. In a group of two, choose Stop Syncing Line Breaks with “…” to make both independent again; in a larger group, choose Leave Synced Line Breaks (This Track) to take out one track (the tracks above and below it stay groups, and a track left alone is unlinked) or Stop Syncing Line Breaks for All N Tracks; every track keeps its current line breaks. Clear Line Breaks (Both Linked Tracks) or Clear Line Breaks (N Synced Tracks) clears the whole group. JPG and PDF score exports show the same alternating lines with track names. Groups are saved with the score (older versions ignore them; pairs saved by 1.77 open as groups of two); they only change the display, and playback is unaffected.</dd>
+------------------------------------------------------------------------------
+
+修改 33：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1146 行；修改后 第 1148 行
+【修改前 1.77】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：新增「同步换行」：在轨道标题「⋯」中选择与上方或下方相邻的轨道同步换行，把两条轨道（如 Dununba 与它的 Bell）锁定在一起。两轨的行上下交替排列（上轨第 1 行、下轨第 1 行、上轨第 2 行、下轨第 2 行……），换行位置始终一致，每行左侧标注轨道名；导出 JPG／PDF 谱面同样成对排列，便于对照两件乐器的配合。上一版（1.76）：新增「音色库」导出与导入，删除软件或换设备后导入即可恢复编号预设录音。',
+------------------------------------------------------------------------------
+【修改后 1.78】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：「同步换行」可以把三条或更多相邻轨道组成一组（如 Kenkeni、Sangba、Dununba 与各自的 Bell）：在组内最上或最下一轨的「⋯」中继续与相邻轨道同步换行，各轨的行依次交替排列（各轨第 1 行、各轨第 2 行……），换行位置始终一致；可让一轨单独退出，或取消整组；导出 JPG／PDF 谱面同样按组排列。上一版（1.77）：新增「同步换行」，两条相邻轨道的行交替排列并标注轨道名。',
+------------------------------------------------------------------------------
+
+修改 34：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1599 行；修改后 第 1611 行
+【修改前 1.77】第 485 行
+------------------------------------------------------------------------------
+485 |     'help.aboutUpdate': 'This release adds synchronized line breaks: in a track header’s ⋯ menu, sync line breaks with the track above or below to lock two neighbouring tracks (such as Dununba and its Bell) together. Their lines alternate (line 1 of each, then line 2 of each, …), always wrap at the same measures and show the track name beside each line; JPG and PDF score exports show the same pairs, so the two parts are easy to compare. 1.76 added a sound library: export every numbered preset recording as one file and import it after reinstalling or on another device.',
+------------------------------------------------------------------------------
+【修改后 1.78】第 495 行
+------------------------------------------------------------------------------
+495 |     'help.aboutUpdate': 'This release lets synchronized line breaks join three or more neighbouring tracks in one group (such as Kenkeni, Sangba, Dununba and their Bells): from the top or bottom track of a group, sync line breaks with the next track as well, and the lines of all its tracks alternate (line 1 of each, then line 2 of each, …) and always wrap at the same measures. One track can leave the group, or the whole group can be unlinked; JPG and PDF score exports show the same groups. 1.77 added synchronized line breaks for two neighbouring tracks, with alternating lines and track names.',
+------------------------------------------------------------------------------
+
+==============================================================================
+版本号、说明文件、测试与其他文件（1.77 → 1.78）
+==============================================================================
+以下改动不属于上面的功能修改清单，按文件逐段列出修改前／修改后。
+
+■ source/ui/app.js：版本号与日期（功能修改之外的差异）
+
+app.js
+【修改前 1.77】第 1222 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1222 |     version: '1.77', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+【修改后 1.78】第 1222 行
+------------------------------------------------------------------------------
+1222 |     version: '1.78', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+
+app.js
+【修改前 1.77】第 1228 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1228 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.77.json')]);
+------------------------------------------------------------------------------
+【修改后 1.78】第 1228 行
+------------------------------------------------------------------------------
+1228 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.78.json')]);
+------------------------------------------------------------------------------
+
+■ source/ui/index.html：版本号与日期（功能修改之外的差异）
+
+index.html
+【修改前 1.77】第 33 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.77 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+【修改后 1.78】第 33 行
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.78 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.html：版本号与日期（功能修改之外的差异）
+
+help/guide.html
+【修改前 1.77】第 16 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.77 · 更新于 2026-12-10</small></p>
+------------------------------------------------------------------------------
+【修改后 1.78】第 16 行
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.78 · 更新于 2026-12-10</small></p>
+------------------------------------------------------------------------------
+
+help/guide.html
+【修改前 1.77】第 122 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+122 |     <p><span data-i18n="browse.release">版本</span> 1.77 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+【修改后 1.78】第 122 行
+------------------------------------------------------------------------------
+122 |     <p><span data-i18n="browse.release">版本</span> 1.78 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.en.html：版本号与日期（功能修改之外的差异）
+
+help/guide.en.html
+【修改前 1.77】第 6 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.77 · Updated 2026-12-10</small></p>
+------------------------------------------------------------------------------
+【修改后 1.78】第 6 行
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.78 · Updated 2026-12-10</small></p>
+------------------------------------------------------------------------------
+
+■ Readme.txt
+
+Readme.txt
+【修改前 1.77】第 1 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.77 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.78】第 1–2 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.78 · 鼓谱工作台 · Windows 11 x64
+2 | 1.78 更新：「同步换行」支持三条或更多相邻轨道组成一组（如 Kenkeni、Sangba、Dununba 与各自的 Bell），各轨的行依次交替排列、换行位置一致；可让一轨单独退出或取消整组，导出 JPG／PDF 谱面同样按组排列。
+------------------------------------------------------------------------------
+
+■ source/Readme-Win11.txt
+
+Readme-Win11.txt
+【修改前 1.77】第 1 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.77 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.78】第 1–2 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.78 · 鼓谱工作台 · Windows 11 x64
+2 | 1.78 更新：「同步换行」支持三条或更多相邻轨道组成一组（如 Kenkeni、Sangba、Dununba 与各自的 Bell），各轨的行依次交替排列、换行位置一致；可让一轨单独退出或取消整组，导出 JPG／PDF 谱面同样按组排列。
+------------------------------------------------------------------------------
+
+■ source/build_web.py
+
+build_web.py
+【修改前 1.77】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.77'
+------------------------------------------------------------------------------
+【修改后 1.78】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.78'
+------------------------------------------------------------------------------
+
+■ source/tests/interaction178.cjs（由 interaction177.cjs 改名）
+
+interaction178.cjs
+【修改前 1.77】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.77');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+【修改后 1.78】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.78');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+
+■ source/tests/offline178.cjs（由 offline177.cjs 改名）
+
+offline178.cjs
+【修改前 1.77】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.77',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.77 integrity check.');
+------------------------------------------------------------------------------
+【修改后 1.78】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.78',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.78 integrity check.');
+------------------------------------------------------------------------------
+
+■ source/tests/editor176.e2e.cjs
+
+editor176.e2e.cjs
+【修改前 1.77】第 203–204 行
+------------------------------------------------------------------------------
+203 |   // The About text names the sound library (1.76: this release; 1.77 and later: the previous release).
+204 |   assert.match(await page.evaluate(() => t('help.aboutUpdate')), /新增「音色库」导出与导入/);
+------------------------------------------------------------------------------
+【修改后 1.78】第 203–204 行
+------------------------------------------------------------------------------
+203 |   // 1.76 and 1.77 also found the sound library in the About text (this release, then the previous one); from 1.78
+204 |   // the About text covers later releases, and the guide entries above describe the library.
+------------------------------------------------------------------------------
+
+■ source/tests/editor177.e2e.cjs
+
+editor177.e2e.cjs
+【修改前 1.77】（第 20 行之后，原无此内容）
+------------------------------------------------------------------------------
+（无）
+------------------------------------------------------------------------------
+【修改后 1.78】第 21–22 行
+------------------------------------------------------------------------------
+21 | // 1.78 stores line groups (track.lineGroup) instead of pairs (track.lineLink) and lets a linked track link with
+22 | // a neighbour outside its group: the checks read a track's partner from its group and expect those menu items.
+------------------------------------------------------------------------------
+
+editor177.e2e.cjs
+【修改前 1.77】第 38 行
+------------------------------------------------------------------------------
+38 |   [track.name, {link: doc.tracks.find(item => item.id === track.lineLink)?.name ?? null, breaks: trackLineBreaks(doc, track),
+------------------------------------------------------------------------------
+【修改后 1.78】第 40 行
+------------------------------------------------------------------------------
+40 |   [track.name, {link: lineGroupOf(doc, track)?.filter(item => item !== track).map(item => item.name).join('+') ?? null, breaks: trackLineBreaks(doc, track),
+------------------------------------------------------------------------------
+
+editor177.e2e.cjs
+【修改前 1.77】第 121–122 行
+------------------------------------------------------------------------------
+121 |   assert(body.includes('<dt>同步换行（两轨交替排列）</dt>') && body.includes('<dt>Synchronized line breaks (alternating lines)</dt>'), 'guide entry');
+122 |   assert(body.includes('配对轨道和同步换行的两轨作为一组移动') && body.includes('同步换行的两轨同样交替排列并标注轨道名'), 'guide mentions moving and export');
+------------------------------------------------------------------------------
+【修改后 1.78】第 123–124 行
+------------------------------------------------------------------------------
+123 |   assert(body.includes('<dt>同步换行（多轨交替排列）</dt>') && body.includes('<dt>Synchronized line breaks (alternating lines)</dt>'), 'guide entry');
+124 |   assert(body.includes('配对轨道和同步换行的轨道作为一组移动') && body.includes('同步换行的轨道同样交替排列并标注轨道名'), 'guide mentions moving and export');
+------------------------------------------------------------------------------
+
+editor177.e2e.cjs
+【修改前 1.77】第 182 行
+------------------------------------------------------------------------------
+182 |   assert(!items.some(item => item.includes('同步换行') && item.startsWith('与')), 'a linked track offers no other link');
+------------------------------------------------------------------------------
+【修改后 1.78】第 184–185 行
+------------------------------------------------------------------------------
+184 |   assert.deepEqual(items.filter(item => item.includes('同步换行') && item.startsWith('与')), ['与上方「Sangba」同步换行'],
+185 |     'a linked track only offers its neighbour outside the pair (1.78)');
+------------------------------------------------------------------------------
+
+editor177.e2e.cjs
+【修改前 1.77】第 184 行
+------------------------------------------------------------------------------
+184 |   assert(await isDisabled(page, '与下方「Dununba Bell」同步换行'), 'a linked neighbour cannot be linked again');
+------------------------------------------------------------------------------
+【修改后 1.78】第 187 行
+------------------------------------------------------------------------------
+187 |   assert.equal(await isDisabled(page, '与下方「Dununba Bell」同步换行'), false, 'a linked neighbour can be linked: its group joins (1.78)');
+------------------------------------------------------------------------------
+
+editor177.e2e.cjs
+【修改前 1.77】第 266 行
+------------------------------------------------------------------------------
+266 |   assert(await isDisabled(page, '与上方「Djembe 1」同步换行'));
+------------------------------------------------------------------------------
+【修改后 1.78】第 269 行
+------------------------------------------------------------------------------
+269 |   assert.equal(await isDisabled(page, '与上方「Djembe 1」同步换行'), false, 'a linked neighbour can be linked (1.78)');
+------------------------------------------------------------------------------
+
+editor177.e2e.cjs
+【修改前 1.77】第 316 行
+------------------------------------------------------------------------------
+316 |       return project.tracks.map(track => [track.name, project.tracks.find(item => item.id === track.lineLink)?.name ?? null, trackLineBreaks(project, track)]);
+------------------------------------------------------------------------------
+【修改后 1.78】第 319–320 行
+------------------------------------------------------------------------------
+319 |       return project.tracks.map(track => [track.name, lineGroupOf(project, track)?.filter(item => item !== track).map(item => item.name).join('+') ?? null,
+320 |         trackLineBreaks(project, track)]);
+------------------------------------------------------------------------------
+
+editor177.e2e.cjs
+【修改前 1.77】第 320 行
+------------------------------------------------------------------------------
+320 |     for (const track of plain.tracks) delete track.lineLink;
+------------------------------------------------------------------------------
+【修改后 1.78】第 324 行
+------------------------------------------------------------------------------
+324 |     for (const track of plain.tracks) delete track.lineGroup;
+------------------------------------------------------------------------------
+
+editor177.e2e.cjs
+【修改前 1.77】第 329 行
+------------------------------------------------------------------------------
+329 |     return {round: read(data), plain: read(plain), broken: read(broken), bad: read(bad)[0], saved: text.includes('"lineLink"')};
+------------------------------------------------------------------------------
+【修改后 1.78】第 333 行
+------------------------------------------------------------------------------
+333 |     return {round: read(data), plain: read(plain), broken: read(broken), bad: read(bad)[0], saved: text.includes('"lineGroup"')};
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/sw.js
+
+sw.js
+【修改前 1.77】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.77', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+【修改后 1.78】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.78', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/install.html
+
+install.html
+【修改前 1.77】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.77 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.77 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+【修改后 1.78】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.78 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.78 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.77】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.77 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.77 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+【修改后 1.78】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.78 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.78 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.77】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.77' && result.ready === true;
+------------------------------------------------------------------------------
+【修改后 1.78】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.78' && result.ready === true;
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/local-fallback.html
+
+local-fallback.html
+【修改前 1.77】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.77 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.77 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.77 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+【修改后 1.78】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.78 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.78 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.78 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/Readme.txt
+
+Readme.txt
+【修改前 1.77】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.77 · iPhone 离线版
+------------------------------------------------------------------------------
+【修改后 1.78】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.78 · iPhone 离线版
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.77】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.77 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.78】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.78 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.77】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.77 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.78】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.78 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.77】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.77 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+【修改后 1.78】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.78 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+
+■ ios/app/project.yml
+
+project.yml
+【修改前 1.77】第 9–10 行
+------------------------------------------------------------------------------
+ 9 |     MARKETING_VERSION: "1.77"
+10 |     CURRENT_PROJECT_VERSION: "177"
+------------------------------------------------------------------------------
+【修改后 1.78】第 9–10 行
+------------------------------------------------------------------------------
+ 9 |     MARKETING_VERSION: "1.78"
+10 |     CURRENT_PROJECT_VERSION: "178"
+------------------------------------------------------------------------------
+
+■ tools/android_manifest.py
+
+android_manifest.py
+【修改前 1.77】第 9–10 行
+------------------------------------------------------------------------------
+ 9 | keep working. 1.75, 1.76 and 1.77 change only the version. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION
+10 | 1.72: the original layout; 1.73: with .Inbox; 1.74, 1.75 and 1.76: with .App and .SharedFiles as well) is encoded
+------------------------------------------------------------------------------
+【修改后 1.78】第 9–10 行
+------------------------------------------------------------------------------
+ 9 | keep working. 1.75 to 1.78 change only the version. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION
+10 | 1.72: the original layout; 1.73: with .Inbox; 1.74 to 1.77: with .App and .SharedFiles as well) is encoded
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.77】第 155–156 行
+------------------------------------------------------------------------------
+155 |     """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox), 1.73 (with .Inbox), 1.74, 1.75 or 1.76
+156 |     (with .App and .SharedFiles as well, the layout 1.75, 1.76 and 1.77 keep)."""
+------------------------------------------------------------------------------
+【修改后 1.78】第 155–156 行
+------------------------------------------------------------------------------
+155 |     """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox), 1.73 (with .Inbox), or 1.74 to 1.77
+156 |     (with .App and .SharedFiles as well, the layout 1.75 to 1.78 keep)."""
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.77】第 159 行
+------------------------------------------------------------------------------
+159 |                '1.76': (15, True, True)}
+------------------------------------------------------------------------------
+【修改后 1.78】第 159 行
+------------------------------------------------------------------------------
+159 |                '1.76': (15, True, True), '1.77': (15, True, True)}
+------------------------------------------------------------------------------
+
+■ android/source/app.js：版本号（功能修改之外的差异）
+
+app.js
+【修改前 1.77】第 1221–1222 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1221 |   const data={version:'1.77',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1222 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.77.json');
+------------------------------------------------------------------------------
+【修改后 1.78】第 1221–1222 行
+------------------------------------------------------------------------------
+1221 |   const data={version:'1.78',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1222 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.78.json');
+------------------------------------------------------------------------------
+
+■ 安卓 assets/index.html：版本号与日期（功能修改之外的差异）
+
+assets/index.html
+【修改前 1.77】第 473 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+473 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.77 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+【修改后 1.78】第 473 行
+------------------------------------------------------------------------------
+473 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.78 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.77】第 895 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+895 |       <p><small>适用版本 1.77 · 更新于 2026-12-10</small></p>
+------------------------------------------------------------------------------
+【修改后 1.78】第 895 行
+------------------------------------------------------------------------------
+895 |       <p><small>适用版本 1.78 · 更新于 2026-12-10</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.77】第 998 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+998 |       <p><small>For version 1.77 · Updated 2026-12-10</small></p>
+------------------------------------------------------------------------------
+【修改后 1.78】第 998 行
+------------------------------------------------------------------------------
+998 |       <p><small>For version 1.78 · Updated 2026-12-10</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.77】第 1105 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1105 |     <p><span data-i18n="browse.release">版本</span> 1.77 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+【修改后 1.78】第 1105 行
+------------------------------------------------------------------------------
+1105 |     <p><span data-i18n="browse.release">版本</span> 1.78 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.77】第 5929–5930 行（1.78 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+5929 |   const data={version:'1.77',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5930 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.77.json');
+------------------------------------------------------------------------------
+【修改后 1.78】第 5929–5930 行
+------------------------------------------------------------------------------
+5929 |   const data={version:'1.78',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5930 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.78.json');
+------------------------------------------------------------------------------
+
+■ 安卓 AndroidManifest.xml（二进制 Android XML；下面是解码后的文字形式，属性按文件中的顺序）
+
+AndroidManifest.xml
+【修改前 1.77】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="177" android:versionName="1.77">
+------------------------------------------------------------------------------
+【修改后 1.78】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="178" android:versionName="1.78">
+------------------------------------------------------------------------------
+
+【1.78 清单全文（解码）】
+------------------------------------------------------------------------------
+ 1 | <manifest package="org.rhythmdesk.app" android:versionCode="178" android:versionName="1.78">
+ 2 |   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+ 3 |   <application android:label="RhythmDesk" android:icon="@0x7f010000（App 图标，resources.arsc 中，未改）" android:name=".App">
+ 4 |     <activity android:name=".Main" android:exported="true" android:configChanges="0x4a0">
+ 5 |       <intent-filter>
+ 6 |         <action android:name="android.intent.action.MAIN" />
+ 7 |         <category android:name="android.intent.category.LAUNCHER" />
+ 8 |       </intent-filter>
+ 9 |     </activity>
+10 |     <activity android:theme="@android:style/Theme.Translucent.NoTitleBar" android:name=".Inbox" android:exported="true" android:excludeFromRecents="true" android:configChanges="0x4a0" android:noHistory="true">
+11 |       <intent-filter>
+12 |         <action android:name="android.intent.action.VIEW" />
+13 |         <category android:name="android.intent.category.DEFAULT" />
+14 |         <data android:mimeType="application/json" />
+15 |         <data android:mimeType="text/json" />
+16 |         <data android:mimeType="application/octet-stream" />
+17 |         <data android:mimeType="text/plain" />
+18 |       </intent-filter>
+19 |       <intent-filter>
+20 |         <action android:name="android.intent.action.SEND" />
+21 |         <category android:name="android.intent.category.DEFAULT" />
+22 |         <data android:mimeType="application/json" />
+23 |         <data android:mimeType="text/json" />
+24 |         <data android:mimeType="application/octet-stream" />
+25 |       </intent-filter>
+26 |       <intent-filter>
+27 |         <action android:name="android.intent.action.SEND_MULTIPLE" />
+28 |         <category android:name="android.intent.category.DEFAULT" />
+29 |         <data android:mimeType="application/json" />
+30 |         <data android:mimeType="text/json" />
+31 |         <data android:mimeType="application/octet-stream" />
+32 |       </intent-filter>
+33 |     </activity>
+34 |     <provider android:name=".SharedFiles" android:exported="false" android:authorities="org.rhythmdesk.app.shared" android:grantUriPermissions="true" />
+35 |   </application>
+36 | </manifest>
+------------------------------------------------------------------------------
+
+■ 安卓 APK 的条目
+------------------------------------------------------------------------------
+修改前 1.77：21 个条目。
+修改后 1.78：21 个条目，顺序不变。只有 AndroidManifest.xml（versionCode 178、versionName 1.78）和 assets/index.html 内容改变；
+             classes.dex、classes2.dex（18044 字节，与 1.74–1.77 相同）、resources.arsc 等其余 19 个条目与 1.77 逐字节相同。签名证书不变。
+------------------------------------------------------------------------------
+
+■ iOS 应用
+  · Swift 源码、Info.plist、编译流程、ios/source（bridge.js、guide-entries.json）没有改动；ios/app/project.yml 的 MARKETING_VERSION 改为 1.78、
+    CURRENT_PROJECT_VERSION 改为 178。App 内的页面 ios/index.html 由 build_ios_page.py 用 1.78 共用源码重新生成。
+  · 本轮 .ipa：GitHub Actions 第 48462245944 次运行（提交 f6e2016），编译无 Swift 警告。RhythmDesk-iOS-1.78.ipa 3309742 字节，
+    SHA-256 f42e1ae36f3b9f2d010d7758daacb6e6fd983002a3fa617780c45c24cb497f46；Payload/RhythmDesk.app 中 7 个文件：可执行文件 RhythmDesk（arm64，217888 字节）、
+    index.html（5304741 字节，与 ios/index.html 相同）、Assets.car、AppIcon60x60@2x.png、AppIcon76x76@2x~ipad.png、Info.plist（1.78，CFBundleVersion 178，
+    包标识 org.rhythmdesk.app，iOS 15.4 起）、PkgInfo；没有签名（_CodeSignature）。用同一侧载工具、同一 Apple ID 覆盖安装 1.77 即可保留谱库和编号预设。
+
+■ 新增文件（修改前不存在）
+  RhythmDesk-Win11/source/tests/editor178.e2e.cjs  —— 1.78 的 Playwright 测试（三轨以上的同步换行组），全文见附录 AF。
+  tools/patch178.py。
+  playback177.cjs、tempo177.cjs 改名为 playback178.cjs、tempo178.cjs，内容未变（因此上面没有列出）。
+  editor177.e2e.cjs 随 1.78 修改（见上面的修改）：同步关系改从组读取（lineGroupOf），文件检查改为 lineGroup；1.78 起已同步的轨道
+  也可以与组外的相邻轨道同步换行，因此相应的菜单项检查改为「列出且可用」。
+  editor176.e2e.cjs 去掉了关于页的检查：1.78 的关于页写的是 1.78 和 1.77，不再提到音色库；音色库的说明书条目仍由同一测试检查。
+  android/shell、android/source 的 bridge.js 与 guide-entries.json、ios/source、ios/app/Sources、Info.plist、
+  .github/workflows/ios.yml、score-export.js、tools/build_android_page.py、tools/build_ios_page.py、tools/repack_apk.py 本轮未改。
+
+■ 本轮开发中的注意点
+  · 存储方式改变：1.77 在两条轨道上互相记录对方的 id（lineLink），这种方式表示不了三条以上的组，1.78 改为组标签（lineGroup）。
+    1.77 的文件在读入时转换（readLineLinks），保存时只写 lineGroup；用 1.77 打开 1.78 的文件，同步换行消失（换行位置保留）。
+  · 组只由「标签相同并且紧挨着」决定，所以移动、删除轨道后不需要单独维护：restoreLineGroups 在每次修改和读文件后清理单独一条的标签，
+    并给后面重复的同一标签换新标签（例如一轨从组中间退出，下面的一段得到新标签），保证 lineGroups 中每组的标签各不相同。
+  · 「谁带动谁」：alignLineBreaks 按给定顺序为每个小节取第一个有这个小节的轨道的换行。syncLineGroups 只在恰好一轨的换行变化时让它领头，
+    其余情况从上到下；linkTrackLines 让打开菜单的一侧（有换行时）领头。两轨一组时这些规则与 1.77 相同，所以 editor177 的换行检查不变。
+  · 段首、段尾按各轨的行数判断，不按元素位置：某段只有较长轨道有行时，这一行同时是段首和段尾（竖线上下都缩进）。
+  · 一组的轨道全部放在同一个 .staff-link 中，组很大时这个盒子很高；导出按屏幕位置取元素，仍按固定高度 720 px 切页。
+  · 测试 editor178 用演示谱的 6 条轨道（Kenkeni Bell 到 Dununba）组成的组检查合并与退出；Bell 与 Drum 的配对和同步换行组在 trackBlocks 中合成一块。
+
+==============================================================================
+二十二、后续开发建议
 ==============================================================================
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
@@ -14244,11 +15622,12 @@ AndroidManifest.xml
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
   · iOS 页面没有单独的补丁：修改共用源码后，用 tools/build_ios_page.py 重新生成 ios/index.html；只改 iOS 的说明书或桥接时，改 ios/source/ 再重新生成。
     推送后 GitHub Actions 自动编译 .ipa；每轮在 ios/app/project.yml 中同时改 MARKETING_VERSION 与 CURRENT_PROJECT_VERSION（Info.plist 引用这两个值，不用改）。
-  · 1.77 需在真机上验收同步换行：在 Windows 11 Edge、安卓手机和 iPhone／iPad 上把 Dununba 与 Bell 锁定，在两轨的小节竖线上各换几次行，
-    确认两轨的行交替排列、竖线和轨道名清楚（手机竖屏的轨道名区域只有 80 px）、长按与双击菜单照常；导出 JPG 和 PDF 谱面，确认成对排列与屏幕一致，
-    长谱分页时留意一对行是否被分在两页（导出按固定高度 720 px 切页，没有按行或成对的行对齐）。
-  · 同步换行的可能改进：目前只能两条相邻轨道成对锁定，可扩展为三条或更多轨道（例如 Dununba、Sangba、Kenkeni 和 Bell 一起交替）；较长一轨在较短一轨
-    最后一个小节之后的换行只属于自己，此处的竖线菜单仍写作「与『轨道名』同步」，可改为普通的写法。
+  · 1.77、1.78 需在真机上验收同步换行：在 Windows 11 Edge、安卓手机和 iPhone／iPad 上把 Dununba 与 Bell 锁定，再把 Sangba、Kenkeni 与各自的 Bell
+    加入同一组，在组内各轨的小节竖线上各换几次行，确认各轨的行逐段交替排列、每段的竖线连成一条、轨道名清楚（手机竖屏的轨道名区域只有 80 px）、
+    长按与双击菜单照常；试一试「退出同步换行（仅本轨）」和「取消全部 N 条轨道的同步换行」；导出 JPG 和 PDF 谱面，确认排列与屏幕一致，
+    长谱分页时留意一段的几行是否被分在两页（导出按固定高度 720 px 切页，没有按行或按段对齐；六轨一组时一段有六行，更容易被切开）。
+  · 同步换行的可能改进：导出分页可按段对齐，避免一段被分在两页；较长一轨在其他轨道结束之后的换行只属于自己，此处的竖线菜单仍写作
+    「与『轨道名』同步」或「同步的 N 条轨道」，可改为普通的写法；组很大时每段很高，可考虑在一段内暂时折叠部分轨道。
   · 1.76 需在真机上验收音色库：每个平台录几个编号预设后「导出音色库」，确认得到的 .sounds.json 文件名、保存位置（Windows 所选文件夹、iPhone／iOS「存储到文件」、
     安卓系统保存窗口）；删除并重装软件（安卓卸载后重装，iOS 删除 App 后重新侧载，网页版清除网站数据）后「导入音色库」，录音应全部回来，谱面上的预设名称恢复；
     在另一台设备上导入；安卓在微信、文件管理中对 .sounds.json「用其他应用打开」→ RhythmDesk，iOS 在「文件」中同样操作。录满很多槽位时文件较大
@@ -18949,4 +20328,506 @@ AndroidManifest.xml
 416 |     await browser.close();
 417 |   }
 418 | })().catch(error => { console.error(error); process.exitCode = 1; });
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 AF：新增测试 editor178.e2e.cjs（1.78）
+==============================================================================
+文件：RhythmDesk-Win11/source/tests/editor178.e2e.cjs
+------------------------------------------------------------------------------
+  1 | // 1.78 checks in a real Chromium page (Playwright): synchronized line breaks for three or more neighbouring
+  2 | // tracks ("line groups"). Each page is served at its real origin (https://rhythmdesk.invalid/).
+  3 | // Checked on every page:
+  4 | //   - a linked pair grows into a group from outside or from its top or bottom track (Sync Line Breaks with the
+  5 | //     next track); two groups join; the track whose menu was used passes on its group's line breaks (or takes
+  6 | //     the other side's when it has none); the notices name every track; each step is one undo step;
+  7 | //   - in a group of three or more the track ⋯ menu offers Clear Line Breaks (N Synced Tracks), Leave Synced
+  8 | //     Line Breaks (This Track) and Stop Syncing Line Breaks for All N Tracks, and links only with neighbours
+  9 | //     outside the group; a group of two keeps the 1.77 items;
+ 10 | //   - a group shares one box: below all headers its lines alternate (line 1 of each track, then line 2 of
+ 11 | //     each, …), each with its track name; the lines of a row sit next to each other and one continuous brace
+ 12 | //     joins them;
+ 13 | //   - a line break added or removed on any track (barline menu, "N synced tracks" labels) reaches the others,
+ 14 | //     with notices that name them; a measure inserted or deleted in one track moves the others' breaks; a
+ 15 | //     longer track keeps its own extra line breaks, and its extra lines come last;
+ 16 | //   - leaving from the middle splits a group (a track left alone is unlinked), leaving from an end shrinks it;
+ 17 | //     Stop Syncing and Clear work on the whole group; a group moves as one block; a duplicate goes below the
+ 18 | //     group and is not linked; removing a middle track keeps the others grouped;
+ 19 | //   - groups survive reopening and score files; 1.77 files (pairs in track.lineLink) open as groups, and two
+ 20 | //     neighbouring pairs stay apart; labels used by single tracks only, used again further down, or invalid
+ 21 | //     are dropped or renamed;
+ 22 | //   - the JPG/PDF export geometry keeps the alternating lines and one continuous brace per row;
+ 23 | //   - English labels and notices; playback over grouped lines; the help text; no network requests and no
+ 24 | //     page errors.
+ 25 | // Run:
+ 26 | //   node editor178.e2e.cjs ../../RhythmDesk.html ../../../android/index.html ../../../ios/index.html [iPhone offline .html]
+ 27 | const assert = require('node:assert/strict');
+ 28 | const fs = require('node:fs');
+ 29 | const path = require('node:path');
+ 30 | const {chromium} = require('playwright');
+ 31 | 
+ 32 | const ORIGIN = 'https://rhythmdesk.invalid/';
+ 33 | const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+ 34 | 
+ 35 | function kindOf(html) {
+ 36 |   if (html.includes('globalThis.rhythmDeskOpenFiles')) return 'ios';
+ 37 |   if (html.includes("const INBOX = 'rhythmdesk-inbox'")) return 'android';
+ 38 |   return 'web';
+ 39 | }
+ 40 | 
+ 41 | // Every track: its whole line group (names joined with +, itself included), line breaks and measures.
+ 42 | const state = page => page.evaluate(() => Object.fromEntries(doc.tracks.map(track =>
+ 43 |   [track.name, {group: lineGroupOf(doc, track)?.map(item => item.name).join('+') ?? null,
+ 44 |     breaks: trackLineBreaks(doc, track), bars: trackBars(doc, track)}])));
+ 45 | const order = page => page.evaluate(() => doc.tracks.map(track => track.name));
+ 46 | const notice = page => page.evaluate(() => el.status.textContent);
+ 47 | const breaksOf = (s, ...names) => names.map(name => s[name].breaks);
+ 48 | 
+ 49 | // The line groups top to bottom; every label belongs to exactly one run of two or more tracks.
+ 50 | async function expectGroups(page, expected, message) {
+ 51 |   const groups = await page.evaluate(() => {
+ 52 |     const list = lineGroups(doc), labels = list.map(group => group[0].lineGroup);
+ 53 |     return {names: list.map(group => group.map(track => track.name).join('+')), distinct: new Set(labels).size === labels.length,
+ 54 |       stray: doc.tracks.filter(track => track.lineGroup !== undefined && !lineGroupOf(doc, track)).map(track => track.name),
+ 55 |       boxes: document.querySelectorAll('.staff-link').length};
+ 56 |   });
+ 57 |   assert.deepEqual(groups.names, expected, message);
+ 58 |   assert(groups.distinct, 'each group has its own label');
+ 59 |   assert.deepEqual(groups.stray, [], 'no label on a track left alone');
+ 60 |   assert.equal(groups.boxes, expected.length, 'one box per group');
+ 61 | }
+ 62 | 
+ 63 | async function trackMenu(page, name) {
+ 64 |   await page.evaluate(() => closePopups());
+ 65 |   const id = await page.evaluate(name => doc.tracks.find(track => track.name === name).id, name);
+ 66 |   // Scroll first and let the scroll settle: scrolling the score closes open menus.
+ 67 |   const button = page.locator(`.staff[data-track-id="${id}"] .staff-head button.icon`);
+ 68 |   await button.scrollIntoViewIfNeeded();
+ 69 |   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+ 70 |   await button.click();
+ 71 |   assert(await page.evaluate(() => !el.menu.hidden), 'track menu opens for ' + name);
+ 72 |   return (await page.locator('#menu button').allTextContents()).map(text => text.trim());
+ 73 | }
+ 74 | 
+ 75 | const linkItems = items => items.filter(item => /^与(上|下)方「/.test(item) || /^Sync Line Breaks with/.test(item));
+ 76 | 
+ 77 | async function barlineMenu(page, name, bar) {
+ 78 |   await page.evaluate(({name, bar}) => {
+ 79 |     closePopups();
+ 80 |     const track = doc.tracks.find(item => item.name === name);
+ 81 |     const anchor = rows.get(track.id).row.querySelector(`.barline[data-bar-boundary="${bar}"]:not(.line-end)`);
+ 82 |     openTrackBoundary(track, bar, anchor);
+ 83 |   }, {name, bar});
+ 84 |   return (await page.locator('#menu button').allTextContents()).map(text => text.trim());
+ 85 | }
+ 86 | 
+ 87 | async function choose(page, label) {
+ 88 |   const item = page.locator('#menu button', {hasText: label});
+ 89 |   assert.equal(await item.count(), 1, 'menu item ' + label);
+ 90 |   assert.equal(await item.isDisabled(), false, label + ' is enabled');
+ 91 |   await item.click();
+ 92 | }
+ 93 | 
+ 94 | async function isDisabled(page, label) {
+ 95 |   const item = page.locator('#menu button', {hasText: label});
+ 96 |   assert.equal(await item.count(), 1, 'menu item ' + label);
+ 97 |   return item.isDisabled();
+ 98 | }
+ 99 | 
+100 | const undo = page => page.evaluate(() => { closePopups(); el.undo.click(); });
+101 | const redo = page => page.evaluate(() => { closePopups(); el.redo.click(); });
+102 | 
+103 | // Lines of one line-link box from top to bottom: track name, tag, first measure, F/L for the first/last line
+104 | // of a row, and the geometry of the line and of its brace.
+105 | const linkedLines = (page, name) => page.evaluate(name => {
+106 |   const track = doc.tracks.find(item => item.name === name);
+107 |   const nameOf = node => doc.tracks.find(item => item.id === node.closest('.staff').dataset.trackId).name;
+108 |   const box = rows.get(track.id).row.parentElement;
+109 |   if (!box.classList.contains('staff-link')) return null;
+110 |   const heads = [...box.querySelectorAll('.staff-head')].map(head => ({name: nameOf(head), ...head.getBoundingClientRect().toJSON()}))
+111 |     .sort((a, b) => a.top - b.top);
+112 |   const lines = [...box.querySelectorAll('.staff-line')].map(line => {
+113 |     const rect = line.getBoundingClientRect(), brace = line.querySelector('.line-brace')?.getBoundingClientRect();
+114 |     return {name: nameOf(line), top: rect.top, bottom: rect.bottom, tag: line.querySelector('.line-tag')?.textContent,
+115 |       first: line.querySelector('.measure-marker')?.textContent,
+116 |       ends: (line.classList.contains('row-first') ? 'F' : '') + (line.classList.contains('row-last') ? 'L' : ''),
+117 |       brace: brace && {top: brace.top, bottom: brace.bottom}};
+118 |   }).sort((a, b) => a.top - b.top);
+119 |   const sections = [...box.children].map(node => [nameOf(node), getComputedStyle(node).display]);
+120 |   return {heads, lines, sections, headsAbove: heads.every(head => head.bottom <= lines[0].top + 1)};
+121 | }, name);
+122 | 
+123 | // Lines of a row touch, and so do their braces; one brace runs from the first line to the last line of a row.
+124 | function checkRows(layout, size) {
+125 |   const rowsOf = [];
+126 |   for (const line of layout.lines) {
+127 |     if (line.ends.includes('F')) rowsOf.push([]);
+128 |     rowsOf.at(-1).push(line);
+129 |   }
+130 |   for (const row of rowsOf) {
+131 |     assert(row.at(-1).ends.includes('L'), 'a row ends with its last line');
+132 |     assert(row.length <= size);
+133 |     for (let i = 1; i < row.length; i++) {
+134 |       assert(Math.abs(row[i].top - row[i - 1].bottom) < 1.5, 'the lines of a row sit next to each other');
+135 |       assert(Math.abs(row[i].brace.top - row[i - 1].brace.bottom) < 1.5, 'one continuous brace per row');
+136 |     }
+137 |     assert(row[0].brace.top > row[0].top + 10 && row.at(-1).brace.bottom < row.at(-1).bottom, 'the brace starts and ends inside the row');
+138 |   }
+139 |   for (let i = 1; i < rowsOf.length; i++) {
+140 |     assert(rowsOf[i][0].top - rowsOf[i - 1].at(-1).bottom > 3, 'a gap separates the rows');
+141 |     assert(rowsOf[i][0].brace.top - rowsOf[i - 1].at(-1).brace.bottom > 20, 'braces of different rows stay apart');
+142 |   }
+143 |   return rowsOf.length;
+144 | }
+145 | 
+146 | async function checks(browser, file) {
+147 |   const html = fs.readFileSync(file, 'utf8');
+148 |   const kind = kindOf(html);
+149 |   const context = await browser.newContext(kind === 'web'
+150 |     ? {viewport: {width: 1280, height: 860}, locale: 'zh-CN'}
+151 |     : {viewport: {width: 412, height: 860}, hasTouch: true, isMobile: true, locale: 'zh-CN',
+152 |        ...(kind === 'ios' ? {userAgent: IPHONE_UA} : {})});
+153 |   const requests = [];
+154 |   await context.route('**/*', route => {
+155 |     const url = route.request().url();
+156 |     if (url === ORIGIN) return route.fulfill({contentType: 'text/html; charset=utf-8', body: html});
+157 |     // The Windows page loads its recorded sounds from the file beside it (sounds/recorded-samples.js).
+158 |     const local = url.startsWith(ORIGIN) && path.join(path.dirname(file), decodeURIComponent(new URL(url).pathname));
+159 |     if (local && local.startsWith(path.dirname(file) + path.sep) && fs.existsSync(local)) return route.fulfill({path: local});
+160 |     requests.push(url);
+161 |     return route.abort();
+162 |   });
+163 |   const errors = [];
+164 |   const page = await context.newPage();
+165 |   page.on('pageerror', error => errors.push(error.message));
+166 |   page.on('dialog', dialog => { errors.push('unexpected dialog: ' + dialog.message()); dialog.dismiss(); });
+167 |   await page.goto(ORIGIN);
+168 |   await page.waitForSelector('#rhythmGrid');
+169 | 
+170 |   // Help text and About.
+171 |   const body = await page.evaluate(() => document.body.innerHTML);
+172 |   assert(body.includes('可把三条或更多轨道组成一组') && body.includes('相邻轨道已在另一组时，两组合为一组'), 'guide: groups of three or more');
+173 |   assert(body.includes('「退出同步换行（仅本轨）」只让本轨退出') && body.includes('1.77 保存的两轨同步可直接打开'), 'guide: leaving and 1.77 files');
+174 |   assert(body.includes('同步换行的轨道，在其中一轨换行或取消换行时同组的其他轨道随之相同。'), 'guide: barline menu');
+175 |   assert(body.includes('to build a group of three or more') && body.includes('Leave Synced Line Breaks (This Track)')
+176 |     && body.includes('pairs saved by 1.77 open as groups of two') && body.includes('its group of linked tracks'), 'English guide');
+177 |   assert((await page.evaluate(() => t('help.aboutUpdate'))).startsWith('本版：「同步换行」可以把三条或更多相邻轨道组成一组'), 'About');
+178 | 
+179 |   // The demo score with 8 measures in every track: Break, Shekere, Djembe 1, Djembe 2, Kenkeni Bell, Kenkeni,
+180 |   // Sangba Bell, Sangba, Dununba Bell, Dununba.
+181 |   await page.evaluate(() => {
+182 |     openNewScore(demoProject(), '');
+183 |     change(() => { for (let i = 0; i < 6; i++) insertBar(doc, doc.bars - 1, true); }, true);
+184 |     closePopups();
+185 |   });
+186 |   assert.deepEqual(await order(page), ['Break', 'Shekere', 'Djembe 1', 'Djembe 2', 'Kenkeni Bell', 'Kenkeni', 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba']);
+187 |   assert.equal((await state(page)).Dununba.bars, 8);
+188 | 
+189 |   // 1. A pair grows into a group of three: Sangba (no line breaks) joins Dununba Bell + Dununba from above and
+190 |   // takes their breaks.
+191 |   await page.evaluate(() => { closePopups(); const drum = doc.tracks.find(track => track.name === 'Dununba'); toggleTrackBreakAt(drum, 2); toggleTrackBreakAt(drum, 5); });
+192 |   await trackMenu(page, 'Dununba Bell');
+193 |   await choose(page, '与下方「Dununba」同步换行');
+194 |   await expectGroups(page, ['Dununba Bell+Dununba']);
+195 |   let items = await trackMenu(page, 'Sangba');
+196 |   assert.deepEqual(linkItems(items), ['与上方「Sangba Bell」同步换行', '与下方「Dununba Bell」同步换行']);
+197 |   await choose(page, '与下方「Dununba Bell」同步换行');
+198 |   await expectGroups(page, ['Sangba+Dununba Bell+Dununba'], 'a track joins a neighbouring pair');
+199 |   let s = await state(page);
+200 |   assert.deepEqual(breaksOf(s, 'Sangba', 'Dununba Bell', 'Dununba'), [[2, 5], [2, 5], [2, 5]], 'the track without breaks takes the group’s');
+201 |   assert.equal(await notice(page), '「Sangba」、「Dununba Bell」与「Dununba」已同步换行：各轨的行依次交替排列，换行位置保持一致，导出谱面相同。');
+202 |   let layout = await linkedLines(page, 'Dununba Bell');
+203 |   assert.equal(layout.sections.length, 3);
+204 |   assert(layout.sections.every(([, display]) => display === 'contents'));
+205 |   assert.deepEqual(layout.heads.map(head => head.name), ['Sangba', 'Dununba Bell', 'Dununba'], 'headers in track order');
+206 |   assert(layout.headsAbove, 'all headers above the lines');
+207 |   assert.deepEqual(layout.lines.map(line => line.name), ['Sangba', 'Dununba Bell', 'Dununba', 'Sangba', 'Dununba Bell', 'Dununba',
+208 |     'Sangba', 'Dununba Bell', 'Dununba'], 'lines alternate: line 1 of each track, then line 2 of each, …');
+209 |   assert.deepEqual(layout.lines.map(line => line.tag), layout.lines.map(line => line.name), 'each line shows its track name');
+210 |   assert.deepEqual(layout.lines.map(line => line.first), ['1', '1', '1', '3', '3', '3', '6', '6', '6'], 'a row shows the same measures');
+211 |   assert.deepEqual(layout.lines.map(line => line.ends), ['F', '', 'L', 'F', '', 'L', 'F', '', 'L']);
+212 |   assert.equal(checkRows(layout, 3), 3);
+213 |   // One undo step takes Sangba out again; redo brings it back.
+214 |   await undo(page);
+215 |   await expectGroups(page, ['Dununba Bell+Dununba']);
+216 |   assert.deepEqual((await state(page)).Sangba.breaks, []);
+217 |   await redo(page);
+218 |   await expectGroups(page, ['Sangba+Dununba Bell+Dununba']);
+219 |   assert.deepEqual((await state(page)).Sangba.breaks, [2, 5]);
+220 |   // Menus of a group of three: the group items, and links only outside the group.
+221 |   items = await trackMenu(page, 'Sangba');
+222 |   assert(items.includes('清除同步的 3 条轨道的换行') && items.includes('退出同步换行（仅本轨）') && items.includes('取消全部 3 条轨道的同步换行'), 'group items');
+223 |   assert(!items.includes('清除本音轨换行') && !items.includes('清除两轨换行') && !items.some(item => item.startsWith('取消与「')), 'no single or pair items');
+224 |   assert.deepEqual(linkItems(items), ['与上方「Sangba Bell」同步换行'], 'the top track links upwards only');
+225 |   items = await trackMenu(page, 'Dununba Bell');
+226 |   assert.deepEqual(linkItems(items), [], 'a middle track has no neighbour outside the group');
+227 |   assert(items.includes('退出同步换行（仅本轨）'));
+228 |   items = await trackMenu(page, 'Dununba');
+229 |   assert.deepEqual(linkItems(items), []);
+230 |   // Grow from the group's top track: Sangba (with line breaks) passes them to Sangba Bell.
+231 |   await trackMenu(page, 'Sangba');
+232 |   await choose(page, '与上方「Sangba Bell」同步换行');
+233 |   await expectGroups(page, ['Sangba Bell+Sangba+Dununba Bell+Dununba'], 'a group grows from its top track');
+234 |   s = await state(page);
+235 |   assert.deepEqual(breaksOf(s, 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba'), [[2, 5], [2, 5], [2, 5], [2, 5]]);
+236 |   assert.equal(await notice(page), '「Sangba Bell」、「Sangba」、「Dununba Bell」与「Dununba」已同步换行：各轨的行依次交替排列，换行位置保持一致，导出谱面相同。');
+237 |   items = await trackMenu(page, 'Sangba Bell');
+238 |   assert.deepEqual(linkItems(items), ['与上方「Kenkeni」同步换行']);
+239 |   assert(items.includes('取消全部 4 条轨道的同步换行'));
+240 |   await page.evaluate(() => closePopups());
+241 |   console.log(`  PASS growing (${kind}): pair to three and four tracks, menus, alternating rows, braces, undo/redo`);
+242 | 
+243 |   // 2. Line breaks follow on every track of the group.
+244 |   items = await barlineMenu(page, 'Sangba', 4);
+245 |   assert(items.includes('在此换行（同步的 4 条轨道，只改显示）'), 'group label on the barline menu');
+246 |   await choose(page, '在此换行（同步的 4 条轨道，只改显示）');
+247 |   s = await state(page);
+248 |   assert.deepEqual(breaksOf(s, 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba'), [[2, 4, 5], [2, 4, 5], [2, 4, 5], [2, 4, 5]]);
+249 |   assert.equal(await notice(page), '「Sangba Bell」、「Sangba」、「Dununba Bell」与「Dununba」从第 5 小节起同步换行，只改变显示，播放不受影响。');
+250 |   items = await barlineMenu(page, 'Dununba Bell', 2);
+251 |   assert(items.includes('取消换行（同步的 4 条轨道）'));
+252 |   await choose(page, '取消换行（同步的 4 条轨道）');
+253 |   s = await state(page);
+254 |   assert.deepEqual(breaksOf(s, 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba'), [[4, 5], [4, 5], [4, 5], [4, 5]]);
+255 |   assert.equal(await notice(page), '已取消「Sangba Bell」、「Sangba」、「Dununba Bell」与「Dununba」第 3 小节前的换行。');
+256 |   // A measure inserted into a middle track only: the other tracks' breaks move with it.
+257 |   await page.evaluate(() => { closePopups(); insertTrackMeasureAt(doc.tracks.find(track => track.name === 'Sangba'), 0); });
+258 |   s = await state(page);
+259 |   assert.equal(s.Sangba.bars, 9);
+260 |   assert.deepEqual(breaksOf(s, 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba'), [[5, 6], [5, 6], [5, 6], [5, 6]], 'the others follow a middle track');
+261 |   // The longer track keeps a line break of its own after the others' last measure.
+262 |   items = await barlineMenu(page, 'Sangba', 8);
+263 |   await choose(page, '在此换行（同步的 4 条轨道，只改显示）');
+264 |   s = await state(page);
+265 |   assert.deepEqual(breaksOf(s, 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba'), [[5, 6], [5, 6, 8], [5, 6], [5, 6]]);
+266 |   assert.equal(await notice(page), '「Sangba」从第 9 小节起换行，只改变显示，播放不受影响。');
+267 |   // A measure deleted from another middle track: it leads, and the longest track keeps its extra break.
+268 |   await page.evaluate(() => { closePopups(); const track = doc.tracks.find(item => item.name === 'Dununba Bell'); change(() => deleteTrackBar(doc, track, 0), true); });
+269 |   s = await state(page);
+270 |   assert.equal(s['Dununba Bell'].bars, 7);
+271 |   assert.deepEqual(breaksOf(s, 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba'), [[4, 5], [4, 5, 8], [4, 5], [4, 5]]);
+272 |   layout = await linkedLines(page, 'Sangba Bell');
+273 |   assert.deepEqual(layout.lines.map(line => line.name), ['Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba', 'Sangba Bell', 'Sangba',
+274 |     'Dununba Bell', 'Dununba', 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba', 'Sangba'], 'the longer track’s extra line comes last');
+275 |   assert.deepEqual(layout.lines.map(line => line.first), ['1', '1', '1', '1', '5', '5', '5', '5', '6', '6', '6', '6', '9']);
+276 |   assert.deepEqual(layout.lines.map(line => line.ends), ['F', '', '', 'L', 'F', '', '', 'L', 'F', '', '', 'L', 'FL']);
+277 |   assert.equal(checkRows(layout, 4), 4);
+278 |   console.log(`  PASS line breaks follow (${kind}): barline menu, middle tracks, measures inserted and deleted, longer track`);
+279 | 
+280 |   // 3. Two groups join. Kenkeni Bell + Kenkeni get a line break; Kenkeni's menu links it with Sangba Bell below:
+281 |   // Kenkeni leads, and inside Sangba's extra measure Sangba keeps its own break.
+282 |   await trackMenu(page, 'Kenkeni Bell');
+283 |   await choose(page, '与下方「Kenkeni」同步换行');
+284 |   assert.equal(await notice(page), '「Kenkeni Bell」与「Kenkeni」已同步换行：两轨的行上下交替排列，换行位置保持一致，导出谱面相同。');
+285 |   await page.evaluate(() => { closePopups(); toggleTrackBreakAt(doc.tracks.find(track => track.name === 'Kenkeni'), 1); });
+286 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba Bell+Sangba+Dununba Bell+Dununba']);
+287 |   assert.deepEqual(breaksOf(await state(page), 'Kenkeni Bell', 'Kenkeni'), [[1], [1]]);
+288 |   items = await trackMenu(page, 'Kenkeni');
+289 |   assert.deepEqual(linkItems(items), ['与下方「Sangba Bell」同步换行'], 'a group links with a neighbouring group');
+290 |   await choose(page, '与下方「Sangba Bell」同步换行');
+291 |   const all = ['Kenkeni Bell', 'Kenkeni', 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba'];
+292 |   await expectGroups(page, [all.join('+')], 'two groups join');
+293 |   s = await state(page);
+294 |   assert.deepEqual(breaksOf(s, ...all), [[1], [1], [1], [1, 8], [1], [1]], 'the menu track’s group passes on its breaks');
+295 |   assert.equal(await notice(page), '「Kenkeni Bell」、「Kenkeni」、「Sangba Bell」、「Sangba」、「Dununba Bell」与「Dununba」已同步换行：各轨的行依次交替排列，换行位置保持一致，导出谱面相同。');
+296 |   assert(await page.evaluate(() => trackBlocks(doc).some(block => block.map(track => track.name).join('+') === 'Kenkeni Bell+Kenkeni+Sangba Bell+Sangba+Dununba Bell+Dununba')), 'one block');
+297 |   layout = await linkedLines(page, 'Kenkeni');
+298 |   assert.deepEqual(layout.heads.map(head => head.name), all);
+299 |   assert.deepEqual(layout.lines.map(line => line.name), [...all, ...all, 'Sangba']);
+300 |   assert.deepEqual(layout.lines.map(line => line.first), [...'111111', ...'222222', '9']);
+301 |   assert.equal(checkRows(layout, 6), 3);
+302 |   await undo(page);
+303 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba Bell+Sangba+Dununba Bell+Dununba']);
+304 |   assert.deepEqual(breaksOf(await state(page), ...all), [[1], [1], [4, 5], [4, 5, 8], [4, 5], [4, 5]]);
+305 |   await redo(page);
+306 |   await expectGroups(page, [all.join('+')]);
+307 |   console.log(`  PASS joining (${kind}): two groups, the menu track leads, one block, undo/redo`);
+308 | 
+309 |   // 4. Leaving and stopping.
+310 |   await trackMenu(page, 'Sangba Bell');
+311 |   await choose(page, '退出同步换行（仅本轨）');
+312 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba Bell+Dununba'], 'leaving from the middle splits the group');
+313 |   assert.equal(await notice(page), '「Sangba Bell」已退出同步换行，保留现在的换行。');
+314 |   s = await state(page);
+315 |   assert.deepEqual(breaksOf(s, ...all), [[1], [1], [1], [1, 8], [1], [1]], 'every track keeps its breaks');
+316 |   items = await trackMenu(page, 'Sangba Bell');
+317 |   assert.deepEqual(linkItems(items), ['与上方「Kenkeni」同步换行', '与下方「Sangba」同步换行']);
+318 |   assert(items.includes('清除本音轨换行'));
+319 |   items = await trackMenu(page, 'Kenkeni Bell');
+320 |   assert(items.includes('取消与「Kenkeni」同步换行') && items.includes('清除两轨换行') && !items.includes('退出同步换行（仅本轨）'), 'a group of two keeps the pair items');
+321 |   await trackMenu(page, 'Dununba');
+322 |   await choose(page, '退出同步换行（仅本轨）');
+323 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba Bell'], 'leaving from an end shrinks the group');
+324 |   await undo(page);
+325 |   await trackMenu(page, 'Dununba Bell');
+326 |   await choose(page, '退出同步换行（仅本轨）');
+327 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni'], 'tracks left alone are unlinked');
+328 |   await undo(page);
+329 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba Bell+Dununba']);
+330 |   await trackMenu(page, 'Sangba');
+331 |   await choose(page, '取消全部 3 条轨道的同步换行');
+332 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni']);
+333 |   assert.equal(await notice(page), '「Sangba」、「Dununba Bell」与「Dununba」已取消同步换行，各轨保留现在的换行。');
+334 |   assert.deepEqual(breaksOf(await state(page), 'Sangba', 'Dununba Bell', 'Dununba'), [[1, 8], [1], [1]]);
+335 |   await undo(page);
+336 |   await trackMenu(page, 'Dununba Bell');
+337 |   await choose(page, '清除同步的 3 条轨道的换行');
+338 |   s = await state(page);
+339 |   assert.deepEqual(breaksOf(s, 'Sangba', 'Dununba Bell', 'Dununba'), [[], [], []]);
+340 |   assert.equal(s.Sangba.group, 'Sangba+Dununba Bell+Dununba', 'clearing keeps the group');
+341 |   await trackMenu(page, 'Dununba');
+342 |   assert.equal(await isDisabled(page, '清除同步的 3 条轨道的换行'), true, 'nothing left to clear');
+343 |   await undo(page);
+344 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba Bell+Dununba']);
+345 |   assert.deepEqual(breaksOf(await state(page), 'Sangba', 'Dununba Bell', 'Dununba'), [[1, 8], [1], [1]]);
+346 |   console.log(`  PASS leaving (${kind}): from the middle and the ends, stop syncing and clear for the whole group`);
+347 | 
+348 |   // 5. Blocks: a group moves as one, a duplicate goes below it, removing a middle track keeps the rest grouped.
+349 |   assert.deepEqual(await page.evaluate(() => trackBlocks(doc).map(block => block.map(track => track.name).join('+')).slice(-2)),
+350 |     ['Kenkeni Bell+Kenkeni', 'Sangba Bell+Sangba+Dununba Bell+Dununba'], 'the Bell/Drum pair joins the group’s block');
+351 |   await trackMenu(page, 'Dununba Bell');
+352 |   await choose(page, '↑ 上移轨道');
+353 |   assert.deepEqual(await order(page), ['Break', 'Shekere', 'Djembe 1', 'Djembe 2', 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba', 'Kenkeni Bell', 'Kenkeni']);
+354 |   await expectGroups(page, ['Sangba+Dununba Bell+Dununba', 'Kenkeni Bell+Kenkeni']);
+355 |   await trackMenu(page, 'Sangba');
+356 |   await choose(page, '↓ 下移轨道');
+357 |   assert.deepEqual(await order(page), ['Break', 'Shekere', 'Djembe 1', 'Djembe 2', 'Kenkeni Bell', 'Kenkeni', 'Sangba Bell', 'Sangba', 'Dununba Bell', 'Dununba']);
+358 |   await trackMenu(page, 'Sangba');
+359 |   await choose(page, '复制本轨道');
+360 |   assert.deepEqual((await order(page)).slice(7), ['Sangba', 'Dununba Bell', 'Dununba', 'Sangba 副本'], 'the copy goes below the whole group');
+361 |   s = await state(page);
+362 |   assert.equal(s['Sangba 副本'].group, null, 'the copy is not linked');
+363 |   assert.deepEqual(s['Sangba 副本'].breaks, [1, 8]);
+364 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba Bell+Dununba']);
+365 |   await page.evaluate(() => {
+366 |     closePopups();
+367 |     trackToRemove = doc.tracks.find(track => track.name === 'Dununba Bell');
+368 |     el.removeTrackPanel.showModal();
+369 |     el.confirmRemoveTrack.click();
+370 |   });
+371 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba'], 'removing a middle track keeps the rest grouped');
+372 |   layout = await linkedLines(page, 'Dununba');
+373 |   assert.deepEqual(layout.lines.map(line => line.name), ['Sangba', 'Dununba', 'Sangba', 'Dununba', 'Sangba']);
+374 |   await undo(page);
+375 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba Bell+Dununba']);
+376 |   await page.evaluate(() => { closePopups(); trackToRemove = doc.tracks.find(track => track.name === 'Sangba 副本'); el.removeTrackPanel.showModal(); el.confirmRemoveTrack.click(); });
+377 |   assert.equal(await page.locator('.staff').count(), 10);
+378 |   console.log(`  PASS blocks (${kind}): moving as one block, duplicates, removing a middle track`);
+379 | 
+380 |   // 6. Saving and reopening; score files.
+381 |   const id = await page.evaluate(() => activeId);
+382 |   const before = await state(page);
+383 |   await page.reload();
+384 |   await page.waitForSelector('#rhythmGrid');
+385 |   await page.evaluate(id => openDocument(id), id);
+386 |   assert.deepEqual(await state(page), before, 'groups and breaks survive reopening');
+387 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba Bell+Dununba']);
+388 |   const files = await page.evaluate(() => {
+389 |     const text = JSON.stringify(doc);
+390 |     const read = data => {
+391 |       const project = readProject(data), groups = lineGroups(project), labels = groups.map(group => group[0].lineGroup);
+392 |       return {groups: groups.map(group => group.map(track => track.name).join('+')), distinct: new Set(labels).size === labels.length,
+393 |         stray: project.tracks.filter(track => track.lineGroup !== undefined && !lineGroupOf(project, track)).length,
+394 |         links: project.tracks.filter(track => 'lineLink' in track).length,
+395 |         breaks: Object.fromEntries(project.tracks.map(track => [track.name, trackLineBreaks(project, track)]))};
+396 |     };
+397 |     const copy = () => JSON.parse(text);
+398 |     const named = (data, name) => data.tracks.find(track => track.name === name);
+399 |     // A 1.77 file: pairs in track.lineLink. Two pairs next to each other stay apart; the upper track's breaks win.
+400 |     const old = copy();
+401 |     for (const track of old.tracks) delete track.lineGroup;
+402 |     const pair = (upper, lower) => { named(old, upper).lineLink = named(old, lower).id; named(old, lower).lineLink = named(old, upper).id; };
+403 |     pair('Shekere', 'Djembe 1');
+404 |     pair('Djembe 2', 'Kenkeni Bell');
+405 |     pair('Dununba Bell', 'Dununba');
+406 |     named(old, 'Djembe 2').lineBreaks = [1];
+407 |     named(old, 'Kenkeni Bell').lineBreaks = [3];
+408 |     // Labels used by single tracks only, used again further down, or invalid.
+409 |     const odd = copy();
+410 |     for (const track of odd.tracks) delete track.lineGroup;
+411 |     named(odd, 'Break').lineGroup = named(odd, 'Dununba').lineGroup = 'x';
+412 |     named(odd, 'Shekere').lineGroup = named(odd, 'Djembe 1').lineGroup = 'g1';
+413 |     named(odd, 'Sangba Bell').lineGroup = named(odd, 'Sangba').lineGroup = 'g1';
+414 |     named(odd, 'Djembe 2').lineGroup = named(odd, 'Kenkeni Bell').lineGroup = 'not valid!';
+415 |     named(odd, 'Kenkeni').lineGroup = named(odd, 'Dununba Bell').lineGroup = 7;
+416 |     return {saved: text.includes('"lineGroup"') && !text.includes('"lineLink"'), round: read(copy()), old: read(old), odd: read(odd)};
+417 |   });
+418 |   assert(files.saved, 'the score file stores groups, not 1.77 links');
+419 |   assert.deepEqual(files.round.groups, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba Bell+Dununba']);
+420 |   assert(files.round.distinct && !files.round.stray);
+421 |   assert.deepEqual(files.old.groups, ['Shekere+Djembe 1', 'Djembe 2+Kenkeni Bell', 'Dununba Bell+Dununba'], '1.77 pairs open as groups of two');
+422 |   assert(files.old.distinct && !files.old.stray && !files.old.links, 'neighbouring pairs get their own groups; lineLink is gone');
+423 |   assert.deepEqual([files.old.breaks['Djembe 2'], files.old.breaks['Kenkeni Bell']], [[1], [1]], 'the upper track’s breaks win');
+424 |   assert.deepEqual(files.odd.groups, ['Shekere+Djembe 1', 'Sangba Bell+Sangba'], 'single-track and invalid labels are dropped');
+425 |   assert(files.odd.distinct && !files.odd.stray, 'a label used again further down gets a new one');
+426 |   console.log(`  PASS saving (${kind}): reload, score files, 1.77 pairs, odd labels`);
+427 | 
+428 |   // 7. Export geometry: alternating lines with names, one continuous brace per row.
+429 |   const exported = await page.evaluate(() => {
+430 |     closePopups();
+431 |     const lines = scorePrintLines(doc, rows);
+432 |     const text = item => item.markup.match(/>([^<]*)<\/text>/)?.[1] ?? '';
+433 |     const kind = value => value === 'Sangba' ? 'S' : value === 'Dununba' ? 'D' : 'B';
+434 |     const tags = lines.items.filter(item => /^(Sangba|Dununba)/.test(text(item)) && !/ {2}/.test(text(item)) && text(item) !== 'Sangba Bell')
+435 |       .sort((a, b) => a.y - b.y).map(item => kind(text(item))).join('');
+436 |     const braces = lines.items.filter(item => item.markup.startsWith('<rect')).sort((a, b) => a.y - b.y);
+437 |     const runs = [];
+438 |     for (const brace of braces) {
+439 |       const last = runs.at(-1);
+440 |       if (last && brace.y - last.bottom < 1 && Math.abs(brace.x - last.x) < 1) last.bottom = Math.max(last.bottom, brace.y + brace.height);
+441 |       else runs.push({x: brace.x, bottom: brace.y + brace.height});
+442 |     }
+443 |     const rowCount = lineGroups(doc).reduce((sum, group) => sum + Math.max(...group.map(track => trackLineBreaks(doc, track).length + 1)), 0);
+444 |     return {tags, braces: braces.length, runs: runs.length, rowCount, lineTags: document.querySelectorAll('.line-tag').length};
+445 |   });
+446 |   assert.equal(exported.tags, 'SBDSBDS', 'exported lines alternate in groups of three');
+447 |   assert.equal(exported.braces, exported.lineTags, 'one brace piece per grouped line');
+448 |   assert.equal(exported.runs, exported.rowCount, 'one continuous brace per row');
+449 |   console.log(`  PASS export (${kind}): alternating lines, continuous braces`);
+450 | 
+451 |   // 8. English, and playback over grouped lines.
+452 |   await page.evaluate(() => switchLanguage());
+453 |   items = await trackMenu(page, 'Dununba Bell');
+454 |   assert(items.includes('Clear Line Breaks (3 Synced Tracks)') && items.includes('Leave Synced Line Breaks (This Track)')
+455 |     && items.includes('Stop Syncing Line Breaks for All 3 Tracks'), 'English group items');
+456 |   items = await barlineMenu(page, 'Dununba', 3);
+457 |   assert(items.includes('Line Break Here (3 Synced Tracks, Display Only)'));
+458 |   await choose(page, 'Line Break Here (3 Synced Tracks, Display Only)');
+459 |   assert.equal(await notice(page), '“Sangba”, “Dununba Bell” and “Dununba” now wrap together before measure 4. Display only; playback is unaffected.');
+460 |   items = await barlineMenu(page, 'Sangba', 3);
+461 |   await choose(page, 'Remove Line Break (3 Synced Tracks)');
+462 |   assert.equal(await notice(page), 'Removed the line break before measure 4 of “Sangba”, “Dununba Bell” and “Dununba”.');
+463 |   await trackMenu(page, 'Sangba');
+464 |   await choose(page, 'Leave Synced Line Breaks (This Track)');
+465 |   assert.equal(await notice(page), '“Sangba” no longer syncs line breaks with its group and keeps its current line breaks.');
+466 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Dununba Bell+Dununba']);
+467 |   await trackMenu(page, 'Sangba');
+468 |   await choose(page, 'Sync Line Breaks with “Dununba Bell” Below');
+469 |   assert.equal(await notice(page), '“Sangba”, “Dununba Bell” and “Dununba” now break lines together: their lines alternate and wrap at the same measures, on screen and in score exports.');
+470 |   await trackMenu(page, 'Dununba');
+471 |   await choose(page, 'Stop Syncing Line Breaks for All 3 Tracks');
+472 |   assert.equal(await notice(page), '“Sangba”, “Dununba Bell” and “Dununba” no longer break lines together; each keeps its current line breaks.');
+473 |   await undo(page);
+474 |   await expectGroups(page, ['Kenkeni Bell+Kenkeni', 'Sangba+Dununba Bell+Dununba']);
+475 |   await page.evaluate(() => switchLanguage());
+476 |   await page.click('#play');
+477 |   await page.waitForFunction(() => el.score.querySelectorAll('.staff-link .slot.playing').length > 1, null, {timeout: 8000});
+478 |   await page.click('#play');
+479 | 
+480 |   assert.deepEqual(requests, [], 'no network requests');
+481 |   assert.deepEqual(errors, [], 'no page errors');
+482 |   await context.close();
+483 |   console.log(`PASS 1.78 line groups (${kind}): ${path.basename(file)}`);
+484 | }
+485 | 
+486 | (async () => {
+487 |   const files = process.argv.slice(2);
+488 |   assert(files.length, 'usage: node editor178.e2e.cjs PAGE.html [PAGE.html …]');
+489 |   const browser = await chromium.launch();
+490 |   try {
+491 |     for (const file of files) await checks(browser, path.resolve(file));
+492 |   } finally {
+493 |     await browser.close();
+494 |   }
+495 | })().catch(error => { console.error(error); process.exitCode = 1; });
 ------------------------------------------------------------------------------

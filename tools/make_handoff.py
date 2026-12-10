@@ -1,15 +1,15 @@
-"""Generate the RhythmDesk developer handoff document (1.59 -> 1.60 -> … -> 1.68, 1.70 -> 1.71 -> … -> 1.76 -> 1.77).
+"""Generate the RhythmDesk developer handoff document (1.59 -> 1.60 -> … -> 1.68, 1.70 -> 1.71 -> … -> 1.77 -> 1.78).
 
-Usage: python3 make_handoff.py V159_DIR … V168_DIR V170_DIR V171_DIR … V176_DIR V177_DIR OUT.txt  (eighteen version folders, oldest first)
+Usage: python3 make_handoff.py V159_DIR … V168_DIR V170_DIR V171_DIR … V177_DIR V178_DIR OUT.txt  (nineteen version folders, oldest first)
   each Vxxx_DIR holds RhythmDesk-Win11/ (the Win11 package) and index.html (the Android page).
-  V172_DIR … V177_DIR also hold android-source/ (android/source), AndroidManifest.xml (binary) and
-  tools/repack_apk.py; V173_DIR … V177_DIR hold android-shell/src (the Java shell classes) and
-  tools/android_manifest.py, tools/build_inbox.py; V174_DIR … V177_DIR hold android-shell/test.
-  V175_DIR … V177_DIR also hold ios/ (index.html, source/, app/), .github/workflows/ios.yml and tools/build_ios_page.py.
+  V172_DIR … V178_DIR also hold android-source/ (android/source), AndroidManifest.xml (binary) and
+  tools/repack_apk.py; V173_DIR … V178_DIR hold android-shell/src (the Java shell classes) and
+  tools/android_manifest.py, tools/build_inbox.py; V174_DIR … V178_DIR hold android-shell/test.
+  V175_DIR … V178_DIR also hold ios/ (index.html, source/, app/), .github/workflows/ios.yml and tools/build_ios_page.py.
   1.69 and 1.70 were made by another developer; V170_DIR is the package and APK page the user supplied.
 
 Every before/after code block is taken from the real files: the edit lists of patch160.py and
-patch161.py … patch168.py, patch171.py … patch177.py give the changed passages; their line numbers are looked up in the version before and
+patch161.py … patch168.py, patch171.py … patch178.py give the changed passages; their line numbers are looked up in the version before and
 after the round. Changes outside the patch lists (version strings, readmes, tests, iPhone files)
 are listed from a line diff.
 """
@@ -36,8 +36,9 @@ import patch174  # noqa: E402
 import patch175  # noqa: E402
 import patch176  # noqa: E402
 import patch177  # noqa: E402
+import patch178  # noqa: E402
 
-V159, V160, V161, V162, V163, V164, V165, V166, V167, V168, V170, V171, V172, V173, V174, V175, V176, V177, OUT = (Path(arg) for arg in sys.argv[1:20])
+V159, V160, V161, V162, V163, V164, V165, V166, V167, V168, V170, V171, V172, V173, V174, V175, V176, V177, V178, OUT = (Path(arg) for arg in sys.argv[1:21])
 RULE = '-' * 78
 HEAVY = '=' * 78
 UI = 'RhythmDesk-Win11/source/ui/'
@@ -542,6 +543,54 @@ IOS_177 = '''
     index.html（5296657 字节，与 ios/index.html 相同）、Assets.car、AppIcon60x60@2x.png、AppIcon76x76@2x~ipad.png、Info.plist（1.77，CFBundleVersion 177，
     包标识 org.rhythmdesk.app，iOS 15.4 起）、PkgInfo；没有签名（_CodeSignature）。用同一侧载工具、同一 Apple ID 覆盖安装 1.76 即可保留谱库和编号预设。'''.strip('\n')
 
+PROMPT_18 = '可以支持三条以上轨道一起同步换行吗'
+
+SUMMARY_18 = {
+    'groups': """「同步换行」从两条轨道扩展为任意多条相邻轨道组成的「同步换行组」，例如 Kenkeni Bell、Kenkeni、Sangba Bell、Sangba、Dununba Bell、Dununba
+  六条轨道一组。组内各轨的行逐段交替排列（各轨第 1 行、各轨第 2 行……），换行位置始终一致，每行左侧标注轨道名，同一段的各行由一道连续的竖线连在一起；
+  导出 JPG／PDF 谱面相同。只改变显示，播放、循环和音符不受影响；锁定、合并、退出、取消、换行都可以撤销。
+  · 数据（model.js）：组内每条轨道记录同一个组标签 track.lineGroup（g1、g2……）；一组是标签相同、紧挨着的两条或更多轨道。lineGroupOf(doc, track)
+    返回轨道所在的组（不足两条时为 null），lineGroups(doc) 从上到下列出全部组，newLineGroupLabel 取第一个未用的标签。restoreLineGroups 删除只剩
+    一条轨道的标签，并给后面重复使用同一标签的另一段换一个新标签。1.77 的 track.lineLink（互相指向的两轨）不再写入：readProject 读取 lineLink 和
+    lineGroup（都只接受 1–40 个字母、数字、连字符），读完全部轨道后先 restoreTrackPairs，再由 readLineLinks 把 1.77 文件中互相指向的相邻两轨各自
+    转换成一组（相邻的两对各得一个标签，不会合并）并删除 lineLink，最后 syncLineGroups 清理标签、统一换行。文件格式的版本号不变；1.77 及更早的版本
+    读 1.78 的文件时忽略 lineGroup，各轨照常各自显示。
+  · 保持一致（model.js 的 alignLineBreaks、syncLineGroups，app.js 的 change() 在每次修改后调用）：每个小节之前是否换行，取自按顺序排在最前、
+    并且有这个小节的那一轨，因此较长的轨道在较短轨道结束之后保留自己的换行。一次修改只改动了组内一轨的换行时，这一轨排在最前、带动其他各轨；
+    否则（以及读文件时）从上到下。两轨一组时与 1.77 的规则相同。1.77 的 lineLinkPartner、restoreLineLinks、copyLineBreaks、sameLineBreaks、
+    syncLineLinks、unlinkTrackLines 由这些函数取代。
+  · 锁定（linkTrackLines）：轨道与相邻轨道同步换行时，双方原来所在的组合成一组（两组相邻时也直接合并）；所用菜单的那一轨有换行，就由它和它原来的组
+    带动其他轨道，没有换行就由另一侧带动。组标签取合并后最上一轨或最下一轨已有的标签，都没有时取新标签。leaveLineGroup 让一轨退出（删除它的标签后
+    调用 restoreLineGroups：它上方、下方的轨道各自仍成组，只剩一条的解除）；unlinkLineGroup 取消整组。各轨都保留当时的换行。
+  · 菜单（app.js）：轨道标题「⋯」中，相邻轨道只要不在本组内，就列出「与上方『轨道名』同步换行」「与下方『轨道名』同步换行」（1.77 在邻轨已锁定时
+    不可用；现在可用，选中后两组合并）。两轨一组时仍为「清除两轨换行」「取消与『轨道名』同步换行」；三轨以上时为「清除同步的 N 条轨道的换行」
+    「退出同步换行（仅本轨）」「取消全部 N 条轨道的同步换行」。小节竖线菜单：两轨一组时同 1.77，三轨以上时为「在此换行（同步的 N 条轨道，只改显示）」
+    「取消换行（同步的 N 条轨道）」。完成后的提示列出所有跟着改变的轨道（trackNameList：「A」、「B」与「C」，英文 “A”, “B” and “C”）；
+    只有本轨改变（例如较长轨道多出的小节）时用普通的提示。
+  · 轨道顺序（model.js 的 trackBlocks）：同一组的各块合成一块，整组上下移动（Bell／Drum 配对同样保持）；「复制本轨道」的副本放在整组下方，
+    不带组标签（duplicateTrack 删除 copy.lineGroup）；删除组内一轨后，其余仍相邻的轨道继续同步，只剩一轨时解除。
+  · 显示（app.js 的 renderScore，style.css）：一组的各轨放进同一个 div.staff-link，各轨的 section 设为 display: contents。CSS order：组内第 m 轨
+    （从 0 起）的标题为 m，第 i 行为 N + i×N + m（N 为组内轨道数），所以全部标题在最上，下面一段一段排列；某一轨较长时，多出的行排在最后。
+    按各轨的行数（lineCounts）判断，每段的第一行加 row-first、最后一行加 row-last（某段只有部分轨道有行时同样正确）；不是段首的行去掉上边距和上边框；
+    竖线 span.line-brace 在每行内从上到下（top: 0; bottom: 0），段首的从 38 px 起，段尾的在离底边 6 px 处结束，因此一段各行的竖线连成一条。
+    只重画一轨时，lineLinkLayoutFits 检查盒子里的轨道是否正好是这一组，否则整个谱面重画。
+  · 导出（score-export.js 未改）：导出按屏幕上的元素位置取轨道名和竖线，因此三轨以上的组同样逐段交替排列，每段一条连续的竖线。
+    新增中英文文字各 10 条（i18n.js 的 bar.breakGroup、bar.unbreakGroup、bar.breakOnGroup、bar.breakOffGroup、track.clearGroupBreaks、
+    track.leaveLines、track.unlinkGroup、track.groupLinked、track.groupUnlinked、track.groupLeft）。""",
+    'common': """说明书：「轨道标题「⋯」」一条改为同步换行的轨道作为一组移动、副本放在同步换行组下方；「小节边界竖线」改为同组的其他轨道随之相同；
+  「同步换行（两轨交替排列）」改名为「同步换行（多轨交替排列）」并重写（三轨以上成组、两组合并、退出本轨与取消整组、1.77 的文件）；「导出谱面」改为
+  同步换行的轨道（英文说明书相应修改，条目标题不变；安卓与 iOS 的专用说明书条目没有改动）。关于页「本版更新」（help.aboutUpdate，中英文）改为 1.78 的内容，
+  并保留 1.77 的摘要；Readme 首行改为 1.78 并新增「1.78 更新」；版本号改为 1.78，发布日期仍为 2026-12-10。""",
+}
+
+IOS_178 = '''
+  · Swift 源码、Info.plist、编译流程、ios/source（bridge.js、guide-entries.json）没有改动；ios/app/project.yml 的 MARKETING_VERSION 改为 1.78、
+    CURRENT_PROJECT_VERSION 改为 178。App 内的页面 ios/index.html 由 build_ios_page.py 用 1.78 共用源码重新生成。
+  · 本轮 .ipa：GitHub Actions 第 48462245944 次运行（提交 f6e2016），编译无 Swift 警告。RhythmDesk-iOS-1.78.ipa 3309742 字节，
+    SHA-256 f42e1ae36f3b9f2d010d7758daacb6e6fd983002a3fa617780c45c24cb497f46；Payload/RhythmDesk.app 中 7 个文件：可执行文件 RhythmDesk（arm64，217888 字节）、
+    index.html（5304741 字节，与 ios/index.html 相同）、Assets.car、AppIcon60x60@2x.png、AppIcon76x76@2x~ipad.png、Info.plist（1.78，CFBundleVersion 178，
+    包标识 org.rhythmdesk.app，iOS 15.4 起）、PkgInfo；没有签名（_CodeSignature）。用同一侧载工具、同一 Apple ID 覆盖安装 1.77 即可保留谱库和编号预设。'''.strip('\n')
+
 
 def foreign_round(before_dir, after_dir):
     """File-level summary of 1.68 -> 1.70, which another developer made outside these patch lists."""
@@ -912,11 +961,60 @@ def section_177():
     return out
 
 
+def section_178():
+    """Section 21: line groups of three or more tracks (1.77 -> 1.78)."""
+    out = ['', HEAVY, '二十一、第 18 段提示词的程序修改（1.77 → 1.78）', HEAVY,
+           '说明：「修改前」取自 1.77 文件，「修改后」取自 1.78 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/，'
+           'android/source/ 是仓库中的安卓专用页面源码。',
+           f'本轮补丁清单：tools/patch178.py（{len(patch178.EDITS)} 处页面修改，全部是共用代码，app.js 的修改同样写入 android/source/app.js）。'
+           'iOS 页面由 build_ios_page.py 重新生成；安卓与 iOS 的专用说明书条目没有改动；score-export.js 没有改动。']
+    out += edits_section(patch178, '1.77', '1.78', V177, V178, SUMMARY_18)
+    files = ['RhythmDesk-Win11/Readme.txt', 'RhythmDesk-Win11/source/Readme-Win11.txt', 'RhythmDesk-Win11/source/build_web.py',
+             'RhythmDesk-Win11/source/tests/interaction178.cjs', 'RhythmDesk-Win11/source/tests/playback178.cjs',
+             'RhythmDesk-Win11/source/tests/offline178.cjs', 'RhythmDesk-Win11/source/tests/tempo178.cjs',
+             'RhythmDesk-Win11/source/tests/editor176.e2e.cjs', 'RhythmDesk-Win11/source/tests/editor177.e2e.cjs',
+             'RhythmDesk-Win11/source/iphone-offline/sw.js', 'RhythmDesk-Win11/source/iphone-offline/install.html',
+             'RhythmDesk-Win11/source/iphone-offline/local-fallback.html', 'RhythmDesk-Win11/source/iphone-offline/Readme.txt',
+             'ios/source/guide-entries.json', 'ios/app/project.yml', 'tools/android_manifest.py', 'tools/build_ios_page.py']
+    renamed = {f'RhythmDesk-Win11/source/tests/{n}178.cjs': f'RhythmDesk-Win11/source/tests/{n}177.cjs'
+               for n in ('interaction', 'playback', 'offline', 'tempo')}
+    out += other_changes(patch178, '1.77', '1.78', V177, V178, files, renamed)
+    out += android_source_changes(patch178, '1.77', '1.78', V177, V178)
+    out += android_page_extra('1.77', '1.78', V177, V178, patch178)
+    out += manifest_section('1.77', '1.78', V177, V178)
+    out += ['', '■ 安卓 APK 的条目', RULE,
+            '修改前 1.77：21 个条目。',
+            '修改后 1.78：21 个条目，顺序不变。只有 AndroidManifest.xml（versionCode 178、versionName 1.78）和 assets/index.html 内容改变；',
+            '             classes.dex、classes2.dex（18044 字节，与 1.74–1.77 相同）、resources.arsc 等其余 19 个条目与 1.77 逐字节相同。签名证书不变。', RULE,
+            '', '■ iOS 应用', IOS_178,
+            '', '■ 新增文件（修改前不存在）',
+            '  RhythmDesk-Win11/source/tests/editor178.e2e.cjs  —— 1.78 的 Playwright 测试（三轨以上的同步换行组），全文见附录 AF。',
+            '  tools/patch178.py。',
+            '  playback177.cjs、tempo177.cjs 改名为 playback178.cjs、tempo178.cjs，内容未变（因此上面没有列出）。',
+            '  editor177.e2e.cjs 随 1.78 修改（见上面的修改）：同步关系改从组读取（lineGroupOf），文件检查改为 lineGroup；1.78 起已同步的轨道',
+            '  也可以与组外的相邻轨道同步换行，因此相应的菜单项检查改为「列出且可用」。',
+            '  editor176.e2e.cjs 去掉了关于页的检查：1.78 的关于页写的是 1.78 和 1.77，不再提到音色库；音色库的说明书条目仍由同一测试检查。',
+            '  android/shell、android/source 的 bridge.js 与 guide-entries.json、ios/source、ios/app/Sources、Info.plist、',
+            '  .github/workflows/ios.yml、score-export.js、tools/build_android_page.py、tools/build_ios_page.py、tools/repack_apk.py 本轮未改。',
+            '',
+            '■ 本轮开发中的注意点',
+            '  · 存储方式改变：1.77 在两条轨道上互相记录对方的 id（lineLink），这种方式表示不了三条以上的组，1.78 改为组标签（lineGroup）。',
+            '    1.77 的文件在读入时转换（readLineLinks），保存时只写 lineGroup；用 1.77 打开 1.78 的文件，同步换行消失（换行位置保留）。',
+            '  · 组只由「标签相同并且紧挨着」决定，所以移动、删除轨道后不需要单独维护：restoreLineGroups 在每次修改和读文件后清理单独一条的标签，',
+            '    并给后面重复的同一标签换新标签（例如一轨从组中间退出，下面的一段得到新标签），保证 lineGroups 中每组的标签各不相同。',
+            '  · 「谁带动谁」：alignLineBreaks 按给定顺序为每个小节取第一个有这个小节的轨道的换行。syncLineGroups 只在恰好一轨的换行变化时让它领头，',
+            '    其余情况从上到下；linkTrackLines 让打开菜单的一侧（有换行时）领头。两轨一组时这些规则与 1.77 相同，所以 editor177 的换行检查不变。',
+            '  · 段首、段尾按各轨的行数判断，不按元素位置：某段只有较长轨道有行时，这一行同时是段首和段尾（竖线上下都缩进）。',
+            '  · 一组的轨道全部放在同一个 .staff-link 中，组很大时这个盒子很高；导出按屏幕位置取元素，仍按固定高度 720 px 切页。',
+            '  · 测试 editor178 用演示谱的 6 条轨道（Kenkeni Bell 到 Dununba）组成的组检查合并与退出；Bell 与 Drum 的配对和同步换行组在 trackBlocks 中合成一块。']
+    return out
+
+
 def main():
     out = [
         'RhythmDesk（鼓谱工作台）开发交接文档',
-        f'覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）→ 1.75（第 15 段提示词：新增 iOS 应用；第 14 段只要下载链接，未修改程序）→ 1.76（第 16 段提示词：音色库导出与导入）→ 1.77（第 17 段提示词：两轨同步换行）',
-        '编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74、1.75，2026-12-10 续写 1.76、1.77',
+        f'覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）→ 1.75（第 15 段提示词：新增 iOS 应用；第 14 段只要下载链接，未修改程序）→ 1.76（第 16 段提示词：音色库导出与导入）→ 1.77（第 17 段提示词：两轨同步换行）→ 1.78（第 18 段提示词：三条以上轨道同步换行）',
+        '编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74、1.75，2026-12-10 续写 1.76、1.77、1.78',
         '',
         HEAVY, '一、项目结构与各平台的关系', HEAVY, """
 1. Windows 11 版（RhythmDesk-Win11/）
@@ -926,7 +1024,7 @@ def main():
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.77 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.78 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
    · 外壳 classes.dex（WebView，Main 与 Chrome 两个类，没有源码）一直未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
@@ -935,13 +1033,13 @@ def main():
      处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72、1.73 的清单）。详见第十五节。
    · 1.74 在 classes2.dex 中再加 App（Application，给 Main 的 WebView 加上 JavaScript 接口 rhythmDeskShare）、Share（打开系统分享面板）和
      SharedFiles（只读提供分享文件的 ContentProvider），让「分享鼓谱…」直接分享到其他应用。详见第十六节。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch177.py），
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch178.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）、1.75（patch175.py）、1.76（patch176.py）、1.77（patch177.py）同样逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）、1.75（patch175.py）、1.76（patch176.py）、1.77（patch177.py）、1.78（patch178.py）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
      versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。1.73 起用 --manifest 换入 android_manifest.py 生成的完整清单，
      用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放；APK 中已有时替换）。
@@ -951,36 +1049,36 @@ def main():
      7E:CB:F5:86:D6:AD:73:D4:2D:A0:6C:77:3C:58:6F:E1:38:4E:4A:B3:46:D9:CC:6C:AD:CE:34:77:69:A4:B7:4F
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
-3. iOS 版（1.75 起，测试版：RhythmDesk-iOS-1.77.ipa，包标识 org.rhythmdesk.app，iOS 15.4 起，iPhone 与 iPad）
+3. iOS 版（1.75 起，测试版：RhythmDesk-iOS-1.78.ipa，包标识 org.rhythmdesk.app，iOS 15.4 起，iPhone 与 iPad）
    · Swift（UIKit）应用 ios/app，界面是一个 WKWebView，载入 App 内的 ios/index.html；地址与安卓相同（https://rhythmdesk.invalid/），谱库保存在 App 自己的数据中。
    · 页面由 tools/build_ios_page.py 拼装：与 Win11、iPhone 网页版相同的 source/ui（app.js 也相同），换入 6 条 iOS 说明书条目（ios/source/guide-entries.json），
      内嵌音色数据和 ios/source/bridge.js（把下载、导出、分享交给 iOS 分享面板，把其他应用打开的鼓谱交给页面）。页面不需要按补丁清单单独修改。
-   · .ipa 由 .github/workflows/ios.yml 在 GitHub 的 macOS 机器上编译（XcodeGen 生成工程，Xcode 16.4，不签名），安装时由侧载工具用安装者的 Apple ID 签名。详见第十八节（1.76、1.77 的版本见第十九、二十节）。
+   · .ipa 由 .github/workflows/ios.yml 在 GitHub 的 macOS 机器上编译（XcodeGen 生成工程，Xcode 16.4，不签名），安装时由侧载工具用安装者的 Apple ID 签名。详见第十八节（1.76、1.77、1.78 的版本见第十九至二十一节）。
 
 4. 构建命令
-   python3 tools/patch177.py RhythmDesk-Win11 android/index.html android/source   （在 1.76 包、1.76 APK 页面和 1.76 android/source 上应用 1.77 修改，已应用过的不要重复执行）
+   python3 tools/patch178.py RhythmDesk-Win11 android/index.html android/source   （在 1.77 包、1.77 APK 页面和 1.77 android/source 上应用 1.78 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
    python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
         （android.jar：Android SDK Platform 34；r8.jar：Google Maven 上的 com.android.tools:r8:8.13.25；javac 需 JDK 17 或更新，本轮用 21）
-   python3 tools/android_manifest.py 1.77 AndroidManifest.xml 1.76的AndroidManifest.xml 1.76   （后两个参数可省略：先逐字节重建 1.76（或 1.75、1.74、1.73、1.72）清单作核对）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.76.apk android/index.html unsigned.apk 1.77 --manifest AndroidManifest.xml
-        （1.75–1.77 沿用 1.74 的 classes2.dex，不需要 --add；1.73、1.74 的重打包见第十五、十六节）
+   python3 tools/android_manifest.py 1.78 AndroidManifest.xml 1.77的AndroidManifest.xml 1.77   （后两个参数可省略：先逐字节重建 1.77（或 1.76–1.72）清单作核对）
+   python3 tools/repack_apk.py RhythmDesk-Android-1.77.apk android/index.html unsigned.apk 1.78 --manifest AndroidManifest.xml
+        （1.75–1.78 沿用 1.74 的 classes2.dex，不需要 --add；1.73、1.74 的重打包见第十五、十六节）
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \\
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.77.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.77.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.78.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.78.apk
    python3 tools/build_ios_page.py RhythmDesk-Win11 ios/source ios/index.html   （iOS 页面）
-   iOS 应用（Mac，Xcode 16 与 XcodeGen；推送 ios/app 或 ios/index.html 后 GitHub Actions 自动执行，产物名 RhythmDesk-iOS-1.77）：
+   iOS 应用（Mac，Xcode 16 与 XcodeGen；推送 ios/app 或 ios/index.html 后 GitHub Actions 自动执行，产物名 RhythmDesk-iOS-1.78）：
         xcodegen generate --spec ios/app/project.yml
         xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configuration Release -sdk iphoneos SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build
-        mkdir -p out/Payload && cp -R build/Release-iphoneos/RhythmDesk.app out/Payload/ && (cd out && zip -qry RhythmDesk-iOS-1.77.ipa Payload)
+        mkdir -p out/Payload && cp -R build/Release-iphoneos/RhythmDesk.app out/Payload/ && (cd out && zip -qry RhythmDesk-iOS-1.78.ipa Payload)
 
 5. 测试（RhythmDesk-Win11/source/tests）
-   node interaction177.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback177.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo177.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline177.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+   node interaction178.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback178.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo178.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline178.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -997,9 +1095,12 @@ def main():
                                                              用「导入鼓谱…」及安卓、iOS 的接收路线导入；各页面按自己平台的方式保存（模拟安卓外壳与 iOS App）
    node editor177.e2e.cjs 页面...                            （需 Playwright + Chromium）1.77：同步换行的菜单、两轨交替排列（按元素位置检查）、换行保持一致、撤销重做、
                                                              成组移动、复制与删除、读写文件与失效的锁定、导出谱面的轨道名与竖线、取消锁定、英文界面、播放
+   node editor178.e2e.cjs 页面...                            （需 Playwright + Chromium）1.78：三轨以上的同步换行组：从外部或组的首尾扩展、两组合并、组的菜单、
+                                                             逐段交替排列与连续竖线（按元素位置检查）、中间轨道的换行与插入删除小节、退出（拆分与解除）、取消整组、
+                                                             清除、成组移动、复制与删除中间一轨、读写文件（1.77 的两轨同步、异常标签）、导出谱面、英文界面、播放
    javac -d out -cp android.jar android/shell/src/org/rhythmdesk/app/*.java android/shell/test/org/rhythmdesk/app/SharedFilesTest.java
    LC_ALL=C.UTF-8 java -cp out:android.jar org.rhythmdesk.app.SharedFilesTest   1.74：分享文件的命名、路径解析与过期清理（电脑上的 Java，41 项）
-   1.77 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iOS 应用页面上全部通过（offline177 用 iPhone 离线包目录；editor172–177 另在 iPhone 离线单文件上通过）；
+   1.78 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iOS 应用页面上全部通过（offline178 用 iPhone 离线包目录；editor172–178 另在 iPhone 离线单文件上通过）；
    未在安卓真机、iPhone／iPad 和 Windows Edge 上实测。安卓外壳部分（1.73 的接收界面、1.74 的分享接口与清单）只能在安卓系统上运行，未在真机或模拟器上测试；
    iOS 应用的 Swift 部分只在 GitHub 的 macOS 机器上编译通过（无警告），没有在 iPhone、iPad 或模拟器上运行，页面一侧由 editor175、editor176 用模拟的 App 检查。
 
@@ -1026,6 +1127,8 @@ def main():
          四个平台相同（共用代码）。versionCode 176，CFBundleVersion 176。
    1.77  2026-12-10：新增「同步换行」：相邻两条轨道（如 Dununba 与它的 Bell）可锁定同步换行，两轨的行上下交替排列、换行位置一致、每行标注轨道名，
          导出 JPG／PDF 谱面相同。四个平台相同（共用代码）。versionCode 177，CFBundleVersion 177。
+   1.78  2026-12-10：「同步换行」支持三条或更多相邻轨道组成一组（如 Kenkeni、Sangba、Dununba 与各自的 Bell），各轨的行逐段交替排列、换行位置一致；
+         可让一轨单独退出或取消整组，导出 JPG／PDF 谱面相同。四个平台相同（共用代码）。versionCode 178，CFBundleVersion 178。
 """.strip('\n'),
         '', HEAVY, '二、提示词汇总', HEAVY,
         '第 1 段提示词（初次接手，产出 1.60）：', PROMPT_1, '',
@@ -1102,7 +1205,11 @@ def main():
         '  需求 1：换行时可以设置把两条不同的轨道锁定、同步换行，例如 Dununba（「墩墩」）和它的铃 Bell。',
         '  需求 2：锁定后两轨换行时「两行两行」地换：两轨的行交替排列，同一位置的两行离得最近，能看清两件乐器怎样配合、合拍。',
         '  需求 3：这在导出谱面（提示词中「古谱」是语音识别的「鼓谱」）时最有用：编辑时就能这样设置，导出的谱面呈现同样的效果。',
-        '  （见第二十节。四个平台同步；按惯例同步版本号、说明书和关于页，并延续本交接文档。）',
+        '  （见第二十节。四个平台同步；按惯例同步版本号、说明书和关于页，并延续本交接文档。）', '',
+        '第 18 段提示词（产出 1.78，并延续本文档）：', PROMPT_18, '',
+        '  需求 1：1.77 的同步换行只能两条轨道成对锁定；希望三条或更多轨道也能一起同步换行（例如 Kenkeni、Sangba、Dununba 与各自的 Bell），',
+        '          各轨的行同样交替排列、换行位置一致，导出谱面相同。',
+        '  （见第二十一节。四个平台同步；按惯例同步版本号、说明书和关于页，并延续本交接文档。）',
         '',
         HEAVY, '三、第 1 段提示词的程序修改（1.59 → 1.60）', HEAVY,
         '说明：「修改前」取自 1.59 原文件，「修改后」取自 1.60 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/。',
@@ -1545,8 +1652,9 @@ def main():
 
     out += section_176()
     out += section_177()
+    out += section_178()
 
-    out += ['', HEAVY, '二十一、后续开发建议', HEAVY, """
+    out += ['', HEAVY, '二十二、后续开发建议', HEAVY, """
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
   · 安卓专用代码在 android/source/（app.js、说明书条目、保存桥接）。修改跟随、保存、下载相关代码时，两个平台写法不同，需分别处理；
@@ -1554,11 +1662,12 @@ def main():
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
   · iOS 页面没有单独的补丁：修改共用源码后，用 tools/build_ios_page.py 重新生成 ios/index.html；只改 iOS 的说明书或桥接时，改 ios/source/ 再重新生成。
     推送后 GitHub Actions 自动编译 .ipa；每轮在 ios/app/project.yml 中同时改 MARKETING_VERSION 与 CURRENT_PROJECT_VERSION（Info.plist 引用这两个值，不用改）。
-  · 1.77 需在真机上验收同步换行：在 Windows 11 Edge、安卓手机和 iPhone／iPad 上把 Dununba 与 Bell 锁定，在两轨的小节竖线上各换几次行，
-    确认两轨的行交替排列、竖线和轨道名清楚（手机竖屏的轨道名区域只有 80 px）、长按与双击菜单照常；导出 JPG 和 PDF 谱面，确认成对排列与屏幕一致，
-    长谱分页时留意一对行是否被分在两页（导出按固定高度 720 px 切页，没有按行或成对的行对齐）。
-  · 同步换行的可能改进：目前只能两条相邻轨道成对锁定，可扩展为三条或更多轨道（例如 Dununba、Sangba、Kenkeni 和 Bell 一起交替）；较长一轨在较短一轨
-    最后一个小节之后的换行只属于自己，此处的竖线菜单仍写作「与『轨道名』同步」，可改为普通的写法。
+  · 1.77、1.78 需在真机上验收同步换行：在 Windows 11 Edge、安卓手机和 iPhone／iPad 上把 Dununba 与 Bell 锁定，再把 Sangba、Kenkeni 与各自的 Bell
+    加入同一组，在组内各轨的小节竖线上各换几次行，确认各轨的行逐段交替排列、每段的竖线连成一条、轨道名清楚（手机竖屏的轨道名区域只有 80 px）、
+    长按与双击菜单照常；试一试「退出同步换行（仅本轨）」和「取消全部 N 条轨道的同步换行」；导出 JPG 和 PDF 谱面，确认排列与屏幕一致，
+    长谱分页时留意一段的几行是否被分在两页（导出按固定高度 720 px 切页，没有按行或按段对齐；六轨一组时一段有六行，更容易被切开）。
+  · 同步换行的可能改进：导出分页可按段对齐，避免一段被分在两页；较长一轨在其他轨道结束之后的换行只属于自己，此处的竖线菜单仍写作
+    「与『轨道名』同步」或「同步的 N 条轨道」，可改为普通的写法；组很大时每段很高，可考虑在一段内暂时折叠部分轨道。
   · 1.76 需在真机上验收音色库：每个平台录几个编号预设后「导出音色库」，确认得到的 .sounds.json 文件名、保存位置（Windows 所选文件夹、iPhone／iOS「存储到文件」、
     安卓系统保存窗口）；删除并重装软件（安卓卸载后重装，iOS 删除 App 后重新侧载，网页版清除网站数据）后「导入音色库」，录音应全部回来，谱面上的预设名称恢复；
     在另一台设备上导入；安卓在微信、文件管理中对 .sounds.json「用其他应用打开」→ RhythmDesk，iOS 在「文件」中同样操作。录满很多槽位时文件较大
@@ -1612,7 +1721,8 @@ def main():
                            (str(V175 / 'ios/app/project.yml'), '附录 AB：新增 XcodeGen 工程描述 project.yml（1.75）'),
                            (str(V175 / '.github/workflows/ios.yml'), '附录 AC：新增编译流程 .github/workflows/ios.yml（1.75）'),
                            (str(V176 / 'RhythmDesk-Win11/source/tests/editor176.e2e.cjs'), '附录 AD：新增测试 editor176.e2e.cjs（1.76）'),
-                           (str(V177 / 'RhythmDesk-Win11/source/tests/editor177.e2e.cjs'), '附录 AE：新增测试 editor177.e2e.cjs（1.77）')])
+                           (str(V177 / 'RhythmDesk-Win11/source/tests/editor177.e2e.cjs'), '附录 AE：新增测试 editor177.e2e.cjs（1.77）'),
+                           (str(V178 / 'RhythmDesk-Win11/source/tests/editor178.e2e.cjs'), '附录 AF：新增测试 editor178.e2e.cjs（1.78）')])
     text = '\n'.join(out).replace('\n', '\r\n') + '\r\n'
     OUT.write_bytes(b'\xef\xbb\xbf' + text.encode('utf-8'))
     print(f'Wrote {OUT} ({len(out)} blocks, {text.count(chr(10))} lines)')

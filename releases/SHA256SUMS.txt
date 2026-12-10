@@ -1,6 +1,6 @@
-a3130e26e6dd3aa5370083aae8fcc5e41369f6541d558396f422af6febcb2868  RhythmDesk-Win11-1.77.zip
-9556bb1bf12ea2d4044b7301c8cb0afbc51b240e74368997fc01fcaacb200bcc  RhythmDesk-iPhone-Web-1.77.zip
-3076d8ebe609c487ee39a98d050fd80203e345012bc022912707290c7f374ca7  RhythmDesk-iPhone-Offline-PWA-1.77.zip
-3f0a8871fee07b7af1178daaf4f4c38fa8ff2427f864ba52b6de88a8dfea4fae  RhythmDesk-iPhone-Offline-1.77.html
-903c63f8e71a5fd270dad3ac371fa077050c0151f6633d4385216b466b08ff74  ../android/RhythmDesk-Android-1.77.apk
-6427bcbc534fea57388261ae1cf42b245a42c119cddf65678131a4634877a92c  ../ios/RhythmDesk-iOS-1.77.ipa
+78e32ff686f47ff619dc97197618b9e47d13dd6670bcdcda2d20f8ab22c5d34c  RhythmDesk-Win11-1.78.zip
+768ec2b39f8b70ea07062091b24eedee3450b0e67ca8d741b69f4f602a1c62e6  RhythmDesk-iPhone-Web-1.78.zip
+a7ba8aaaf46b32436d66f6282db570c51b5e31d97a4e6a50f27464dba533c03e  RhythmDesk-iPhone-Offline-PWA-1.78.zip
+8e820bfb087019cdfe2b3f57fae8eb0462f8ae87b6de24ba9bc779bfac72e2df  RhythmDesk-iPhone-Offline-1.78.html
+2b91cac63b4fd852c2dc083bf2e7910706cc91d6df1c814924244143194d1462  ../android/RhythmDesk-Android-1.78.apk
+f42e1ae36f3b9f2d010d7758daacb6e6fd983002a3fa617780c45c24cb497f46  ../ios/RhythmDesk-iOS-1.78.ipa
