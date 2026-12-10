@@ -1,6 +1,6 @@
 ﻿RhythmDesk（鼓谱工作台）开发交接文档
-覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）→ 1.75（第 15 段提示词：新增 iOS 应用；第 14 段只要下载链接，未修改程序）
-编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74、1.75
+覆盖范围：1.59（接手时的版本）→ 1.60 → … → 1.68（本文档作者 9 次修改）→ 1.69、1.70（其他开发者）→ 1.71（第 10 次修改）→ 1.72（第 11 次修改）→ 1.73（第 12 次修改）→ 1.74（第 13 次修改）→ 1.75（第 15 段提示词：新增 iOS 应用；第 14 段只要下载链接，未修改程序）→ 1.76（第 16 段提示词：音色库导出与导入）
+编写日期：2026-11-22，2026-12-04 续写 1.71、1.72，2026-12-09 续写 1.73、1.74、1.75，2026-12-10 续写 1.76
 
 ==============================================================================
 一、项目结构与各平台的关系
@@ -12,7 +12,7 @@
      + tempo-editor.js（note-head.js 与 tempo-editor.js 为 1.69／1.70 新增）和 help/ 说明书（图片转 base64）拼装生成。
      修改代码只改 source/ui，再运行 python3 source/build_ui.py。
    · sounds/：音色（TimGM6mb，GPL-2.0），source/tests/：测试，source/iphone-offline/：iPhone 离线版打包脚本。
-     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.75 已用它生成三个 iPhone 交付物）。
+     1.70 起包内带 source/build_web.py，可生成 iPhone／电脑在线包、离线单文件和主屏幕离线包（1.71–1.76 已用它生成三个 iPhone 交付物）。
 
 2. 安卓版（RhythmDesk-Android-x.xx.apk，包名 org.rhythmdesk.app，minSdk 26，targetSdk 34）
    · 外壳 classes.dex（WebView，Main 与 Chrome 两个类，没有源码）一直未改动；编辑器是 APK 内的 assets/index.html，它和 Win11 页面使用同一套脚本、样式和说明书，
@@ -21,13 +21,13 @@
      处理其他应用的「用其他应用打开」「分享」；二进制 AndroidManifest.xml 由 tools/android_manifest.py 生成（它能逐字节重建 1.72、1.73 的清单）。详见第十五节。
    · 1.74 在 classes2.dex 中再加 App（Application，给 Main 的 WebView 加上 JavaScript 接口 rhythmDeskShare）、Share（打开系统分享面板）和
      SharedFiles（只读提供分享文件的 ContentProvider），让「分享鼓谱…」直接分享到其他应用。详见第十六节。
-   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch175.py），
+   · 接手的压缩包没有安卓 index.html 的拆分源码，因此每轮修改都写成补丁清单（tools/patch160.py … tools/patch168.py、tools/patch171.py … tools/patch176.py），
      同一份清单同时作用于 Win11 源码和安卓 index.html：每处修改必须在两边都恰好匹配规定次数，否则整个补丁不写入。
      这保证两个平台的改动完全一致。生成后还比对了「Win11 页面 与 安卓页面」的差异，确认只剩原有的安卓专用部分。
    · 1.71 起安卓页面的组成已完全确定，拆分源码放在 android/source/：app.js（安卓版 app 模块）、guide-entries.json（6 条安卓说明书条目）、
      bridge.js（系统保存窗口桥接，内嵌在音色数据之后）。tools/build_android_page.py 用 Win11 包的 build_ui.render() 拼装：
      安卓 app.js 代替 source/ui/app.js，替换 6 条说明，sounds/recorded-samples.js 与 bridge.js 内嵌进页面。
-     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）、1.75（patch175.py）同样逐字节相同。
+     它能从 1.70 源码逐字节重建 1.70 APK 中的页面；1.71 的安卓页面既由 patch171.py 直接修改 APK 页面得到，也由 1.71 源码重建得到，两者逐字节相同；1.72（patch172.py）、1.73（patch173.py，同时修改 android/source）、1.74（patch174.py）、1.75（patch175.py）、1.76（patch176.py）同样逐字节相同。
    · APK 重新打包：tools/repack_apk.py 以上一版已签名 APK 为基础，只替换 assets/index.html 和二进制 AndroidManifest.xml 中的
      versionCode/versionName，其余条目内容不变，resources.arsc 保持不压缩并 4 字节对齐。1.73 起用 --manifest 换入 android_manifest.py 生成的完整清单，
      用 --add classes2.dex=文件 加入接收界面（插在 classes.dex 之后，压缩存放；APK 中已有时替换）。
@@ -37,36 +37,36 @@
      7E:CB:F5:86:D6:AD:73:D4:2D:A0:6C:77:3C:58:6F:E1:38:4E:4A:B3:46:D9:CC:6C:AD:CE:34:77:69:A4:B7:4F
      与 1.59 原包一致，因此新版可直接覆盖安装。tools/verify_v2.py 独立校验 v2 签名、内容摘要和对齐。
 
-3. iOS 版（1.75 起，测试版：RhythmDesk-iOS-1.75.ipa，包标识 org.rhythmdesk.app，iOS 15.4 起，iPhone 与 iPad）
+3. iOS 版（1.75 起，测试版：RhythmDesk-iOS-1.76.ipa，包标识 org.rhythmdesk.app，iOS 15.4 起，iPhone 与 iPad）
    · Swift（UIKit）应用 ios/app，界面是一个 WKWebView，载入 App 内的 ios/index.html；地址与安卓相同（https://rhythmdesk.invalid/），谱库保存在 App 自己的数据中。
    · 页面由 tools/build_ios_page.py 拼装：与 Win11、iPhone 网页版相同的 source/ui（app.js 也相同），换入 6 条 iOS 说明书条目（ios/source/guide-entries.json），
      内嵌音色数据和 ios/source/bridge.js（把下载、导出、分享交给 iOS 分享面板，把其他应用打开的鼓谱交给页面）。页面不需要按补丁清单单独修改。
-   · .ipa 由 .github/workflows/ios.yml 在 GitHub 的 macOS 机器上编译（XcodeGen 生成工程，Xcode 16.4，不签名），安装时由侧载工具用安装者的 Apple ID 签名。详见第十八节。
+   · .ipa 由 .github/workflows/ios.yml 在 GitHub 的 macOS 机器上编译（XcodeGen 生成工程，Xcode 16.4，不签名），安装时由侧载工具用安装者的 Apple ID 签名。详见第十八节（1.76 的版本见第十九节）。
 
 4. 构建命令
-   python3 tools/patch175.py RhythmDesk-Win11 android/index.html android/source   （在 1.74 包、1.74 APK 页面和 1.74 android/source 上应用 1.75 修改，已应用过的不要重复执行）
+   python3 tools/patch176.py RhythmDesk-Win11 android/index.html android/source   （在 1.75 包、1.75 APK 页面和 1.75 android/source 上应用 1.76 修改，已应用过的不要重复执行）
    python3 RhythmDesk-Win11/source/build_ui.py
    python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html   （由源码重建安卓页面，应与上面补丁结果相同）
    python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist 网页目录 --downloads 下载目录   （iPhone 三个交付物）
    python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
         （android.jar：Android SDK Platform 34；r8.jar：Google Maven 上的 com.android.tools:r8:8.13.25；javac 需 JDK 17 或更新，本轮用 21）
-   python3 tools/android_manifest.py 1.75 AndroidManifest.xml 1.74的AndroidManifest.xml 1.74   （后两个参数可省略：先逐字节重建 1.74（或 1.73、1.72）清单作核对）
-   python3 tools/repack_apk.py RhythmDesk-Android-1.74.apk android/index.html unsigned.apk 1.75 --manifest AndroidManifest.xml
-        （1.75 沿用 1.74 的 classes2.dex，不需要 --add；1.73、1.74 的重打包见第十五、十六节）
+   python3 tools/android_manifest.py 1.76 AndroidManifest.xml 1.75的AndroidManifest.xml 1.75   （后两个参数可省略：先逐字节重建 1.75（或 1.74、1.73、1.72）清单作核对）
+   python3 tools/repack_apk.py RhythmDesk-Android-1.75.apk android/index.html unsigned.apk 1.76 --manifest AndroidManifest.xml
+        （1.75、1.76 沿用 1.74 的 classes2.dex，不需要 --add；1.73、1.74 的重打包见第十五、十六节）
    java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
-        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.75.apk
-   python3 tools/verify_v2.py RhythmDesk-Android-1.75.apk
+        --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java 签名.pem unsigned.apk RhythmDesk-Android-1.76.apk
+   python3 tools/verify_v2.py RhythmDesk-Android-1.76.apk
    python3 tools/build_ios_page.py RhythmDesk-Win11 ios/source ios/index.html   （iOS 页面）
-   iOS 应用（Mac，Xcode 16 与 XcodeGen；推送 ios/app 或 ios/index.html 后 GitHub Actions 自动执行，产物名 RhythmDesk-iOS-1.75）：
+   iOS 应用（Mac，Xcode 16 与 XcodeGen；推送 ios/app 或 ios/index.html 后 GitHub Actions 自动执行，产物名 RhythmDesk-iOS-1.76）：
         xcodegen generate --spec ios/app/project.yml
         xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configuration Release -sdk iphoneos SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build
-        mkdir -p out/Payload && cp -R build/Release-iphoneos/RhythmDesk.app out/Payload/ && (cd out && zip -qry RhythmDesk-iOS-1.75.ipa Payload)
+        mkdir -p out/Payload && cp -R build/Release-iphoneos/RhythmDesk.app out/Payload/ && (cd out && zip -qry RhythmDesk-iOS-1.76.ipa Payload)
 
 5. 测试（RhythmDesk-Win11/source/tests）
-   node interaction175.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
-   node playback175.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
-   node tempo175.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
-   node offline175.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
+   node interaction176.cjs                                  双击计时、滚轮缩放、拖动、保存流程、诊断文件版本
+   node playback176.cjs 安卓index.html ../../RhythmDesk.html  安卓页面与浏览器页面播放跟随轨迹一致、循环释放规则
+   node tempo176.cjs 页面...                                 局部速度比例、锁定比例（5000 次变化）、8/8 与 12/8 存为格式 12、读写校验、播放与导出时刻（1.70 新增，1.71 扩充）
+   node offline176.cjs 网页目录/offline                       iPhone 离线版 service worker（build_web.py 生成的目录）
    node editor160.e2e.cjs 页面...                            （需 Playwright + Chromium）1.60 三项功能：复制轨道、带音符切分、长按菜单（1.67 起为 0.3 秒）
    node editor161.e2e.cjs 页面...                            （需 Playwright + Chromium）1.61/1.62 功能：再循环次数（自由输入）、竖向蓝色播放方框、音符锁定
    node editor163.e2e.cjs 页面...                            （需 Playwright + Chromium）1.63 功能：每个循环预设次数、0.5 秒长按、双击菜单避让
@@ -79,11 +79,13 @@
    node editor173.e2e.cjs --inbox Inbox.java 页面...          （需 Playwright + Chromium）1.73：安卓页面接收其他应用分享／打开的鼓谱（写入页面取自 Inbox.java，地址 https://rhythmdesk.invalid/）；各页面「导入」
    node editor174.e2e.cjs 页面...                            （需 Playwright + Chromium）1.74：安卓页面经 rhythmDeskShare 分享（模拟接口）、失败或没有接口时保存；其他页面保存
    node editor175.e2e.cjs ../../../ios/index.html 页面...      （需 Playwright + Chromium）1.75：iOS 页面的分享、下载、音频导出与接收文件（模拟 App 的消息通道）；其他页面没有 iOS 桥接
+   node editor176.e2e.cjs 页面...                            （需 Playwright + Chromium）1.76：音色库导出、删除预设数据库后导入恢复、冲突（覆盖／保留已有／取消）、拒绝错误文件、
+                                                             用「导入鼓谱…」及安卓、iOS 的接收路线导入；各页面按自己平台的方式保存（模拟安卓外壳与 iOS App）
    javac -d out -cp android.jar android/shell/src/org/rhythmdesk/app/*.java android/shell/test/org/rhythmdesk/app/SharedFilesTest.java
    LC_ALL=C.UTF-8 java -cp out:android.jar org.rhythmdesk.app.SharedFilesTest   1.74：分享文件的命名、路径解析与过期清理（电脑上的 Java，41 项）
-   1.75 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iOS 应用页面上全部通过（offline175 用 iPhone 离线包目录；editor172–175 另在 iPhone 离线单文件上通过）；
+   1.76 发布前上述测试在 Win11 页面、已签名 APK 中的页面和 iOS 应用页面上全部通过（offline176 用 iPhone 离线包目录；editor172–176 另在 iPhone 离线单文件上通过）；
    未在安卓真机、iPhone／iPad 和 Windows Edge 上实测。安卓外壳部分（1.73 的接收界面、1.74 的分享接口与清单）只能在安卓系统上运行，未在真机或模拟器上测试；
-   iOS 应用的 Swift 部分只在 GitHub 的 macOS 机器上编译通过（无警告），没有在 iPhone、iPad 或模拟器上运行，页面一侧由 editor175 用模拟的 App 检查。
+   iOS 应用的 Swift 部分只在 GitHub 的 macOS 机器上编译通过（无警告），没有在 iPhone、iPad 或模拟器上运行，页面一侧由 editor175、editor176 用模拟的 App 检查。
 
 6. 版本记录
    1.59  接手版本（2026-11-17）。安卓 versionCode 159。
@@ -104,6 +106,8 @@
    1.74  2026-12-09：安卓版「分享鼓谱…」直接打开系统分享面板，可发到微信、QQ、邮件、网盘等应用（classes2.dex 新增 App、Share、SharedFiles）。versionCode 174。
    1.75  2026-12-09：新增 iOS 应用（测试版，未签名 .ipa 侧载；下载、导出、分享走 iOS 分享面板，「用其他应用打开」把鼓谱加入谱库）。CFBundleVersion 175；
          Win11、安卓（versionCode 175）和 iPhone 网页版只改版本号与关于页。
+   1.76  2026-12-10：新增「音色库」导出与导入：本机全部编号预设录音存为一个 .sounds.json 文件，删除软件、换设备或换浏览器后导入即可恢复。
+         四个平台相同（共用代码）。versionCode 176，CFBundleVersion 176。
 
 ==============================================================================
 二、提示词汇总
@@ -222,6 +226,13 @@
   需求 1：再做一个在 iOS 系统上运行的 RhythmDesk App。
   需求 2：先把程序编译成 .ipa，由用户自己侧载测试（不经过 App Store 或 TestFlight，因此 .ipa 不签名，由侧载工具用用户的 Apple ID 签名）。
   （按惯例同步版本号、说明书和关于页，并延续本交接文档；Win11、安卓和 iPhone 网页版的功能不变。）
+
+第 16 段提示词（产出 1.76，并延续本文档）：
+呃，我需要现在增加一个功能，这个功能是要把这个别人，呃，在这个预设，就是自己往里上传存储的这个音源的音色的这个库，可以进行呃下载、保存和这个上传。这样的话，呃，如果有人想呃删除软件，还可以保存这个音色库的这些资料，可以在下一次的时候直接对这个音色库直接进行。呃呃，填充就不用说每次重新录了。
+
+  需求 1：用户自己上传保存的编号预设录音（音色库）可以下载、保存成文件，也可以上传（导入）。
+  需求 2：删除软件后仍能留住这些录音，下次直接把文件导入、填充音色库，不用每次重新录。
+  （两项合起来就是音色库的导出与导入，见第十九节。四个平台同步；按惯例同步版本号、说明书和关于页，并延续本交接文档。）
 
 ==============================================================================
 三、第 1 段提示词的程序修改（1.59 → 1.60）
@@ -12024,7 +12035,1018 @@ AndroidManifest.xml
     确认 macOS 机器可用，再编译 App。以后在 Mac 上也可以直接用 README 中的 xcodegen、xcodebuild 命令编译。
 
 ==============================================================================
-十九、后续开发建议
+十九、第 16 段提示词的程序修改（1.75 → 1.76）
+==============================================================================
+说明：「修改前」取自 1.75 文件，「修改后」取自 1.76 文件，行号为各自文件中的行号；路径相对于 RhythmDesk-Win11/，android/source/ 是仓库中的安卓专用页面源码。
+本轮补丁清单：tools/patch176.py（22 处页面修改，其中 2 处是安卓专用说明书条目）。iOS 页面由 build_ios_page.py 重新生成，iOS 说明书条目的同一句话直接写在 ios/source/guide-entries.json 中（见本节「版本号、说明文件、测试与其他文件」）。
+
+==============================================================================
+需求 1：音色库的导出（下载、保存）与导入（上传、填充）（1.75 → 1.76）
+==============================================================================
+
+修改说明：
+  新增「音色库」：把本机全部编号预设录音（「上传或管理预设…」面板中按乐器、槽位 1–10 保存的 WAV 录音，存于 IndexedDB rhythm-desk.presets）
+  导出为一个文件，删除软件、换设备或换浏览器后再导入，不用重新录音。
+  · 入口：面板下方新增「音色库」说明和「导出音色库」「导入音色库」两个按钮（index.html；style.css 的 .sound-library）；首页「⋯」菜单在「导入鼓谱…」后
+    新增「导入音色库…」「导出音色库…」。预设存储不可用时（presetStorageAvailable 为 false）按钮和菜单项不可用。
+  · 文件（model.js 的 SOUND_FORMAT、SOUND_VERSION）：JSON {format:'rhythm-desk-sounds', version:1, exported:导出时间, presets:[{instrument, slot,
+    strokes:{鼓音:{name, rate, pcm}}}]}，采样字段与鼓谱文件中的轨道采样相同；文件名 RhythmDesk-音色库-年-月-日.sounds.json（英文界面 RhythmDesk-sound-library-…）。
+  · 导出（app.js 的 exportSoundLibrary）：presets.js 新增 recordedPresetSlots()，按乐器、槽位顺序列出有录音的槽位；没有录音时提示「还没有编号预设录音可以导出。」；
+    保存方式与「下载」相同（saveScoreExport：Windows 选文件夹并检查重名，iPhone／iOS 分享面板，安卓系统保存窗口），完成后提示文件名和预设数。
+  · 读取检查（model.js 的 readSoundLibrary）：格式名与版本（版本更新时提示先更新软件）、乐器名（Object.hasOwn(TYPES, …)）、槽位 1–10 且不重复、
+    采样用鼓谱文件的同一检查 readSamples；任何一条不合格就整份拒绝，提示「这不是有效的音色库文件。」，什么也不写入；列表为空时提示「音色库文件中没有录音。」。
+  · 导入（app.js 的 importSoundLibrary）：本机空槽位直接导入；本机已有、内容相同的槽位跳过；已有不同录音的槽位先弹窗（新增 soundImportPanel）：
+    「覆盖」用文件中的录音替换整个槽位（文件中没有的鼓音恢复内置），「保留已有」只导入空槽位，「取消」不写入。presets.js 新增 writePresetSlots()，
+    在一个事务中写入全部槽位。写入后刷新谱面上的预设名称和打开中的面板，提示导入数（和保留数）。
+  · 用「导入鼓谱…」、安卓「用其他应用打开」「分享」或 iOS「用其他应用打开」打开音色库文件时，openScoreText 按 format 识别，同样导入音色库，不会加入谱库。
+  · 「本轨专用」采样随鼓谱保存，不属于音色库。新增中英文文字各 19 条（i18n.js 的 sound.*）。
+
+本需求共 12 处代码修改。每处修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）。
+
+修改 1：source/ui/model.js
+  安卓 assets/index.html：修改前 第 2205–2208 行；修改后 第 2255–2290 行
+【修改前 1.75】第 252–255 行
+------------------------------------------------------------------------------
+252 |     samples[stroke] = {name: shortText(sample.name, 96, 'WAV 采样'), rate: sample.rate, pcm: sample.pcm};
+253 |   }
+254 |   return samples;
+255 | }
+------------------------------------------------------------------------------
+【修改后 1.76】第 252–287 行
+------------------------------------------------------------------------------
+252 |     samples[stroke] = {name: shortText(sample.name, 96, 'WAV 采样'), rate: sample.rate, pcm: sample.pcm};
+253 |   }
+254 |   return samples;
+255 | }
+256 | 
+257 | // 1.76: the sound library file (Export / Import Sound Library) holds every numbered preset recording of a
+258 | // device, so the presets survive removing RhythmDesk and move to another device without recording again:
+259 | // {format: 'rhythm-desk-sounds', version: 1, exported, presets: [{instrument, slot, strokes: {stroke: sample}}]}.
+260 | const SOUND_FORMAT = 'rhythm-desk-sounds';
+261 | const SOUND_VERSION = 1;
+262 | 
+263 | function readSoundLibrary(input) {
+264 |   if (!isRecord(input) || input.format !== SOUND_FORMAT || !Number.isInteger(input.version) || input.version < 1) {
+265 |     throw new Error(t('sound.invalid'));
+266 |   }
+267 |   if (input.version > SOUND_VERSION) throw new Error(t('sound.newer'));
+268 |   if (!Array.isArray(input.presets) || input.presets.length > Object.keys(TYPES).length * PRESET_COUNT) {
+269 |     throw new Error(t('sound.invalid'));
+270 |   }
+271 |   const seen = new Set();
+272 |   const presets = input.presets.map(entry => {
+273 |     const key = isRecord(entry) ? entry.instrument + ':' + entry.slot : '';
+274 |     if (!key || typeof entry.instrument !== 'string' || !Object.hasOwn(TYPES, entry.instrument) ||
+275 |         !Number.isInteger(entry.slot) || !inRange(entry.slot, 1, PRESET_COUNT) || seen.has(key)) {
+276 |       throw new Error(t('sound.invalid'));
+277 |     }
+278 |     seen.add(key);
+279 |     let samples;
+280 |     try { samples = readSamples(entry.strokes, entry.instrument); }
+281 |     catch { throw new Error(t('sound.invalid')); }
+282 |     if (!Object.keys(samples).length) throw new Error(t('sound.invalid'));
+283 |     return {type: entry.instrument, slot: entry.slot, samples};
+284 |   });
+285 |   if (!presets.length) throw new Error(t('sound.emptyFile'));
+286 |   return presets;
+287 | }
+------------------------------------------------------------------------------
+
+修改 2：source/ui/presets.js
+  安卓 assets/index.html：修改前 第 3201 行；修改后 第 3283–3321 行
+【修改前 1.75】第 49 行
+------------------------------------------------------------------------------
+49 | function customStrokeSample(track, stroke) {
+------------------------------------------------------------------------------
+【修改后 1.76】第 49–87 行
+------------------------------------------------------------------------------
+49 | // 1.76: every recorded preset slot, in instrument and slot order, for the sound library file.
+50 | function recordedPresetSlots() {
+51 |   const slots = [];
+52 |   for (const type of Object.keys(TYPES)) for (const slot of presetSlots) {
+53 |     const samples = {};
+54 |     for (const stroke of TYPES[type].strokes) {
+55 |       const sample = stroke.length === 1 && presetSample(type, slot, stroke);
+56 |       if (sample) samples[stroke] = {name: sample.name, rate: sample.rate, pcm: sample.pcm};
+57 |     }
+58 |     if (Object.keys(samples).length) slots.push({type, slot, samples});
+59 |   }
+60 |   return slots;
+61 | }
+62 | 
+63 | // 1.76: replace whole preset slots (sound library import) in one transaction: each stroke of a slot becomes
+64 | // the one in `samples`, or built-in where `samples` has none, so a slot never mixes two recordings.
+65 | async function writePresetSlots(entries) {
+66 |   const database = await presetDatabase();
+67 |   const strokes = entries.flatMap(({type, slot, samples}) =>
+68 |     TYPES[type].strokes.map(stroke => [presetKey(type, slot, stroke), samples[stroke]]));
+69 |   try {
+70 |     await new Promise((resolve, reject) => {
+71 |       const transaction = database.transaction('strokes', 'readwrite');
+72 |       const store = transaction.objectStore('strokes');
+73 |       for (const [key, sample] of strokes) {
+74 |         if (sample) store.put({key, sample}); else store.delete(key);
+75 |       }
+76 |       transaction.oncomplete = resolve;
+77 |       transaction.onabort = () => reject(transaction.error);
+78 |     });
+79 |     for (const [key, sample] of strokes) {
+80 |       if (sample) instrumentPresets.set(key, sample); else instrumentPresets.delete(key);
+81 |     }
+82 |   } finally {
+83 |     database.close();
+84 |   }
+85 | }
+86 | 
+87 | function customStrokeSample(track, stroke) {
+------------------------------------------------------------------------------
+
+修改 3：source/ui/index.html
+  安卓 assets/index.html：修改前 第 491 行；修改后 第 492–493 行
+【修改前 1.75】第 66 行
+------------------------------------------------------------------------------
+66 |       <input type="file" id="file" accept=".json,.djjson,application/json" hidden>
+------------------------------------------------------------------------------
+【修改后 1.76】第 66–67 行
+------------------------------------------------------------------------------
+66 |       <input type="file" id="file" accept=".json,.djjson,application/json" hidden>
+67 |       <input type="file" id="soundFile" accept=".json,application/json" hidden>
+------------------------------------------------------------------------------
+
+修改 4：source/ui/index.html
+  安卓 assets/index.html：修改前 第 634 行；修改后 第 636–637 行
+【修改前 1.75】第 209 行
+------------------------------------------------------------------------------
+209 |   <dialog id="scoreConflictPanel" class="sheet"><h2 data-i18n="save.conflict">文件已存在</h2><p id="scoreConflictName"></p><div class="tempo-controls"><button type="button" id="scoreOverwrite" data-i18n="save.overwrite">覆盖</button><button type="button" id="scoreKeepBoth" data-i18n="save.keepBoth">保留两个</button><button type="button" data-close="scoreConflictPanel" data-i18n="dialog.cancel">取消</button></div></dialog>
+------------------------------------------------------------------------------
+【修改后 1.76】第 210–211 行
+------------------------------------------------------------------------------
+210 |   <dialog id="scoreConflictPanel" class="sheet"><h2 data-i18n="save.conflict">文件已存在</h2><p id="scoreConflictName"></p><div class="tempo-controls"><button type="button" id="scoreOverwrite" data-i18n="save.overwrite">覆盖</button><button type="button" id="scoreKeepBoth" data-i18n="save.keepBoth">保留两个</button><button type="button" data-close="scoreConflictPanel" data-i18n="dialog.cancel">取消</button></div></dialog>
+211 |   <dialog id="soundImportPanel" class="sheet" aria-labelledby="soundImportHeading"><h2 id="soundImportHeading" data-i18n="sound.importTitle">导入音色库</h2><p id="soundImportMessage"></p><div class="tempo-controls"><button type="button" id="soundImportReplace" data-i18n="save.overwrite">覆盖</button><button type="button" id="soundImportKeep" data-i18n="sound.keep">保留已有</button><button type="button" data-close="soundImportPanel" data-i18n="dialog.cancel">取消</button></div></dialog>
+------------------------------------------------------------------------------
+
+修改 5：source/ui/index.html
+  安卓 assets/index.html：修改前 第 671–672 行；修改后 第 674–682 行
+【修改前 1.75】第 246–247 行
+------------------------------------------------------------------------------
+246 |       <p class="sample-standard" data-i18n-html="sample.standard"><strong>采样标准</strong><br>16-bit PCM WAV · 44.1 或 48 kHz · 单声道或双声道（导入后转为单声道）<br>单个文件录一击，0.05–1.50 秒，推荐 0.15–0.80 秒。<br>尽量剪掉前置空白，保留自然尾音。鼓谱内自定义采样共用 640 KiB。</p>
+247 |     </div>
+------------------------------------------------------------------------------
+【修改后 1.76】第 248–256 行
+------------------------------------------------------------------------------
+248 |       <p class="sample-standard" data-i18n-html="sample.standard"><strong>采样标准</strong><br>16-bit PCM WAV · 44.1 或 48 kHz · 单声道或双声道（导入后转为单声道）<br>单个文件录一击，0.05–1.50 秒，推荐 0.15–0.80 秒。<br>尽量剪掉前置空白，保留自然尾音。鼓谱内自定义采样共用 640 KiB。</p>
+249 |       <div class="sound-library">
+250 |         <p class="sample-standard" data-i18n-html="sound.hint"><strong>音色库</strong><br>把本机全部编号预设录音导出为一个文件。删除软件后、换设备或换浏览器时导入这个文件，即可恢复全部预设，不用重新录音。</p>
+251 |         <div class="sample-actions">
+252 |           <button type="button" id="soundExport" data-i18n="sound.export">导出音色库</button>
+253 |           <button type="button" id="soundImport" data-i18n="sound.import">导入音色库</button>
+254 |         </div>
+255 |       </div>
+256 |     </div>
+------------------------------------------------------------------------------
+
+修改 6：source/ui/style.css
+  安卓 assets/index.html：修改前 第 219 行；修改后 第 219–220 行
+【修改前 1.75】第 209 行
+------------------------------------------------------------------------------
+209 | .sample-standard { padding: 10px 12px; margin: 0; border-radius: 7px; background: var(--pale); font-size: 14px; line-height: 1.6; }
+------------------------------------------------------------------------------
+【修改后 1.76】第 209–210 行
+------------------------------------------------------------------------------
+209 | .sample-standard { padding: 10px 12px; margin: 0; border-radius: 7px; background: var(--pale); font-size: 14px; line-height: 1.6; }
+210 | .sound-library { display: grid; gap: 8px; margin-top: 12px; }
+------------------------------------------------------------------------------
+
+修改 7：source/ui/app.js
+  安卓 assets/index.html：修改前 第 7760 行；修改后 第 7881–7883 行
+【修改前 1.75】第 3314 行
+------------------------------------------------------------------------------
+3314 |   [t('browse.import'), () => el.file.click()],
+------------------------------------------------------------------------------
+【修改后 1.76】第 3315–3317 行
+------------------------------------------------------------------------------
+3315 |   [t('browse.import'), () => el.file.click()],
+3316 |   [t('sound.importMenu'), () => el.soundFile.click(), !presetStorageAvailable],
+3317 |   [t('sound.exportMenu'), exportSoundLibrary, !presetStorageAvailable],
+------------------------------------------------------------------------------
+
+修改 8：source/ui/app.js
+  安卓 assets/index.html：修改前 第 7817–7819 行；修改后 第 7940–7947 行
+【修改前 1.75】第 3371–3373 行
+------------------------------------------------------------------------------
+3371 |   try { data = JSON.parse(text); }
+3372 |   catch { throw new Error(t('msg.fileNotJson')); }
+3373 |   const project = readProject(data);
+------------------------------------------------------------------------------
+【修改后 1.76】第 3374–3381 行
+------------------------------------------------------------------------------
+3374 |   try { data = JSON.parse(text); }
+3375 |   catch { throw new Error(t('msg.fileNotJson')); }
+3376 |   // 1.76: a sound library file restores the numbered presets instead of opening a score.
+3377 |   if (isRecord(data) && data.format === SOUND_FORMAT) {
+3378 |     importSoundLibrary(data).catch(error => soundLibraryMessage(error?.message || t('sound.importFailed')));
+3379 |     return;
+3380 |   }
+3381 |   const project = readProject(data);
+------------------------------------------------------------------------------
+
+修改 9：source/ui/app.js
+  安卓 assets/index.html：修改前 第 6870–6872 行；修改后 第 6990–6993 行
+【修改前 1.75】第 2425–2427 行
+------------------------------------------------------------------------------
+2425 |   el.sampleApply.disabled = sampleBusy || type !== sampleTrack.type ||
+2426 |     (slot !== 'track' && !hasPreset(type, slot));
+2427 | }
+------------------------------------------------------------------------------
+【修改后 1.76】第 2425–2428 行
+------------------------------------------------------------------------------
+2425 |   el.sampleApply.disabled = sampleBusy || type !== sampleTrack.type ||
+2426 |     (slot !== 'track' && !hasPreset(type, slot));
+2427 |   paintSoundLibrary();
+2428 | }
+------------------------------------------------------------------------------
+
+修改 10：source/ui/app.js
+  安卓 assets/index.html：修改前 第 8117–8119 行；修改后 第 8245–8354 行
+【修改前 1.75】第 3671–3673 行
+------------------------------------------------------------------------------
+3671 |   applyTrackPreset(sampleTrack, slot === 'track' ? 0 : slot);
+3672 |   el.samplePanel.close();
+3673 | });
+------------------------------------------------------------------------------
+【修改后 1.76】第 3679–3788 行
+------------------------------------------------------------------------------
+3679 |   applyTrackPreset(sampleTrack, slot === 'track' ? 0 : slot);
+3680 |   el.samplePanel.close();
+3681 | });
+3682 | 
+3683 | // 1.76: the sound library. Export saves every numbered preset recording in one file, the same way as Download
+3684 | // (Windows: a folder you pick; iPhone and iOS: the share sheet; Android: the system save sheet). Import (the
+3685 | // sample panel, the Home ⋯ menu, or a library file opened like a score) writes the file's slots; a slot that
+3686 | // already holds different recordings is replaced or kept as you choose, and identical slots are skipped.
+3687 | let soundLibraryBusy = false;
+3688 | 
+3689 | function paintSoundLibrary() {
+3690 |   el.soundExport.disabled = el.soundImport.disabled = soundLibraryBusy || sampleBusy || !presetStorageAvailable;
+3691 | }
+3692 | 
+3693 | function soundLibraryMessage(text) {
+3694 |   if (el.samplePanel.open) el.sampleMessage.textContent = text;
+3695 |   else notify(text);
+3696 | }
+3697 | 
+3698 | function samePresetSlot({type, slot, samples}) {
+3699 |   return TYPES[type].strokes.every(stroke => {
+3700 |     const here = presetSample(type, slot, stroke);
+3701 |     const there = samples[stroke];
+3702 |     if (!here || !there) return !here && !there;
+3703 |     return here.pcm === there.pcm && here.rate === there.rate && here.name === there.name;
+3704 |   });
+3705 | }
+3706 | 
+3707 | async function exportSoundLibrary() {
+3708 |   if (soundLibraryBusy) return;
+3709 |   if (!presetStorageAvailable) { soundLibraryMessage(t('sample.storage')); return; }
+3710 |   const presets = recordedPresetSlots();
+3711 |   if (!presets.length) { soundLibraryMessage(t('sound.nothing')); return; }
+3712 |   const now = new Date();
+3713 |   const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+3714 |   const data = {format: SOUND_FORMAT, version: SOUND_VERSION, exported: now.toISOString(),
+3715 |     presets: presets.map(({type, slot, samples}) => ({instrument: type, slot, strokes: samples}))};
+3716 |   const blob = new Blob([JSON.stringify(data, null, 1) + '\n'], {type: 'application/json'});
+3717 |   soundLibraryBusy = true;
+3718 |   paintSoundLibrary();
+3719 |   try {
+3720 |     const name = await saveScoreExport(blob, t('sound.fileName', {date}));
+3721 |     if (name) soundLibraryMessage(t('sound.exported', {name, slots: presets.length}));
+3722 |   } catch (error) {
+3723 |     if (error?.name !== 'AbortError') soundLibraryMessage(t('sound.exportFailed'));
+3724 |   } finally {
+3725 |     soundLibraryBusy = false;
+3726 |     paintSoundLibrary();
+3727 |   }
+3728 | }
+3729 | 
+3730 | function soundImportChoice(slots, conflicts) {
+3731 |   el.soundImportMessage.textContent = t('sound.conflict', {slots, conflicts});
+3732 |   return new Promise(resolve => {
+3733 |     let choice = null;
+3734 |     el.soundImportReplace.onclick = () => { choice = 'replace'; el.soundImportPanel.close(); };
+3735 |     el.soundImportKeep.onclick = () => { choice = 'keep'; el.soundImportPanel.close(); };
+3736 |     el.soundImportPanel.addEventListener('close', () => resolve(choice), {once: true});
+3737 |     el.soundImportPanel.showModal();
+3738 |   });
+3739 | }
+3740 | 
+3741 | async function importSoundLibrary(data) {
+3742 |   if (soundLibraryBusy) return;
+3743 |   if (!presetStorageAvailable) throw new Error(t('sample.storage'));
+3744 |   const presets = readSoundLibrary(data);
+3745 |   soundLibraryBusy = true;
+3746 |   paintSoundLibrary();
+3747 |   try {
+3748 |     const fresh = presets.filter(entry => !hasPreset(entry.type, entry.slot));
+3749 |     const different = presets.filter(entry => hasPreset(entry.type, entry.slot) && !samePresetSlot(entry));
+3750 |     let write = fresh;
+3751 |     if (different.length) {
+3752 |       const choice = await soundImportChoice(presets.length, different.length);
+3753 |       if (!choice) return;
+3754 |       if (choice === 'replace') write = fresh.concat(different);
+3755 |     }
+3756 |     const kept = different.length - (write.length - fresh.length);
+3757 |     if (!write.length && !kept) { soundLibraryMessage(t('sound.upToDate', {slots: presets.length})); return; }
+3758 |     if (write.length) {
+3759 |       try { await writePresetSlots(write); }
+3760 |       catch { throw new Error(t('sound.importFailed')); }
+3761 |       refreshPresetLabels();
+3762 |       if (sampleTrack && el.samplePanel.open) {
+3763 |         fillSampleOptions(el.sampleInstrument.value, el.sampleSlot.value, el.sampleStroke.value);
+3764 |         paintSamplePanel();
+3765 |       }
+3766 |     }
+3767 |     soundLibraryMessage(kept ? t('sound.importedKept', {n: write.length, kept}) : t('sound.imported', {n: write.length}));
+3768 |   } finally {
+3769 |     soundLibraryBusy = false;
+3770 |     paintSoundLibrary();
+3771 |   }
+3772 | }
+3773 | 
+3774 | el.soundExport.addEventListener('click', exportSoundLibrary);
+3775 | el.soundImport.addEventListener('click', () => { if (!soundLibraryBusy) el.soundFile.click(); });
+3776 | el.soundFile.addEventListener('change', async () => {
+3777 |   const file = el.soundFile.files[0];
+3778 |   el.soundFile.value = '';
+3779 |   if (!file) return;
+3780 |   try {
+3781 |     let data;
+3782 |     try { data = JSON.parse(await file.text()); }
+3783 |     catch { throw new Error(t('sound.invalid')); }
+3784 |     await importSoundLibrary(data);
+3785 |   } catch (error) {
+3786 |     soundLibraryMessage(error?.message || t('sound.importFailed'));
+3787 |   }
+3788 | });
+------------------------------------------------------------------------------
+
+修改 11：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1490 行；修改后 第 1502–1521 行
+【修改前 1.75】第 402 行
+------------------------------------------------------------------------------
+402 |     'sample.restored': '已恢复内置音色。',
+------------------------------------------------------------------------------
+【修改后 1.76】第 402–421 行
+------------------------------------------------------------------------------
+402 |     'sample.restored': '已恢复内置音色。',
+403 |     'sound.hint': '<strong>音色库</strong><br>把本机全部编号预设录音导出为一个文件。删除软件后、换设备或换浏览器时导入这个文件，即可恢复全部预设，不用重新录音。',
+404 |     'sound.export': '导出音色库',
+405 |     'sound.import': '导入音色库',
+406 |     'sound.exportMenu': '导出音色库…',
+407 |     'sound.importMenu': '导入音色库…',
+408 |     'sound.fileName': 'RhythmDesk-音色库-{date}.sounds.json',
+409 |     'sound.nothing': '还没有编号预设录音可以导出。',
+410 |     'sound.exported': '已导出音色库 {name}（{slots} 个预设）',
+411 |     'sound.exportFailed': '无法导出音色库，请重试。',
+412 |     'sound.invalid': '这不是有效的音色库文件。',
+413 |     'sound.newer': '这个音色库文件来自更新版本的 RhythmDesk，请先更新软件。',
+414 |     'sound.emptyFile': '音色库文件中没有录音。',
+415 |     'sound.importTitle': '导入音色库',
+416 |     'sound.conflict': '文件中有 {slots} 个预设，其中 {conflicts} 个槽位在本机已有不同的录音：「覆盖」用文件中的录音替换它们，「保留已有」只导入到本机的空槽位。',
+417 |     'sound.keep': '保留已有',
+418 |     'sound.imported': '已导入 {n} 个预设。',
+419 |     'sound.importedKept': '已导入 {n} 个预设，保留了本机已有的 {kept} 个。',
+420 |     'sound.upToDate': '文件中的 {slots} 个预设与本机相同，无需导入。',
+421 |     'sound.importFailed': '无法导入音色库，请重试。',
+------------------------------------------------------------------------------
+
+修改 12：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1905 行；修改后 第 1936–1955 行
+【修改前 1.75】第 817 行
+------------------------------------------------------------------------------
+817 |     'sample.restored': 'Built-in sound restored.',
+------------------------------------------------------------------------------
+【修改后 1.76】第 836–855 行
+------------------------------------------------------------------------------
+836 |     'sample.restored': 'Built-in sound restored.',
+837 |     'sound.hint': '<strong>Sound library</strong><br>Export every numbered preset recording on this device as one file. After removing RhythmDesk, or on another device or browser, import it to restore all presets without recording again.',
+838 |     'sound.export': 'Export Library',
+839 |     'sound.import': 'Import Library',
+840 |     'sound.exportMenu': 'Export Sound Library…',
+841 |     'sound.importMenu': 'Import Sound Library…',
+842 |     'sound.fileName': 'RhythmDesk-sound-library-{date}.sounds.json',
+843 |     'sound.nothing': 'There are no numbered preset recordings to export yet.',
+844 |     'sound.exported': 'Sound library exported: {name} (presets: {slots})',
+845 |     'sound.exportFailed': 'Could not export the sound library. Please try again.',
+846 |     'sound.invalid': 'This is not a valid sound library file.',
+847 |     'sound.newer': 'This sound library file comes from a newer RhythmDesk. Please update first.',
+848 |     'sound.emptyFile': 'The sound library file has no recordings.',
+849 |     'sound.importTitle': 'Import Sound Library',
+850 |     'sound.conflict': 'Presets in the file: {slots}. Slots that already hold different recordings on this device: {conflicts}. Overwrite replaces them with the file’s recordings; Keep existing imports only into empty slots.',
+851 |     'sound.keep': 'Keep existing',
+852 |     'sound.imported': 'Presets imported: {n}.',
+853 |     'sound.importedKept': 'Presets imported: {n}; existing presets kept: {kept}.',
+854 |     'sound.upToDate': 'All {slots} presets in the file are already on this device.',
+855 |     'sound.importFailed': 'Could not import the sound library. Please try again.',
+------------------------------------------------------------------------------
+
+==============================================================================
+说明书与关于页同步（1.75 → 1.76）
+==============================================================================
+
+修改说明：
+  说明书：首页「右上角「⋯」与语言按钮」一条加入音色库；「混音与自定义采样」中「采样限制」后新增「音色库（导出／导入）」；「备份与跨设备」加入
+  用音色库带走编号预设；安卓与 iOS 的「保存鼓谱／下载备份／分享」条目加入「音色库文件（.sounds.json）会导入音色库」（iOS 条目不经补丁，直接修改
+  ios/source/guide-entries.json，见本节后面）。关于页「本版更新」（help.aboutUpdate，中英文）改为 1.76 的内容，并保留 1.75 的摘要；Readme 首行改为 1.76
+  并新增「1.76 更新」；版本号改为 1.76，发布日期改为 2026-12-10。
+
+本需求共 10 处代码修改。共用代码的修改同时写入 Win11 源码与安卓页面 assets/index.html（两者代码相同，行号不同）；其中 2 处是安卓专用代码，写入 android/source/ 与安卓页面。
+
+修改 13：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 877 行；修改后 第 887 行
+【修改前 1.75】第 22 行
+------------------------------------------------------------------------------
+22 |         <dt>右上角「⋯」与语言按钮</dt><dd>可导入 .rhythm.json、载入合奏示例、按最近编辑或名称排序，亦可打开本说明和「关于本软件」。使用首页独立的 EN／中文按钮切换界面语言。</dd>
+------------------------------------------------------------------------------
+【修改后 1.76】第 22 行
+------------------------------------------------------------------------------
+22 |         <dt>右上角「⋯」与语言按钮</dt><dd>可导入 .rhythm.json、导入或导出音色库（编号预设录音，见「混音与自定义采样」）、载入合奏示例、按最近编辑或名称排序，亦可打开本说明和「关于本软件」。使用首页独立的 EN／中文按钮切换界面语言。</dd>
+------------------------------------------------------------------------------
+
+修改 14：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 950 行；修改后 第 960–961 行
+【修改前 1.75】第 95 行
+------------------------------------------------------------------------------
+95 |         <dt>采样限制</dt><dd>16-bit PCM WAV，44.1 或 48 kHz，单／双声道（导入后转单声道），每文件一击，0.05–1.50 秒，建议 0.15–0.80 秒。每种乐器 10 个编号槽，编号预设存在当前设备的浏览环境；「本轨专用」随谱携带，全谱内嵌采样共 640 KiB。</dd>
+------------------------------------------------------------------------------
+【修改后 1.76】第 95–96 行
+------------------------------------------------------------------------------
+95 |         <dt>采样限制</dt><dd>16-bit PCM WAV，44.1 或 48 kHz，单／双声道（导入后转单声道），每文件一击，0.05–1.50 秒，建议 0.15–0.80 秒。每种乐器 10 个编号槽，编号预设存在当前设备的浏览环境；「本轨专用」随谱携带，全谱内嵌采样共 640 KiB。</dd>
+96 |         <dt>音色库（导出／导入）</dt><dd>编号预设只存在当前设备的浏览环境，删除软件、清除浏览数据或换设备后不会保留。在「上传或管理预设…」面板下方点「导出音色库」，或在首页「⋯」选「导出音色库…」，把全部编号预设录音存为一个 .sounds.json 文件，保存方式与「下载」相同。恢复时点「导入音色库」或首页「⋯」→「导入音色库…」选择这个文件；用「导入鼓谱…」，或在安卓、iOS 应用中用「用其他应用打开」打开它，也会导入音色库。本机已有不同录音的槽位会先询问：「覆盖」用文件中的录音替换，「保留已有」只导入空槽位；完全相同的槽位不重复导入。「本轨专用」采样随鼓谱保存，不在音色库中。</dd>
+------------------------------------------------------------------------------
+
+修改 15：source/ui/help/guide.html
+  安卓 assets/index.html：修改前 第 962 行；修改后 第 973 行
+【修改前 1.75】第 107 行
+------------------------------------------------------------------------------
+107 |         <dt>备份与跨设备</dt><dd>本地谱库、编号预设及缓存按设备和运行环境保存。跨设备使用时，先导出鼓谱文件，再在另一端首页「⋯」导入。</dd>
+------------------------------------------------------------------------------
+【修改后 1.76】第 108 行
+------------------------------------------------------------------------------
+108 |         <dt>备份与跨设备</dt><dd>本地谱库、编号预设及缓存按设备和运行环境保存。跨设备使用时，先导出鼓谱文件，再在另一端首页「⋯」导入；编号预设用同一菜单的「导出音色库…」带走，在另一端「导入音色库…」。</dd>
+------------------------------------------------------------------------------
+
+修改 16：source/ui/help/guide.en.html
+  安卓 assets/index.html：修改前 第 978 行；修改后 第 989 行
+【修改前 1.75】第 12 行
+------------------------------------------------------------------------------
+12 |     <dt>Top-right ⋯ and language button</dt><dd>Import a .rhythm.json file, load the ensemble example, sort by last edit or name, or open the User Guide and About Rhythm Desk. Use the separate EN / 中文 button on Home to switch the interface language.</dd>
+------------------------------------------------------------------------------
+【修改后 1.76】第 12 行
+------------------------------------------------------------------------------
+12 |     <dt>Top-right ⋯ and language button</dt><dd>Import a .rhythm.json file, import or export the sound library (numbered preset recordings; see Mixing and samples), load the ensemble example, sort by last edit or name, or open the User Guide and About Rhythm Desk. Use the separate EN / 中文 button on Home to switch the interface language.</dd>
+------------------------------------------------------------------------------
+
+修改 17：source/ui/help/guide.en.html
+  安卓 assets/index.html：修改前 第 1054 行；修改后 第 1065–1066 行
+【修改前 1.75】第 88 行
+------------------------------------------------------------------------------
+88 |     <dt>Sample limits</dt><dd>Use 16-bit PCM WAV at 44.1 or 48 kHz, mono or stereo. Stereo is converted to mono. Use one hit per file, 0.05–1.50 seconds long; 0.15–0.80 seconds is recommended. Each instrument has 10 numbered slots stored locally. Track-only samples travel with the score, up to 640 KiB of embedded samples per score.</dd>
+------------------------------------------------------------------------------
+【修改后 1.76】第 88–89 行
+------------------------------------------------------------------------------
+88 |     <dt>Sample limits</dt><dd>Use 16-bit PCM WAV at 44.1 or 48 kHz, mono or stereo. Stereo is converted to mono. Use one hit per file, 0.05–1.50 seconds long; 0.15–0.80 seconds is recommended. Each instrument has 10 numbered slots stored locally. Track-only samples travel with the score, up to 640 KiB of embedded samples per score.</dd>
+89 |     <dt>Sound library (export and import)</dt><dd>Numbered presets are stored only in this device’s browser environment; they are not kept when the app is removed, browsing data is cleared or you change devices. Choose Export Library at the bottom of the Upload or manage presets… panel, or Export Sound Library… in the Home ⋯ menu, to save every numbered preset recording as one .sounds.json file; it is saved the same way as Download. To restore, choose Import Library, or Import Sound Library… in the Home ⋯ menu, and pick that file; opening it with Import Rhythm…, or with Open with / Open in in the Android or iOS app, imports the library too. Slots that already hold different recordings ask first: Overwrite replaces them with the file’s recordings, Keep existing imports only into empty slots; identical slots are skipped. Track-only samples are saved with the score and are not part of the library.</dd>
+------------------------------------------------------------------------------
+
+修改 18：source/ui/help/guide.en.html
+  安卓 assets/index.html：修改前 第 1065 行；修改后 第 1077 行
+【修改前 1.75】第 99 行
+------------------------------------------------------------------------------
+99 |     <dt>Backup and move to another device</dt><dd>Local scores, numbered presets and caches are specific to the device and browser environment. Export the score file first, then import it from the Home ⋯ menu on the destination device.</dd>
+------------------------------------------------------------------------------
+【修改后 1.76】第 100 行
+------------------------------------------------------------------------------
+100 |     <dt>Backup and move to another device</dt><dd>Local scores, numbered presets and caches are specific to the device and browser environment. Export the score file first, then import it from the Home ⋯ menu on the destination device. Take numbered presets along with Export Sound Library… and Import Sound Library… in the same menu.</dd>
+------------------------------------------------------------------------------
+
+修改 19：android/source/guide-entries.json
+  安卓 assets/index.html：修改前 第 959 行；修改后 第 970 行
+【修改前 1.75】第 4 行
+------------------------------------------------------------------------------
+4 |  "保存鼓谱／下载备份／分享": "「保存」写入本应用的本地谱库；「下载」生成可重新导入的 .rhythm.json。Android 会打开系统保存窗口，选择位置及文件名后保存；重名处理由系统窗口完成，无需先授权整个文件夹。取消保存不导出文件。支持文件夹选择的 Edge/Chrome 网页版会检查同名文件，可覆盖、保留两个或取消，保留两个自动选用未占用的编号；其他网页环境使用可用的系统保存方式。「分享鼓谱…」打开系统分享面板，选择微信、QQ、邮件、网盘等应用即可发送鼓谱文件（.rhythm.json），对方用 RhythmDesk 打开即可加入谱库；分享面板无法打开时改为保存文件。分享会尝试携带编号预设录音，超出采样预算时先请你确认。收到鼓谱文件时（.rhythm.json），在微信、QQ、文件管理等应用里点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱会作为新鼓谱加入本地谱库并打开；一次分享多个文件时全部加入，打开最后一个。文件不是鼓谱时会提示，不会加入谱库。",
+------------------------------------------------------------------------------
+【修改后 1.76】第 4 行
+------------------------------------------------------------------------------
+4 |  "保存鼓谱／下载备份／分享": "「保存」写入本应用的本地谱库；「下载」生成可重新导入的 .rhythm.json。Android 会打开系统保存窗口，选择位置及文件名后保存；重名处理由系统窗口完成，无需先授权整个文件夹。取消保存不导出文件。支持文件夹选择的 Edge/Chrome 网页版会检查同名文件，可覆盖、保留两个或取消，保留两个自动选用未占用的编号；其他网页环境使用可用的系统保存方式。「分享鼓谱…」打开系统分享面板，选择微信、QQ、邮件、网盘等应用即可发送鼓谱文件（.rhythm.json），对方用 RhythmDesk 打开即可加入谱库；分享面板无法打开时改为保存文件。分享会尝试携带编号预设录音，超出采样预算时先请你确认。收到鼓谱文件时（.rhythm.json），在微信、QQ、文件管理等应用里点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱会作为新鼓谱加入本地谱库并打开；一次分享多个文件时全部加入，打开最后一个。文件不是鼓谱时会提示，不会加入谱库；音色库文件（.sounds.json）会导入音色库。",
+------------------------------------------------------------------------------
+
+修改 20：android/source/guide-entries.json
+  安卓 assets/index.html：修改前 第 1062 行；修改后 第 1074 行
+【修改前 1.75】第 7 行
+------------------------------------------------------------------------------
+7 |  "Save / Download backup / Share": "Save writes to the app’s local library. Download creates a re-importable .rhythm.json file. Android opens the system save window: choose a location and filename, then save. That window handles existing names; no whole-folder grant is required. Cancel leaves no exported file. In the web edition, Edge/Chrome with folder selection can check existing names and offer Overwrite, Keep Both or Cancel; Keep Both chooses an unused numbered name. Other web environments use their available system saving options. Share Rhythm… opens the system share sheet: pick a chat app, email, a cloud drive and so on to send the .rhythm.json file, which the recipient opens in RhythmDesk. If the sheet cannot open, it saves a file instead. Sharing tries to include numbered-preset recordings and asks for confirmation if the sample budget would be exceeded. To open a .rhythm.json score you received, choose Open with or Share in the app that has it (a chat app or file manager, for example) and pick RhythmDesk: the score joins the local library as a new score and opens. Several shared files are all added and the last one opens. A file that is not a score is reported and not added."
+------------------------------------------------------------------------------
+【修改后 1.76】第 7 行
+------------------------------------------------------------------------------
+7 |  "Save / Download backup / Share": "Save writes to the app’s local library. Download creates a re-importable .rhythm.json file. Android opens the system save window: choose a location and filename, then save. That window handles existing names; no whole-folder grant is required. Cancel leaves no exported file. In the web edition, Edge/Chrome with folder selection can check existing names and offer Overwrite, Keep Both or Cancel; Keep Both chooses an unused numbered name. Other web environments use their available system saving options. Share Rhythm… opens the system share sheet: pick a chat app, email, a cloud drive and so on to send the .rhythm.json file, which the recipient opens in RhythmDesk. If the sheet cannot open, it saves a file instead. Sharing tries to include numbered-preset recordings and asks for confirmation if the sample budget would be exceeded. To open a .rhythm.json score you received, choose Open with or Share in the app that has it (a chat app or file manager, for example) and pick RhythmDesk: the score joins the local library as a new score and opens. Several shared files are all added and the last one opens. A file that is not a score is reported and not added; a sound library file (.sounds.json) is imported into the sound library."
+------------------------------------------------------------------------------
+
+修改 21：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1120 行；修改后 第 1132 行
+【修改前 1.75】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：新增 iOS 应用（测试版，未签名 .ipa，用自己的 Apple ID 侧载安装）：下载、导出和「分享鼓谱…」打开系统分享面板（可「存储到文件」或发到微信、QQ、邮件、隔空投送），在其他应用里选「用其他应用打开」RhythmDesk 即可把鼓谱加入谱库。上一版（1.74）：Android 版的「分享鼓谱…」直接打开系统分享面板，可把鼓谱发到微信、QQ、邮件、网盘等应用。',
+------------------------------------------------------------------------------
+【修改后 1.76】第 32 行
+------------------------------------------------------------------------------
+32 |     'help.aboutUpdate': '本版：新增「音色库」导出与导入：在「上传或管理预设…」面板或首页「⋯」中，把本机全部编号预设录音存为一个文件（.sounds.json）；删除软件、换设备或换浏览器后导入这个文件即可恢复，不用重新录音。上一版（1.75）：新增 iOS 应用（测试版，未签名 .ipa，用自己的 Apple ID 侧载安装）。',
+------------------------------------------------------------------------------
+
+修改 22：source/ui/i18n.js
+  安卓 assets/index.html：修改前 第 1544 行；修改后 第 1575 行
+【修改前 1.75】第 456 行
+------------------------------------------------------------------------------
+456 |     'help.aboutUpdate': 'This release adds an iOS app (a test build: an unsigned .ipa you sideload with your own Apple ID). Download, exports and Share Rhythm… open the iOS share sheet (Save to Files, WeChat, QQ, Mail, AirDrop), and choosing RhythmDesk under Open in from another app adds a score to the library. 1.74 made Share Rhythm… in the Android app open the system share sheet, so you can send a score to a chat app, email, a cloud drive and so on.',
+------------------------------------------------------------------------------
+【修改后 1.76】第 475 行
+------------------------------------------------------------------------------
+475 |     'help.aboutUpdate': 'This release adds a sound library: Export Library in Upload or manage presets…, or Export Sound Library… in the Home ⋯ menu, saves every numbered preset recording on this device as one file (.sounds.json). After removing the app, or on another device or browser, import that file to restore the presets without recording them again. 1.75 added an iOS app (a test build: an unsigned .ipa you sideload with your own Apple ID).',
+------------------------------------------------------------------------------
+
+==============================================================================
+版本号、说明文件、测试与其他文件（1.75 → 1.76）
+==============================================================================
+以下改动不属于上面的功能修改清单，按文件逐段列出修改前／修改后。
+
+■ source/ui/app.js：版本号与日期（功能修改之外的差异）
+
+app.js
+【修改前 1.75】第 1177 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1177 |     version: '1.75', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+【修改后 1.76】第 1177 行
+------------------------------------------------------------------------------
+1177 |     version: '1.76', userAgent: navigator.userAgent,
+------------------------------------------------------------------------------
+
+app.js
+【修改前 1.75】第 1183 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.75.json')]);
+------------------------------------------------------------------------------
+【修改后 1.76】第 1183 行
+------------------------------------------------------------------------------
+1183 |     const [, name] = await Promise.all([pause, saveScoreExport(file, 'RhythmDesk-follow-diagnostics-1.76.json')]);
+------------------------------------------------------------------------------
+
+■ source/ui/index.html：版本号与日期（功能修改之外的差异）
+
+index.html
+【修改前 1.75】第 33 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.75 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.76】第 33 行
+------------------------------------------------------------------------------
+33 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.76 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.html：版本号与日期（功能修改之外的差异）
+
+help/guide.html
+【修改前 1.75】第 16 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.75 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.76】第 16 行
+------------------------------------------------------------------------------
+16 |       <p><small>适用版本 1.76 · 更新于 2026-12-10</small></p>
+------------------------------------------------------------------------------
+
+help/guide.html
+【修改前 1.75】第 121 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+121 |     <p><span data-i18n="browse.release">版本</span> 1.75 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.76】第 121 行
+------------------------------------------------------------------------------
+121 |     <p><span data-i18n="browse.release">版本</span> 1.76 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+
+■ source/ui/help/guide.en.html：版本号与日期（功能修改之外的差异）
+
+help/guide.en.html
+【修改前 1.75】第 6 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.75 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.76】第 6 行
+------------------------------------------------------------------------------
+6 |       <p><small>For version 1.76 · Updated 2026-12-10</small></p>
+------------------------------------------------------------------------------
+
+■ Readme.txt
+
+Readme.txt
+【修改前 1.75】第 1 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.75 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.76】第 1–2 行
+------------------------------------------------------------------------------
+1 | ﻿Rhythm Desk 1.76 · 鼓谱工作台 · Windows 11 x64
+2 | 1.76 更新：新增「音色库」导出与导入：在「上传或管理预设…」面板或首页「⋯」中，把本机全部编号预设录音存为一个文件（.sounds.json）；删除软件、换设备或换浏览器后导入即可恢复，不用重新录音。本机已有不同录音的槽位会先询问覆盖或保留。
+------------------------------------------------------------------------------
+
+■ source/Readme-Win11.txt
+
+Readme-Win11.txt
+【修改前 1.75】第 1 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.75 · 鼓谱工作台 · Windows 11 x64
+------------------------------------------------------------------------------
+【修改后 1.76】第 1–2 行
+------------------------------------------------------------------------------
+1 | Rhythm Desk 1.76 · 鼓谱工作台 · Windows 11 x64
+2 | 1.76 更新：新增「音色库」导出与导入：在「上传或管理预设…」面板或首页「⋯」中，把本机全部编号预设录音存为一个文件（.sounds.json）；删除软件、换设备或换浏览器后导入即可恢复，不用重新录音。本机已有不同录音的槽位会先询问覆盖或保留。
+------------------------------------------------------------------------------
+
+■ source/build_web.py
+
+build_web.py
+【修改前 1.75】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.75'
+------------------------------------------------------------------------------
+【修改后 1.76】第 11 行
+------------------------------------------------------------------------------
+11 | VERSION = '1.76'
+------------------------------------------------------------------------------
+
+■ source/tests/interaction176.cjs（由 interaction175.cjs 改名）
+
+interaction176.cjs
+【修改前 1.75】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.75');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+【修改后 1.76】第 67 行
+------------------------------------------------------------------------------
+67 |   await s.exportFollowDiagnostics();assert(pickerSawPause);assert.equal(record.version,'1.76');assert.equal(record.events.at(-1).event,'export');
+------------------------------------------------------------------------------
+
+■ source/tests/offline176.cjs（由 offline175.cjs 改名）
+
+offline176.cjs
+【修改前 1.75】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.75',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.75 integrity check.');
+------------------------------------------------------------------------------
+【修改后 1.76】第 31–32 行
+------------------------------------------------------------------------------
+31 |   assert.deepEqual(await check.json(),{version:'1.76',ready:true});
+32 |   console.log('PASS service-worker install, corrupt cache rejection, scope-safe upgrade, offline launch, standalone HTML and 1.76 integrity check.');
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/sw.js
+
+sw.js
+【修改前 1.75】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.75', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+【修改后 1.76】第 62 行
+------------------------------------------------------------------------------
+62 |       return new Response(JSON.stringify({version: '1.76', ready: results.every(Boolean)}), {
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/install.html
+
+install.html
+【修改前 1.75】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.75 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.75 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+【修改后 1.76】第 21–22 行
+------------------------------------------------------------------------------
+21 |       preparing: '正在准备离线资源…', ready: '1.76 离线资源已校验。可从同一地址或主屏幕离线打开。',
+22 |       failed: '1.76 离线校验未完成。请保持联网，在同一浏览器重新打开本页。',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.75】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.75 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.75 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+【修改后 1.76】第 25–26 行
+------------------------------------------------------------------------------
+25 |       preparing: 'Preparing offline files…', ready: 'Offline files for 1.76 are verified. Reopen this address or Home Screen app offline.',
+26 |       failed: 'Offline files for 1.76 are not ready. Stay online and reopen this page in the same browser.',
+------------------------------------------------------------------------------
+
+install.html
+【修改前 1.75】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.75' && result.ready === true;
+------------------------------------------------------------------------------
+【修改后 1.76】第 52 行
+------------------------------------------------------------------------------
+52 |         ready = result.version === '1.76' && result.ready === true;
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/local-fallback.html
+
+local-fallback.html
+【修改前 1.75】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.75 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.75 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.75 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+【修改后 1.76】第 2–4 行
+------------------------------------------------------------------------------
+2 |   <strong>鼓谱工作台 1.76 · 本地文件预览</strong>
+3 |   <p>请在支持 JavaScript 的浏览器打开此 HTML。在 iPhone「文件」中只看到预览时，请用 Safari 打开已部署的 1.76 离线网页，等待「离线资源已校验」后添加到主屏幕。</p>
+4 |   <p lang="en">Open this HTML in a browser that runs JavaScript. In iPhone Files preview, use the installed 1.76 offline web app or open its hosted offline page in Safari and complete the cache check.</p>
+------------------------------------------------------------------------------
+
+■ source/iphone-offline/Readme.txt
+
+Readme.txt
+【修改前 1.75】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.75 · iPhone 离线版
+------------------------------------------------------------------------------
+【修改后 1.76】第 1 行
+------------------------------------------------------------------------------
+1 | RhythmDesk 1.76 · iPhone 离线版
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.75】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.75 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.76】第 4 行
+------------------------------------------------------------------------------
+4 | 联网用 Safari 打开地址，进入「离线使用」，等待「1.76 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.75】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.75 离线资源已校验」。
+------------------------------------------------------------------------------
+【修改后 1.76】第 6 行
+------------------------------------------------------------------------------
+6 | 首次从主屏幕打开时保持联网，在该窗口再次确认「1.76 离线资源已校验」。
+------------------------------------------------------------------------------
+
+Readme.txt
+【修改前 1.75】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.75 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+【修改后 1.76】第 17 行
+------------------------------------------------------------------------------
+17 | 升级已有主屏幕版本时在原 HTTPS 地址覆盖完整目录，保留原作用域；联网重新打开，看到 1.76 的首页版本与离线校验提示后再断网。
+------------------------------------------------------------------------------
+
+■ ios/source/guide-entries.json
+
+guide-entries.json
+【修改前 1.75】第 4 行
+------------------------------------------------------------------------------
+4 |   "保存鼓谱／下载备份／分享": "「保存」写入本应用的本地谱库；「下载」生成可重新导入的 .rhythm.json：iOS 会打开系统分享面板，选「存储到文件」并选好位置即可保存，重名由系统处理；关闭面板则不导出文件。导出图片、PDF、ZIP 和伴奏音频也使用这个面板。「分享鼓谱…」打开同一个面板，可发到微信、QQ、邮件、隔空投送等，对方用 RhythmDesk 打开即可加入谱库。分享会尝试携带编号预设录音，超出采样预算时先请你确认。收到鼓谱文件时（.rhythm.json），在微信、QQ、「文件」等应用里点「用其他应用打开」或分享，选择 RhythmDesk，鼓谱会作为新鼓谱加入本地谱库并打开；一次打开多个文件时全部加入，打开最后一个。文件不是鼓谱时会提示，不会加入谱库。",
+------------------------------------------------------------------------------
+【修改后 1.76】第 4 行
+------------------------------------------------------------------------------
+4 |   "保存鼓谱／下载备份／分享": "「保存」写入本应用的本地谱库；「下载」生成可重新导入的 .rhythm.json：iOS 会打开系统分享面板，选「存储到文件」并选好位置即可保存，重名由系统处理；关闭面板则不导出文件。导出图片、PDF、ZIP 和伴奏音频也使用这个面板。「分享鼓谱…」打开同一个面板，可发到微信、QQ、邮件、隔空投送等，对方用 RhythmDesk 打开即可加入谱库。分享会尝试携带编号预设录音，超出采样预算时先请你确认。收到鼓谱文件时（.rhythm.json），在微信、QQ、「文件」等应用里点「用其他应用打开」或分享，选择 RhythmDesk，鼓谱会作为新鼓谱加入本地谱库并打开；一次打开多个文件时全部加入，打开最后一个。文件不是鼓谱时会提示，不会加入谱库；音色库文件（.sounds.json）会导入音色库。",
+------------------------------------------------------------------------------
+
+guide-entries.json
+【修改前 1.75】第 7 行
+------------------------------------------------------------------------------
+7 |   "Save / Download backup / Share": "Save writes to the app’s local library. Download creates a re-importable .rhythm.json file: iOS opens the share sheet, where Save to Files lets you pick a location; Files handles existing names, and closing the sheet exports nothing. Image, PDF, ZIP and audio exports use the same sheet. Share Rhythm… opens it too: pick WeChat, QQ, Mail, AirDrop and so on to send the .rhythm.json file, which the recipient opens in RhythmDesk. Sharing tries to include numbered-preset recordings and asks for confirmation if the sample budget would be exceeded. To open a .rhythm.json score you received, choose Open in or Share in the app that has it (WeChat, QQ, Files…) and pick RhythmDesk: the score joins the local library as a new score and opens. Several files are all added and the last one opens. A file that is not a score is reported and not added."
+------------------------------------------------------------------------------
+【修改后 1.76】第 7 行
+------------------------------------------------------------------------------
+7 |   "Save / Download backup / Share": "Save writes to the app’s local library. Download creates a re-importable .rhythm.json file: iOS opens the share sheet, where Save to Files lets you pick a location; Files handles existing names, and closing the sheet exports nothing. Image, PDF, ZIP and audio exports use the same sheet. Share Rhythm… opens it too: pick WeChat, QQ, Mail, AirDrop and so on to send the .rhythm.json file, which the recipient opens in RhythmDesk. Sharing tries to include numbered-preset recordings and asks for confirmation if the sample budget would be exceeded. To open a .rhythm.json score you received, choose Open in or Share in the app that has it (WeChat, QQ, Files…) and pick RhythmDesk: the score joins the local library as a new score and opens. Several files are all added and the last one opens. A file that is not a score is reported and not added; a sound library file (.sounds.json) is imported into the sound library."
+------------------------------------------------------------------------------
+
+■ ios/app/project.yml
+
+project.yml
+【修改前 1.75】第 9–10 行
+------------------------------------------------------------------------------
+ 9 |     MARKETING_VERSION: "1.75"
+10 |     CURRENT_PROJECT_VERSION: "175"
+------------------------------------------------------------------------------
+【修改后 1.76】第 9–10 行
+------------------------------------------------------------------------------
+ 9 |     MARKETING_VERSION: "1.76"
+10 |     CURRENT_PROJECT_VERSION: "176"
+------------------------------------------------------------------------------
+
+■ tools/android_manifest.py
+
+android_manifest.py
+【修改前 1.75】第 9–11 行
+------------------------------------------------------------------------------
+ 9 | keep working. 1.75 changes only the version. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION 1.72:
+10 | the original layout; 1.73: with .Inbox; 1.74: with .App and .SharedFiles as well) is encoded first and must
+11 | equal that file byte for byte, which shows the encoder still writes it.
+------------------------------------------------------------------------------
+【修改后 1.76】第 9–11 行
+------------------------------------------------------------------------------
+ 9 | keep working. 1.75 and 1.76 change only the version. With CHECK_OLD_MANIFEST an older manifest (OLD_VERSION
+10 | 1.72: the original layout; 1.73: with .Inbox; 1.74 and 1.75: with .App and .SharedFiles as well) is encoded
+11 | first and must equal that file byte for byte, which shows the encoder still writes it.
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.75】第 155–156 行
+------------------------------------------------------------------------------
+155 |     """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox), 1.73 (with .Inbox) or 1.74
+156 |     (with .App and .SharedFiles as well, the layout 1.75 keeps)."""
+------------------------------------------------------------------------------
+【修改后 1.76】第 155–156 行
+------------------------------------------------------------------------------
+155 |     """An earlier manifest: 1.72 (the original nine mapped names, no .Inbox), 1.73 (with .Inbox), 1.74 or 1.75
+156 |     (with .App and .SharedFiles as well, the layout 1.75 and 1.76 keep)."""
+------------------------------------------------------------------------------
+
+android_manifest.py
+【修改前 1.75】第 158 行
+------------------------------------------------------------------------------
+158 |     layouts = {'1.72': (9, False, False), '1.73': (13, True, False), '1.74': (15, True, True)}
+------------------------------------------------------------------------------
+【修改后 1.76】第 158 行
+------------------------------------------------------------------------------
+158 |     layouts = {'1.72': (9, False, False), '1.73': (13, True, False), '1.74': (15, True, True), '1.75': (15, True, True)}
+------------------------------------------------------------------------------
+
+■ android/source/app.js：版本号（功能修改之外的差异）
+
+app.js
+【修改前 1.75】第 1176–1177 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1176 |   const data={version:'1.75',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1177 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.75.json');
+------------------------------------------------------------------------------
+【修改后 1.76】第 1176–1177 行
+------------------------------------------------------------------------------
+1176 |   const data={version:'1.76',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+1177 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.76.json');
+------------------------------------------------------------------------------
+
+■ 安卓 assets/index.html：版本号与日期（功能修改之外的差异）
+
+assets/index.html
+【修改前 1.75】第 459 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+459 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.75 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.76】第 459 行
+------------------------------------------------------------------------------
+459 |     <p class="browser-release"><span data-i18n="browse.release">版本</span> 1.76 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.75】第 881 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+881 |       <p><small>适用版本 1.75 · 更新于 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.76】第 881 行
+------------------------------------------------------------------------------
+881 |       <p><small>适用版本 1.76 · 更新于 2026-12-10</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.75】第 983 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+983 |       <p><small>For version 1.75 · Updated 2026-12-09</small></p>
+------------------------------------------------------------------------------
+【修改后 1.76】第 983 行
+------------------------------------------------------------------------------
+983 |       <p><small>For version 1.76 · Updated 2026-12-10</small></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.75】第 1089 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+1089 |     <p><span data-i18n="browse.release">版本</span> 1.75 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-09">2026-12-09</time></p>
+------------------------------------------------------------------------------
+【修改后 1.76】第 1089 行
+------------------------------------------------------------------------------
+1089 |     <p><span data-i18n="browse.release">版本</span> 1.76 · <span data-i18n="browse.updated">更新于</span> <time datetime="2026-12-10">2026-12-10</time></p>
+------------------------------------------------------------------------------
+
+assets/index.html
+【修改前 1.75】第 5671–5672 行（1.76 文件行号，版本号替换不改变行数）
+------------------------------------------------------------------------------
+5671 |   const data={version:'1.75',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5672 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.75.json');
+------------------------------------------------------------------------------
+【修改后 1.76】第 5671–5672 行
+------------------------------------------------------------------------------
+5671 |   const data={version:'1.76',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+5672 |   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.76.json');
+------------------------------------------------------------------------------
+
+■ 安卓 AndroidManifest.xml（二进制 Android XML；下面是解码后的文字形式，属性按文件中的顺序）
+
+AndroidManifest.xml
+【修改前 1.75】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="175" android:versionName="1.75">
+------------------------------------------------------------------------------
+【修改后 1.76】第 1 行
+------------------------------------------------------------------------------
+1 | <manifest package="org.rhythmdesk.app" android:versionCode="176" android:versionName="1.76">
+------------------------------------------------------------------------------
+
+【1.76 清单全文（解码）】
+------------------------------------------------------------------------------
+ 1 | <manifest package="org.rhythmdesk.app" android:versionCode="176" android:versionName="1.76">
+ 2 |   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+ 3 |   <application android:label="RhythmDesk" android:icon="@0x7f010000（App 图标，resources.arsc 中，未改）" android:name=".App">
+ 4 |     <activity android:name=".Main" android:exported="true" android:configChanges="0x4a0">
+ 5 |       <intent-filter>
+ 6 |         <action android:name="android.intent.action.MAIN" />
+ 7 |         <category android:name="android.intent.category.LAUNCHER" />
+ 8 |       </intent-filter>
+ 9 |     </activity>
+10 |     <activity android:theme="@android:style/Theme.Translucent.NoTitleBar" android:name=".Inbox" android:exported="true" android:excludeFromRecents="true" android:configChanges="0x4a0" android:noHistory="true">
+11 |       <intent-filter>
+12 |         <action android:name="android.intent.action.VIEW" />
+13 |         <category android:name="android.intent.category.DEFAULT" />
+14 |         <data android:mimeType="application/json" />
+15 |         <data android:mimeType="text/json" />
+16 |         <data android:mimeType="application/octet-stream" />
+17 |         <data android:mimeType="text/plain" />
+18 |       </intent-filter>
+19 |       <intent-filter>
+20 |         <action android:name="android.intent.action.SEND" />
+21 |         <category android:name="android.intent.category.DEFAULT" />
+22 |         <data android:mimeType="application/json" />
+23 |         <data android:mimeType="text/json" />
+24 |         <data android:mimeType="application/octet-stream" />
+25 |       </intent-filter>
+26 |       <intent-filter>
+27 |         <action android:name="android.intent.action.SEND_MULTIPLE" />
+28 |         <category android:name="android.intent.category.DEFAULT" />
+29 |         <data android:mimeType="application/json" />
+30 |         <data android:mimeType="text/json" />
+31 |         <data android:mimeType="application/octet-stream" />
+32 |       </intent-filter>
+33 |     </activity>
+34 |     <provider android:name=".SharedFiles" android:exported="false" android:authorities="org.rhythmdesk.app.shared" android:grantUriPermissions="true" />
+35 |   </application>
+36 | </manifest>
+------------------------------------------------------------------------------
+
+■ 安卓 APK 的条目
+------------------------------------------------------------------------------
+修改前 1.75：21 个条目。
+修改后 1.76：21 个条目，顺序不变。只有 AndroidManifest.xml（versionCode 176、versionName 1.76）和 assets/index.html 内容改变；
+             classes.dex、classes2.dex（18044 字节，与 1.74、1.75 相同）、resources.arsc 等其余 19 个条目与 1.75 逐字节相同。签名证书不变。
+------------------------------------------------------------------------------
+
+■ iOS 应用
+  · Swift 源码、Info.plist、编译流程没有改动；ios/app/project.yml 的 MARKETING_VERSION 改为 1.76、CURRENT_PROJECT_VERSION 改为 176（Info.plist 引用这两个值）。
+    App 内的页面 ios/index.html 由 build_ios_page.py 用 1.76 共用源码和改过的 ios/source/guide-entries.json 重新生成。
+  · 本轮 .ipa：GitHub Actions 第 48443765777 次运行（提交 c8872ac），编译无 Swift 警告。RhythmDesk-iOS-1.76.ipa 3302263 字节，
+    SHA-256 095dd232d58a83594810bb70185e82d846d64818d884235fbec4100afad76ce4；Payload/RhythmDesk.app 中 7 个文件：可执行文件 RhythmDesk（arm64，217888 字节）、
+    index.html（5280938 字节，与 ios/index.html 相同）、Assets.car、AppIcon60x60@2x.png、AppIcon76x76@2x~ipad.png、Info.plist（1.76，CFBundleVersion 176，
+    包标识 org.rhythmdesk.app，iOS 15.4 起）、PkgInfo；没有签名（_CodeSignature）。用同一侧载工具、同一 Apple ID 覆盖安装 1.75 即可保留谱库和编号预设。
+
+■ 新增文件（修改前不存在）
+  RhythmDesk-Win11/source/tests/editor176.e2e.cjs  —— 1.76 的 Playwright 测试（音色库），全文见附录 AD。
+  tools/patch176.py。
+  playback175.cjs、tempo175.cjs 改名为 playback176.cjs、tempo176.cjs，内容未变（因此上面没有列出）。
+  android/shell（Inbox、App、Share、SharedFiles）、android/source/bridge.js、ios/source/bridge.js、ios/app/Sources、Info.plist、
+  .github/workflows/ios.yml、tools/build_android_page.py、tools/build_ios_page.py 本轮未改。
+
+■ 本轮开发中的注意点
+  · 编号预设只保存在当前浏览环境的 IndexedDB 中：删除 App（安卓、iOS）、清除网站数据或换浏览器都会丢失。音色库文件是唯一的备份方式；
+    「本轨专用」采样本来就随鼓谱文件保存，不需要音色库。用「下载」保存的鼓谱只记录轨道用的预设编号（preset 字段），在另一台设备上要先导入音色库才有相同的声音
+    （没有该预设时用内置音色；「分享鼓谱…」会尝试把编号预设录音带进文件）。
+  · 音色库文件可能很大：一个 1.5 秒、48 kHz 的鼓音约 19 万个 base64 字符，单字符鼓音共 17 个（Djembe 6、Shekere 1、Kenkeni 3、Sangba 3、Dununba 3、Bell 1），
+    10 个槽位全部录满约 31 MiB，仍小于安卓 Inbox 和 iOS App 接收文件的 32 MiB 上限；面板里的「导入音色库」直接读文件，没有这个上限。
+  · 导出用的是和「下载」相同的 saveScoreExport，因此 Windows 会检查同名文件（覆盖、保留两个、取消），安卓的系统保存窗口自己处理重名。
+  · 导入整份检查后才写入；写入在一个 IndexedDB 事务中完成，中途失败不会留下一半的槽位。「覆盖」替换整个槽位，所以本机该槽位多出的鼓音会恢复内置，
+    这样同一槽位不会混用两次录音。
+  · 判断「内容相同」比较文件名、采样率和 pcm 全文；只改了文件名的录音也算不同，会询问。
+  · 一次收到多个音色库文件（安卓一次分享多个、iOS 一次打开多个）时，桥接在打开每个文件前关闭弹窗、而导入进行中会跳过新的导入，
+    因此只有第一个文件被处理；若第一个需要询问，弹窗被第二个文件关闭，相当于取消。一次只收一个音色库文件时没有这个问题。
+  · 导入后，谱面上的预设名称立即刷新；下次播放时，使用这些槽位的轨道即用新录音（audio.js 的解码缓存以采样对象为键，导入的录音是新对象）。
+
+==============================================================================
+二十、后续开发建议
 ==============================================================================
   · 新一轮修改沿用同样做法：先在 Win11 源码 source/ui 上设计修改，写成 tools/patchXXX.py 清单同时作用于安卓 index.html，
     再用 tools/build_android_page.py 从源码重建安卓页面并与补丁结果逐字节比对；然后重打包、签名、校验、跑测试。
@@ -12033,6 +13055,12 @@ AndroidManifest.xml
   · 签名必须一直使用同一私钥，否则用户无法覆盖安装；versionCode 必须递增。
   · iOS 页面没有单独的补丁：修改共用源码后，用 tools/build_ios_page.py 重新生成 ios/index.html；只改 iOS 的说明书或桥接时，改 ios/source/ 再重新生成。
     推送后 GitHub Actions 自动编译 .ipa；每轮在 ios/app/project.yml 中同时改 MARKETING_VERSION 与 CURRENT_PROJECT_VERSION（Info.plist 引用这两个值，不用改）。
+  · 1.76 需在真机上验收音色库：每个平台录几个编号预设后「导出音色库」，确认得到的 .sounds.json 文件名、保存位置（Windows 所选文件夹、iPhone／iOS「存储到文件」、
+    安卓系统保存窗口）；删除并重装软件（安卓卸载后重装，iOS 删除 App 后重新侧载，网页版清除网站数据）后「导入音色库」，录音应全部回来，谱面上的预设名称恢复；
+    在另一台设备上导入；安卓在微信、文件管理中对 .sounds.json「用其他应用打开」→ RhythmDesk，iOS 在「文件」中同样操作。录满很多槽位时文件较大
+    （全部 170 个鼓音都录满 1.5 秒、48 kHz 时约 31 MiB），可留意导出和导入所需的时间。
+  · 音色库的可能改进：一次收到多个音色库文件时，只处理第一个（第二个在第一个处理中时被跳过，见第十九节注意点），可改为排队依次处理；
+    也可增加只导出某一乐器、或导入时逐个槽位选择的功能。文件格式有 version 字段，以后改格式时把 SOUND_VERSION 加一，并让 readSoundLibrary 兼容旧版本。
   · 1.75 需在 iPhone／iPad 真机上验收：用 Sideloadly 或 AltStore 侧载后，打开、新建、编辑、播放（静音开关打开时是否有声音、与音乐 App 同时播放时的表现）；
     退出并从后台划掉后重开，谱库是否还在；「下载」、导出图片／PDF／ZIP／音频、「分享鼓谱…」、导出跟随诊断是否都出现分享面板，「存储到文件」得到的文件名与内容；
     在微信、QQ、「文件」中对 .rhythm.json「用其他应用打开」→ RhythmDesk（App 开着和关着各一次，一次多个文件）；横竖屏、iPad 分屏、刘海与底部横条处的显示；
@@ -15875,4 +16903,431 @@ AndroidManifest.xml
 62 |           name: RhythmDesk-iOS-${{ env.VERSION }}
 63 |           path: ${{ env.IPA }}
 64 |           if-no-files-found: error
+------------------------------------------------------------------------------
+
+==============================================================================
+附录 AD：新增测试 editor176.e2e.cjs（1.76）
+==============================================================================
+文件：RhythmDesk-Win11/source/tests/editor176.e2e.cjs
+------------------------------------------------------------------------------
+  1 | // 1.76 checks in a real Chromium page (Playwright): the sound library, every numbered preset recording of a
+  2 | // device in one file (.sounds.json), exported and imported again. Each page is served at its real origin
+  3 | // (https://rhythmdesk.invalid/) and saves the way it does on its platform:
+  4 | //   - Windows 11 and the iPhone offline file (Chromium has a folder picker): an in-memory folder stands in for
+  5 | //     showDirectoryPicker, so the real saving code (conflict check, writable stream) runs;
+  6 | //   - Android: the shell's save prompts (rhythmdesk-save, rhythmdesk-chunk, rhythmdesk-end) are answered the way
+  7 | //     android/shell answers them, and rhythmDeskFinishDownload(true) is called once the "system sheet" accepts;
+  8 | //   - iOS: webkit.messageHandlers.rhythmDesk receives {type: 'share', files: [{name, data}]} and replies "shared".
+  9 | // Checked on every page:
+ 10 | //   - an empty library reports that there is nothing to export (Home ⋯ menu);
+ 11 | //   - Export Library (sample panel) writes every recorded slot, in instrument and slot order, with the exact
+ 12 | //     recordings, under RhythmDesk-音色库-YYYY-MM-DD.sounds.json (English: RhythmDesk-sound-library-…);
+ 13 | //   - after the preset database is deleted (the app removed) and the page reloads, Import Library restores every
+ 14 | //     slot exactly; the restored presets survive another reload;
+ 15 | //   - importing identical slots again changes nothing and says so;
+ 16 | //   - a slot that already holds different recordings asks first: Keep existing imports only empty slots,
+ 17 | //     Overwrite replaces the whole slot (strokes the file lacks return to built-in), Cancel writes nothing;
+ 18 | //   - files that are not JSON, a score file, a newer format, an empty list, and malformed entries are refused
+ 19 | //     with a message and change nothing;
+ 20 | //   - a library file opened with Import Rhythm… imports the library and adds no score; on Android a library
+ 21 | //     file shared to RhythmDesk (the shell's inbox), on iOS one opened in RhythmDesk (rhythmDeskOpenFiles), too;
+ 22 | //   - without preset storage the buttons and menu items are disabled;
+ 23 | //   - the help text describes the sound library; the page asks the network for nothing (the Windows page reads
+ 24 | //     sounds/recorded-samples.js from its own folder) and has no errors.
+ 25 | // Run:
+ 26 | //   node editor176.e2e.cjs ../../RhythmDesk.html ../../../android/index.html ../../../ios/index.html [iPhone offline .html]
+ 27 | const assert = require('node:assert/strict');
+ 28 | const fs = require('node:fs');
+ 29 | const path = require('node:path');
+ 30 | const {chromium} = require('playwright');
+ 31 | 
+ 32 | const ORIGIN = 'https://rhythmdesk.invalid/';
+ 33 | const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+ 34 | 
+ 35 | // A short sine-wave recording: 16-bit mono PCM, base64, as the page stores it.
+ 36 | function sample(name, frequency, seconds = 0.1, rate = 44100) {
+ 37 |   const frames = Math.round(seconds * rate);
+ 38 |   const bytes = Buffer.alloc(frames * 2);
+ 39 |   for (let i = 0; i < frames; i++) {
+ 40 |     bytes.writeInt16LE(Math.round(Math.sin(2 * Math.PI * frequency * i / rate) * 12000 * (1 - i / frames)), i * 2);
+ 41 |   }
+ 42 |   return {name, rate, pcm: bytes.toString('base64')};
+ 43 | }
+ 44 | const A = sample('低音 ✓.wav', 80), B = sample('Tone.wav', 300, 0.12, 48000), C = sample('Slap.wav', 700);
+ 45 | const D = sample('Djembe 3 bass.wav', 90, 0.2), E = sample('Bell 铃.wav', 1200, 0.08);
+ 46 | const F = sample('Changed.wav', 150), G = sample('Extra H.wav', 400);
+ 47 | const EXPECTED = [
+ 48 |   {instrument: 'djembe', slot: 1, strokes: {B: A, T: B, S: C}},
+ 49 |   {instrument: 'djembe', slot: 3, strokes: {B: D}},
+ 50 |   {instrument: 'bell', slot: 2, strokes: {X: E}},
+ 51 | ];
+ 52 | 
+ 53 | function kindOf(html) {
+ 54 |   if (html.includes('globalThis.rhythmDeskOpenFiles')) return 'ios';
+ 55 |   if (html.includes("const INBOX = 'rhythmdesk-inbox'")) return 'android';
+ 56 |   return 'web';
+ 57 | }
+ 58 | 
+ 59 | async function openPage(context, kind, saves, errors) {
+ 60 |   const page = await context.newPage();
+ 61 |   page.on('pageerror', error => errors.push(error.message));
+ 62 |   if (kind === 'android') {
+ 63 |     // The shell's save prompts: the "system sheet" accepts, then the page writes the file in base64 chunks.
+ 64 |     let current = null;
+ 65 |     page.on('dialog', async dialog => {
+ 66 |       const message = dialog.message();
+ 67 |       if (message === 'rhythmdesk-save') {
+ 68 |         current = {name: dialog.defaultValue(), chunks: []};
+ 69 |         await dialog.accept('ok');
+ 70 |         page.evaluate(() => rhythmDeskFinishDownload(true)).catch(() => {});
+ 71 |       } else if (message === 'rhythmdesk-chunk') {
+ 72 |         current.chunks.push(Buffer.from(dialog.defaultValue(), 'base64'));
+ 73 |         await dialog.accept('ok');
+ 74 |       } else if (message === 'rhythmdesk-end') {
+ 75 |         saves.push({name: current.name, text: Buffer.concat(current.chunks).toString('utf8')});
+ 76 |         current = null;
+ 77 |         await dialog.accept('ok');
+ 78 |       } else {
+ 79 |         errors.push('unexpected dialog: ' + message);
+ 80 |         await dialog.dismiss();
+ 81 |       }
+ 82 |     });
+ 83 |   } else {
+ 84 |     page.on('dialog', dialog => { errors.push('unexpected dialog: ' + dialog.message()); dialog.dismiss(); });
+ 85 |     await page.exposeFunction('recordSave', (name, text) => { saves.push({name, text}); });
+ 86 |   }
+ 87 |   if (kind === 'web') await page.addInitScript(() => {
+ 88 |     // An in-memory folder for the Windows saving route (showDirectoryPicker + writable stream).
+ 89 |     const files = new Map();
+ 90 |     const notFound = () => new DOMException('missing', 'NotFoundError');
+ 91 |     const folder = {
+ 92 |       async getFileHandle(name, options = {}) {
+ 93 |         if (!files.has(name) && !options.create) throw notFound();
+ 94 |         return {async createWritable() {
+ 95 |           const parts = [];
+ 96 |           return {
+ 97 |             async write(data) { parts.push(data); },
+ 98 |             async close() { const text = await new Blob(parts).text(); files.set(name, text); await window.recordSave(name, text); },
+ 99 |             async abort() {},
+100 |           };
+101 |         }};
+102 |       },
+103 |     };
+104 |     window.clearFolder = () => files.clear();
+105 |     window.showDirectoryPicker = async () => folder;
+106 |   });
+107 |   if (kind === 'ios') await page.addInitScript(() => {
+108 |     delete window.showDirectoryPicker;
+109 |     delete Window.prototype.showDirectoryPicker;
+110 |     window.webkit = {messageHandlers: {rhythmDesk: {async postMessage(body) {
+111 |       if (body.type !== 'share') return 'failed';
+112 |       for (const file of body.files) {
+113 |         const bytes = Uint8Array.from(atob(file.data), char => char.charCodeAt(0));
+114 |         await window.recordSave(file.name, new TextDecoder().decode(bytes));
+115 |       }
+116 |       return 'shared';
+117 |     }}}};
+118 |   });
+119 |   await page.goto(ORIGIN);
+120 |   await page.waitForSelector('#rhythmGrid');
+121 |   await page.waitForFunction(() => presetStorageAvailable === true);
+122 |   if (kind === 'web') await page.evaluate(() => window.clearFolder());
+123 |   return page;
+124 | }
+125 | 
+126 | async function waitForSave(saves, count) {
+127 |   for (let i = 0; i < 200 && saves.length <= count; i++) await new Promise(resolve => setTimeout(resolve, 25));
+128 |   assert(saves.length > count, 'a file was saved');
+129 |   return saves.at(-1);
+130 | }
+131 | 
+132 | async function seed(page, entries) {
+133 |   await page.evaluate(async entries => {
+134 |     for (const [type, slot, stroke, value] of entries) await writePresetSample(type, slot, stroke, value ?? undefined);
+135 |   }, entries);
+136 | }
+137 | 
+138 | const library = page => page.evaluate(() => recordedPresetSlots().map(({type, slot, samples}) =>
+139 |   ({instrument: type, slot, strokes: samples})));
+140 | 
+141 | async function openPanel(page) {
+142 |   await page.evaluate(() => {
+143 |     if (browsing || !doc) openNewScore(demoProject(), '');
+144 |     if (el.samplePanel.open) el.samplePanel.close();
+145 |     openSamplePanel(doc.tracks[0]);
+146 |   });
+147 | }
+148 | 
+149 | async function closePanel(page) {
+150 |   await page.evaluate(() => { if (el.samplePanel.open) el.samplePanel.close(); });
+151 | }
+152 | 
+153 | async function homeMenu(page, labelKey, click = true) {
+154 |   await page.evaluate(() => { closePopups(); showBrowser(); });
+155 |   await page.click('#browserMore');
+156 |   const label = await page.evaluate(key => t(key), labelKey);
+157 |   const button = page.locator('#menu button', {hasText: label});
+158 |   assert.equal(await button.count(), 1, label);
+159 |   if (click) await button.click();
+160 |   return button;
+161 | }
+162 | 
+163 | async function importFile(page, input, text, name = 'library.sounds.json') {
+164 |   await page.setInputFiles(input, {name, mimeType: 'application/json', buffer: Buffer.from(text, 'utf8')});
+165 | }
+166 | 
+167 | const status = page => page.evaluate(() => el.status.textContent);
+168 | const panelMessage = page => page.evaluate(() => el.sampleMessage.textContent);
+169 | const tr = (page, key, values = {}) => page.evaluate(([key, values]) => t(key, values), [key, values]);
+170 | const localDate = page => page.evaluate(() => {
+171 |   const now = new Date();
+172 |   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+173 | });
+174 | 
+175 | async function checks(browser, file) {
+176 |   const html = fs.readFileSync(file, 'utf8');
+177 |   const kind = kindOf(html);
+178 |   const context = await browser.newContext(kind === 'web'
+179 |     ? {viewport: {width: 1280, height: 860}, locale: 'zh-CN'}
+180 |     : {viewport: {width: 412, height: 860}, hasTouch: true, isMobile: true, locale: 'zh-CN',
+181 |        ...(kind === 'ios' ? {userAgent: IPHONE_UA} : {})});
+182 |   const requests = [];
+183 |   await context.route('**/*', route => {
+184 |     const url = route.request().url();
+185 |     if (url === ORIGIN) return route.fulfill({contentType: 'text/html; charset=utf-8', body: html});
+186 |     // The Windows page loads its recorded sounds from the file beside it (sounds/recorded-samples.js).
+187 |     const local = url.startsWith(ORIGIN) && path.join(path.dirname(file), decodeURIComponent(new URL(url).pathname));
+188 |     if (local && local.startsWith(path.dirname(file) + path.sep) && fs.existsSync(local)) return route.fulfill({path: local});
+189 |     requests.push(url);
+190 |     return route.abort();
+191 |   });
+192 |   const saves = [], errors = [];
+193 |   let page = await openPage(context, kind, saves, errors);
+194 | 
+195 |   // Help text.
+196 |   const body = await page.evaluate(() => document.body.innerHTML);
+197 |   assert(body.includes('<dt>音色库（导出／导入）</dt>') && body.includes('<dt>Sound library (export and import)</dt>'), 'guide entry');
+198 |   assert(body.includes('编号预设用同一菜单的「导出音色库…」带走'), 'backup entry mentions the library');
+199 |   if (kind !== 'web') {
+200 |     assert(body.includes('音色库文件（.sounds.json）会导入音色库'), 'received-file entry');
+201 |     assert(body.includes('a sound library file (.sounds.json) is imported into the sound library'), 'received-file entry, English');
+202 |   }
+203 |   assert.match(await page.evaluate(() => t('help.aboutUpdate')), /^本版：新增「音色库」导出与导入/);
+204 | 
+205 |   // 1. Nothing to export yet (Home ⋯ menu); both menu items are there and enabled.
+206 |   assert.deepEqual(await library(page), []);
+207 |   const importItem = await homeMenu(page, 'sound.importMenu', false);
+208 |   assert.equal(await importItem.isDisabled(), false);
+209 |   await page.evaluate(() => closePopups());
+210 |   await homeMenu(page, 'sound.exportMenu');
+211 |   await page.waitForFunction(() => el.status.textContent === t('sound.nothing'));
+212 |   assert.equal(saves.length, 0);
+213 | 
+214 |   // 2. Export Library in the sample panel writes every recorded slot.
+215 |   await seed(page, [['djembe', 1, 'B', A], ['djembe', 1, 'T', B], ['djembe', 1, 'S', C], ['djembe', 3, 'B', D], ['bell', 2, 'X', E]]);
+216 |   await openPanel(page);
+217 |   assert.equal(await page.isVisible('#soundExport'), true);
+218 |   assert.equal(await page.isDisabled('#soundExport'), false);
+219 |   assert.equal(await page.isDisabled('#soundImport'), false);
+220 |   assert.equal(await page.textContent('#soundExport'), '导出音色库');
+221 |   assert.equal(await page.textContent('#soundImport'), '导入音色库');
+222 |   assert((await page.textContent('.sound-library .sample-standard')).startsWith('音色库把本机全部编号预设录音导出为一个文件'));
+223 |   await page.click('#soundExport');
+224 |   const exported = await waitForSave(saves, 0);
+225 |   const date = await localDate(page);
+226 |   assert.equal(exported.name, `RhythmDesk-音色库-${date}.sounds.json`);
+227 |   const data = JSON.parse(exported.text);
+228 |   assert.equal(data.format, 'rhythm-desk-sounds');
+229 |   assert.equal(data.version, 1);
+230 |   assert(!Number.isNaN(Date.parse(data.exported)) && data.exported.endsWith('Z'), 'export time');
+231 |   assert.deepEqual(data.presets, EXPECTED, 'every recorded slot, in instrument and slot order, exactly');
+232 |   assert.deepEqual(Object.keys(data), ['format', 'version', 'exported', 'presets']);
+233 |   await page.waitForFunction(name => el.sampleMessage.textContent === t('sound.exported', {name, slots: 3}), exported.name);
+234 |   await closePanel(page);
+235 |   const libraryText = exported.text;
+236 | 
+237 |   // 3. The app is removed: the preset database is gone. Import Library restores every slot.
+238 |   await page.evaluate(() => new Promise((resolve, reject) => {
+239 |     const request = indexedDB.deleteDatabase('rhythm-desk.presets');
+240 |     request.onsuccess = resolve; request.onerror = () => reject(request.error); request.onblocked = () => reject(new Error('blocked'));
+241 |   }));
+242 |   await page.reload();
+243 |   await page.waitForSelector('#rhythmGrid');
+244 |   await page.waitForFunction(() => presetStorageAvailable === true);
+245 |   assert.deepEqual(await library(page), [], 'presets gone');
+246 |   await openPanel(page);
+247 |   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#soundImport')]);
+248 |   await chooser.setFiles({name: exported.name, mimeType: 'application/json', buffer: Buffer.from(libraryText, 'utf8')});
+249 |   await page.waitForFunction(() => el.sampleMessage.textContent === t('sound.imported', {n: 3}));
+250 |   assert.deepEqual(await library(page), EXPECTED, 'restored exactly');
+251 |   assert.equal(await page.evaluate(() => el.sampleApply.disabled), false, 'slot 1 can be applied again');
+252 |   await closePanel(page);
+253 |   await page.reload();
+254 |   await page.waitForSelector('#rhythmGrid');
+255 |   await page.waitForFunction(() => presetStorageAvailable === true);
+256 |   assert.deepEqual(await library(page), EXPECTED, 'restored presets are stored');
+257 | 
+258 |   // 4. The same file again: nothing to import.
+259 |   await page.evaluate(() => { el.status.textContent = ''; });
+260 |   await importFile(page, '#soundFile', libraryText);
+261 |   await page.waitForFunction(() => el.status.textContent === t('sound.upToDate', {slots: 3}));
+262 |   assert.deepEqual(await library(page), EXPECTED);
+263 | 
+264 |   // 5. Conflicts: djembe 1 now holds a different bass, bell 2 is empty, djembe 3 is identical.
+265 |   await seed(page, [['djembe', 1, 'B', F], ['bell', 2, 'X', null]]);
+266 |   await importFile(page, '#soundFile', libraryText);
+267 |   await page.waitForFunction(() => el.soundImportPanel.open);
+268 |   assert.equal(await page.textContent('#soundImportMessage'), await tr(page, 'sound.conflict', {slots: 3, conflicts: 1}));
+269 |   assert.equal(await page.textContent('#soundImportReplace'), '覆盖');
+270 |   assert.equal(await page.textContent('#soundImportKeep'), '保留已有');
+271 |   await page.click('#soundImportKeep');
+272 |   await page.waitForFunction(() => el.status.textContent === t('sound.importedKept', {n: 1, kept: 1}));
+273 |   assert.deepEqual(await library(page), [{instrument: 'djembe', slot: 1, strokes: {B: F, T: B, S: C}}, EXPECTED[1], EXPECTED[2]],
+274 |     'Keep existing: only the empty slot is imported');
+275 | 
+276 |   // Overwrite replaces the whole slot: the extra H stroke returns to built-in.
+277 |   await seed(page, [['djembe', 1, 'H', G]]);
+278 |   await importFile(page, '#soundFile', libraryText);
+279 |   await page.waitForFunction(() => el.soundImportPanel.open);
+280 |   await page.click('#soundImportReplace');
+281 |   await page.waitForFunction(() => el.status.textContent === t('sound.imported', {n: 1}));
+282 |   assert.deepEqual(await library(page), EXPECTED, 'Overwrite: the slot is the file’s');
+283 | 
+284 |   // Cancel writes nothing.
+285 |   await seed(page, [['djembe', 3, 'B', F]]);
+286 |   const before = await library(page);
+287 |   await page.evaluate(() => { el.status.textContent = ''; });
+288 |   await importFile(page, '#soundFile', libraryText);
+289 |   await page.waitForFunction(() => el.soundImportPanel.open);
+290 |   await page.click('[data-close="soundImportPanel"]');
+291 |   await page.waitForFunction(() => !el.soundImportPanel.open);
+292 |   await page.waitForTimeout(100);
+293 |   assert.deepEqual(await library(page), before, 'Cancel: nothing changes');
+294 |   assert.equal(await status(page), '');
+295 |   await seed(page, [['djembe', 3, 'B', D]]);
+296 |   assert.deepEqual(await library(page), EXPECTED);
+297 | 
+298 |   // 6. Files that are not sound libraries change nothing.
+299 |   const score = await page.evaluate(() => JSON.stringify(demoProject()));
+300 |   const entry = (instrument, slot, strokes) => ({instrument, slot, strokes});
+301 |   const libraryFile = presets => JSON.stringify({format: 'rhythm-desk-sounds', version: 1, exported: new Date().toISOString(), presets});
+302 |   const bad = [
+303 |     ['not json {', 'sound.invalid'],
+304 |     [score, 'sound.invalid'],
+305 |     ['[]', 'sound.invalid'],
+306 |     [JSON.stringify({format: 'rhythm-desk-sounds', version: 2, presets: []}), 'sound.newer'],
+307 |     [JSON.stringify({format: 'rhythm-desk-sounds', version: 0, presets: []}), 'sound.invalid'],
+308 |     [JSON.stringify({format: 'rhythm-desk-sounds', version: 1}), 'sound.invalid'],
+309 |     [libraryFile([]), 'sound.emptyFile'],
+310 |     [libraryFile([entry('djembe', 11, {B: A})]), 'sound.invalid'],
+311 |     [libraryFile([entry('djembe', 0, {B: A})]), 'sound.invalid'],
+312 |     [libraryFile([entry('djembe', 1.5, {B: A})]), 'sound.invalid'],
+313 |     [libraryFile([entry('piano', 1, {B: A})]), 'sound.invalid'],
+314 |     [libraryFile([entry('__proto__', 1, {B: A})]), 'sound.invalid'],
+315 |     [libraryFile([entry('toString', 1, {B: A})]), 'sound.invalid'],
+316 |     [libraryFile([entry('djembe', 2, {B: A}), entry('djembe', 2, {T: B})]), 'sound.invalid'],
+317 |     [libraryFile([entry('djembe', 2, {})]), 'sound.invalid'],
+318 |     [libraryFile([entry('djembe', 2, {Q: A})]), 'sound.invalid'],
+319 |     [libraryFile([entry('bell', 2, {X: {...E, rate: 22050}})]), 'sound.invalid'],
+320 |     [libraryFile([entry('bell', 2, {X: {...E, pcm: 'AAA'}})]), 'sound.invalid'],
+321 |     [libraryFile([entry('bell', 2, {X: {...E, pcm: 'AAAA'}})]), 'sound.invalid'],
+322 |     [libraryFile([entry('djembe', 2, {B: A}), null]), 'sound.invalid'],
+323 |   ];
+324 |   await seed(page, [['bell', 2, 'X', null]]);
+325 |   const kept = await library(page);
+326 |   for (const [text, key] of bad) {
+327 |     await page.evaluate(() => { el.status.textContent = ''; });
+328 |     await importFile(page, '#soundFile', text);
+329 |     await page.waitForFunction(key => el.status.textContent === t(key), key);
+330 |     assert.equal(await page.evaluate(() => el.soundImportPanel.open), false);
+331 |   }
+332 |   assert.deepEqual(await library(page), kept, 'refused files change nothing');
+333 |   await openPanel(page);
+334 |   await importFile(page, '#soundFile', score);
+335 |   await page.waitForFunction(() => el.sampleMessage.textContent === t('sound.invalid'));
+336 |   await closePanel(page);
+337 | 
+338 |   // 7. A library file given to Import Rhythm… imports the library and adds no score.
+339 |   const scores = await page.evaluate(() => documents.size);
+340 |   const title = await page.evaluate(() => doc?.title);
+341 |   await page.evaluate(() => { el.status.textContent = ''; });
+342 |   await importFile(page, '#file', libraryText);
+343 |   await page.waitForFunction(() => el.status.textContent === t('sound.imported', {n: 1}));
+344 |   assert.deepEqual(await library(page), EXPECTED);
+345 |   assert.equal(await page.evaluate(() => documents.size), scores, 'no score added');
+346 |   assert.equal(await page.evaluate(() => doc?.title), title);
+347 | 
+348 |   // 8. The platform's own way of opening received files.
+349 |   if (kind === 'ios') {
+350 |     await seed(page, [['bell', 2, 'X', null]]);
+351 |     await page.evaluate(() => { el.status.textContent = ''; });
+352 |     assert.equal(await page.evaluate(text => rhythmDeskOpenFiles([{name: 'Library.sounds.json', text}]), libraryText), 1);
+353 |     await page.waitForFunction(() => el.status.textContent === t('sound.imported', {n: 1}));
+354 |     assert.deepEqual(await library(page), EXPECTED);
+355 |     assert.equal(await page.evaluate(() => documents.size), scores);
+356 |   }
+357 |   if (kind === 'android') {
+358 |     await seed(page, [['bell', 2, 'X', null]]);
+359 |     await page.evaluate(async data => {
+360 |       el.status.textContent = '';
+361 |       await new Promise(resolve => {
+362 |         const request = indexedDB.open('rhythmdesk-inbox', 1);
+363 |         request.onupgradeneeded = () => request.result.createObjectStore('files', {autoIncrement: true});
+364 |         request.onsuccess = () => {
+365 |           const db = request.result, tx = db.transaction('files', 'readwrite');
+366 |           tx.objectStore('files').add({name: 'Library.sounds.json', type: 'application/json', data, time: Date.now()});
+367 |           tx.oncomplete = () => { db.close(); resolve(); };
+368 |         };
+369 |       });
+370 |       await rhythmDeskReceiveFiles();
+371 |     }, Buffer.from(libraryText, 'utf8').toString('base64'));
+372 |     await page.waitForFunction(() => el.status.textContent === t('sound.imported', {n: 1}));
+373 |     assert.deepEqual(await library(page), EXPECTED);
+374 |     assert.equal(await page.evaluate(() => documents.size), scores);
+375 |   }
+376 | 
+377 |   // 9. English.
+378 |   await page.evaluate(() => switchLanguage());
+379 |   await openPanel(page);
+380 |   assert.equal(await page.textContent('#soundExport'), 'Export Library');
+381 |   assert.equal(await page.textContent('#soundImport'), 'Import Library');
+382 |   if (kind === 'web') await page.evaluate(() => window.clearFolder());
+383 |   const count = saves.length;
+384 |   await page.click('#soundExport');
+385 |   const english = await waitForSave(saves, count);
+386 |   assert.equal(english.name, `RhythmDesk-sound-library-${date}.sounds.json`);
+387 |   assert.deepEqual(JSON.parse(english.text).presets, EXPECTED);
+388 |   await page.waitForFunction(name => el.sampleMessage.textContent === `Sound library exported: ${name} (presets: 3)`, english.name);
+389 |   await closePanel(page);
+390 |   await homeMenu(page, 'sound.exportMenu', false);
+391 |   assert.equal(await page.locator('#menu button', {hasText: 'Import Sound Library…'}).count(), 1);
+392 |   await page.evaluate(() => { closePopups(); switchLanguage(); });
+393 | 
+394 |   // 10. Without preset storage the library cannot be used.
+395 |   await page.evaluate(() => { presetStorageAvailable = false; });
+396 |   assert.equal(await (await homeMenu(page, 'sound.exportMenu', false)).isDisabled(), true);
+397 |   assert.equal(await page.locator('#menu button', {hasText: '导入音色库…'}).isDisabled(), true);
+398 |   await page.evaluate(() => closePopups());
+399 |   await openPanel(page);
+400 |   assert.equal(await page.isDisabled('#soundExport'), true);
+401 |   assert.equal(await page.isDisabled('#soundImport'), true);
+402 |   await closePanel(page);
+403 |   await page.evaluate(() => { presetStorageAvailable = true; });
+404 | 
+405 |   assert.deepEqual(requests, [], 'no network requests');
+406 |   assert.deepEqual(errors, [], 'no page errors');
+407 |   await context.close();
+408 |   console.log(`PASS 1.76 sound library (${kind}): ${path.basename(file)}`);
+409 | }
+410 | 
+411 | (async () => {
+412 |   const files = process.argv.slice(2);
+413 |   assert(files.length, 'usage: node editor176.e2e.cjs PAGE.html [PAGE.html …]');
+414 |   const browser = await chromium.launch();
+415 |   try {
+416 |     for (const file of files) await checks(browser, path.resolve(file));
+417 |   } finally {
+418 |     await browser.close();
+419 |   }
+420 | })().catch(error => { console.error(error); process.exitCode = 1; });
 ------------------------------------------------------------------------------

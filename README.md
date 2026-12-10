@@ -2,17 +2,27 @@
 
 - `RhythmDesk-Win11/` — Windows 11 edition: `RhythmDesk.exe` opens `RhythmDesk.html` in Edge. Readable sources in `RhythmDesk-Win11/source/ui`; `source/build_ui.py` rebuilds the page and `source/build_web.py` the iPhone web, offline and home-screen packages.
 - `android/` — Android edition: the signed APK and `index.html`, the editor page packed as `assets/index.html` in the APK. `android/source/` holds its Android-only page parts (app module, six help entries, storage and inbox bridge); `tools/build_android_page.py` assembles the page from them and the shared sources. `android/shell/src/` holds the Java source of the shell classes added since 1.73 (`classes2.dex`: the receiving activity, and since 1.74 the share bridge), `android/shell/test/` a desktop-JVM check of the share file provider; the original shell `classes.dex` is unchanged.
-- `ios/` — iOS edition (since 1.75, test build): `RhythmDesk-iOS-1.75.ipa` (unsigned, for sideloading) and `index.html`, the editor page bundled in the app. `ios/source/` holds its iOS-only page parts (six help entries and the share/open bridge); `tools/build_ios_page.py` assembles the page from them and the shared sources. `ios/app/` is the Swift app (a WKWebView around the page) with its XcodeGen spec; `.github/workflows/ios.yml` builds the .ipa on a GitHub macOS runner.
-- `releases/` — the current Windows 11 and iPhone packages (`RhythmDesk-Win11-1.75.zip`; `RhythmDesk-iPhone-Web-1.75.zip`, `RhythmDesk-iPhone-Offline-PWA-1.75.zip` and `RhythmDesk-iPhone-Offline-1.75.html`) with `SHA256SUMS.txt` (which also lists the APK and the .ipa); the APK is in `android/`, the .ipa in `ios/`.
-- `tools/` — the per-release patch lists (`patch160.py` … `patch168.py`, `patch171.py` … `patch175.py`), Android and iOS page builds (`build_android_page.py`, `build_ios_page.py`), shell class build (`build_inbox.py`), binary manifest writer (`android_manifest.py`), APK repack, signing, verification and handoff-document scripts.
-- `docs/RhythmDesk-交接文档-1.59至1.75.txt` — developer handoff (Chinese): every request so far, what changed for each, and before/after code for every changed passage.
-- `docs/RhythmDesk-handoff-1.75.md` — continuation record in the format of the 1.70 record (what changed, deliverables, retests), with the 1.74, 1.73, 1.72, 1.71 and 1.70 records appended.
+- `ios/` — iOS edition (since 1.75, test build): `RhythmDesk-iOS-1.76.ipa` (unsigned, for sideloading) and `index.html`, the editor page bundled in the app. `ios/source/` holds its iOS-only page parts (six help entries and the share/open bridge); `tools/build_ios_page.py` assembles the page from them and the shared sources. `ios/app/` is the Swift app (a WKWebView around the page) with its XcodeGen spec; `.github/workflows/ios.yml` builds the .ipa on a GitHub macOS runner.
+- `releases/` — the current Windows 11 and iPhone packages (`RhythmDesk-Win11-1.76.zip`; `RhythmDesk-iPhone-Web-1.76.zip`, `RhythmDesk-iPhone-Offline-PWA-1.76.zip` and `RhythmDesk-iPhone-Offline-1.76.html`) with `SHA256SUMS.txt` (which also lists the APK and the .ipa); the APK is in `android/`, the .ipa in `ios/`.
+- `tools/` — the per-release patch lists (`patch160.py` … `patch168.py`, `patch171.py` … `patch176.py`), Android and iOS page builds (`build_android_page.py`, `build_ios_page.py`), shell class build (`build_inbox.py`), binary manifest writer (`android_manifest.py`), APK repack, signing, verification and handoff-document scripts.
+- `docs/RhythmDesk-交接文档-1.59至1.76.txt` — developer handoff (Chinese): every request so far, what changed for each, and before/after code for every changed passage.
+- `docs/RhythmDesk-handoff-1.76.md` — continuation record in the format of the 1.70 record (what changed, deliverables, retests), with the 1.75, 1.74, 1.73, 1.72, 1.71 and 1.70 records appended.
 
 The Android signing key is kept outside this repository (`*.pem` is ignored).
 
+## 1.76
+
+**Sound library: export and import the numbered presets.** Numbered presets (the WAV recordings uploaded in *Upload or manage presets…*, slots 1–10 per instrument) are stored only in the browser storage of one device, so removing the app, clearing browsing data or changing devices lost them, and they had to be recorded again. They can now be saved as one file and loaded back:
+
+- *导出音色库 / Export Library* at the bottom of the *Upload or manage presets…* panel, or *导出音色库… / Export Sound Library…* in the Home ⋯ menu, writes every recorded slot to `RhythmDesk-音色库-YYYY-MM-DD.sounds.json` (English: `RhythmDesk-sound-library-YYYY-MM-DD.sounds.json`). It is saved the same way as Download: Windows asks for a folder, iPhone and iOS open the share sheet (Save to Files), Android opens the system save sheet.
+- *导入音色库 / Import Library* (same panel) or *导入音色库… / Import Sound Library…* (Home ⋯) restores the slots. A slot that already holds different recordings asks first: *Overwrite* replaces the whole slot, *Keep existing* imports only into empty slots; identical slots are skipped. A library file opened with *Import Rhythm…*, or in the Android and iOS apps with *Open with* / *Open in*, is imported the same way and never becomes a score.
+- File format: JSON `{"format": "rhythm-desk-sounds", "version": 1, "exported": ISO time, "presets": [{"instrument", "slot", "strokes": {stroke: {"name", "rate", "pcm"}}}]}`, the same sample fields as the track samples in a score file. `readSoundLibrary()` (`model.js`) checks it with the score file's sample check (`readSamples`) and refuses files from a newer format version; `writePresetSlots()` (`presets.js`) writes all slots in one IndexedDB transaction. Even a full library (17 strokes × 10 slots, all 1.5 s at 48 kHz) stays under the 32 MiB size limit for files the Android and iOS apps receive through *Open with*.
+- Track-only samples (本轨专用) stay in their score and are not part of the library. Windows 11, Android, iPhone web and iOS all get the same change (shared sources); the Android shell and the iOS app only change their version.
+- Checked in Chromium on the Windows 11, Android, iOS and iPhone offline pages (`editor176.e2e.cjs`): exported content, restore after the preset database is deleted, conflicts, refused files, the platforms' save and open routes (mocked native side). Not yet tried on a device.
+
 ## 1.75
 
-**iOS app (test build).** RhythmDesk now also comes as an iPhone and iPad app: `ios/RhythmDesk-iOS-1.75.ipa`, unsigned, to be sideloaded with your own Apple ID (Sideloadly, AltStore and the like; with a free Apple ID the app must be re-signed every 7 days). It needs iOS 15.4 or later. The editor is the same page as the iPhone web edition, so every editing and playback feature is the same; what the app adds is the native file handling that Safari lacks or does poorly:
+**iOS app (test build).** RhythmDesk now also comes as an iPhone and iPad app: `ios/RhythmDesk-iOS-1.75.ipa` (now `RhythmDesk-iOS-1.76.ipa`), unsigned, to be sideloaded with your own Apple ID (Sideloadly, AltStore and the like; with a free Apple ID the app must be re-signed every 7 days). It needs iOS 15.4 or later. The editor is the same page as the iPhone web edition, so every editing and playback feature is the same; what the app adds is the native file handling that Safari lacks or does poorly:
 
 - *Download*, the image, PDF, ZIP and audio exports, *Export Follow Diagnostics* and *Share Rhythm…* open the iOS share sheet (Save to Files, AirDrop, WeChat, QQ, Mail…); *Save* writes to the app's local library. The page sees the share sheet as `navigator.share`, so it runs the iPhone web code unchanged; `<a download>` blob links (audio export) go to the same sheet.
 - A `.rhythm.json` (or other `.json`) file opened from another app with *Open in* / *Share* → RhythmDesk joins the local library and opens, as on Android (1.73).
@@ -113,15 +123,15 @@ python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist we
 
 # Android receiver (classes2.dex) and manifest; android.jar is Android SDK platform 34, r8.jar is com.android.tools:r8:8.13.25
 python3 tools/build_inbox.py android/shell/src android.jar r8.jar classes2.dex
-python3 tools/android_manifest.py 1.75 AndroidManifest.xml     # first re-encodes the 1.72, 1.73 and 1.74 manifests as a check
+python3 tools/android_manifest.py 1.76 AndroidManifest.xml old/AndroidManifest.xml 1.75   # re-encodes the 1.75 APK's manifest byte for byte first, as a check
 
-# Android: replace the page and manifest in the previous APK (1.75 keeps the 1.74 classes2.dex), then sign with the release key (APK Signature Scheme v2)
-python3 tools/repack_apk.py RhythmDesk-Android-1.74.apk android/index.html unsigned.apk 1.75 \
+# Android: replace the page and manifest in the previous APK (1.75 and 1.76 keep the 1.74 classes2.dex), then sign with the release key (APK Signature Scheme v2)
+python3 tools/repack_apk.py RhythmDesk-Android-1.75.apk android/index.html unsigned.apk 1.76 \
      --manifest AndroidManifest.xml
 java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
      --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java \
-     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.75.apk
-python3 tools/verify_v2.py RhythmDesk-Android-1.75.apk
+     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.76.apk
+python3 tools/verify_v2.py RhythmDesk-Android-1.76.apk
 
 # iOS page from the shared sources and ios/source
 python3 tools/build_ios_page.py RhythmDesk-Win11 ios/source ios/index.html
@@ -130,19 +140,19 @@ python3 tools/build_ios_page.py RhythmDesk-Win11 ios/source ios/index.html
 xcodegen generate --spec ios/app/project.yml
 xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configuration Release -sdk iphoneos \
      SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build
-mkdir -p out/Payload && cp -R build/Release-iphoneos/RhythmDesk.app out/Payload/ && (cd out && zip -qry RhythmDesk-iOS-1.75.ipa Payload)
+mkdir -p out/Payload && cp -R build/Release-iphoneos/RhythmDesk.app out/Payload/ && (cd out && zip -qry RhythmDesk-iOS-1.76.ipa Payload)
 ```
 
-`tools/patch160.py` (1.59 → 1.60), `patch161.py` (→ 1.61), `patch162.py` (→ 1.62), `patch163.py` (→ 1.63), `patch164.py` (→ 1.64), `patch165.py` (→ 1.65), `patch166.py` (→ 1.66), `patch167.py` (→ 1.67), `patch168.py` (→ 1.68), `patch171.py` (1.70 → 1.71), `patch172.py` (→ 1.72), `patch173.py` (→ 1.73), `patch174.py` (→ 1.74) and `patch175.py` (→ 1.75) are the exact edit sets applied to the Win11 sources and the Android page; every edit had to match in both, so both editions received identical changes (1.73 and 1.74 also have Android-only edits, applied to the page and to `android/source`). The iOS page is not patched: it is rebuilt from the patched shared sources with `build_ios_page.py`. For 1.71 to 1.75 the patched APK page is also byte-identical to the page `build_android_page.py` assembles from that release's sources (and that script rebuilds the 1.70 APK page byte for byte from the 1.70 sources). `tools/make_handoff.py` builds the handoff document from them. `apksig-2.3.0.jar` is `com.android.tools.build:apksig:2.3.0` from Maven Central.
+`tools/patch160.py` (1.59 → 1.60), `patch161.py` (→ 1.61), `patch162.py` (→ 1.62), `patch163.py` (→ 1.63), `patch164.py` (→ 1.64), `patch165.py` (→ 1.65), `patch166.py` (→ 1.66), `patch167.py` (→ 1.67), `patch168.py` (→ 1.68), `patch171.py` (1.70 → 1.71), `patch172.py` (→ 1.72), `patch173.py` (→ 1.73), `patch174.py` (→ 1.74), `patch175.py` (→ 1.75) and `patch176.py` (→ 1.76) are the exact edit sets applied to the Win11 sources and the Android page; every edit had to match in both, so both editions received identical changes (1.73 and 1.74 also have Android-only edits, applied to the page and to `android/source`). The iOS page is not patched: it is rebuilt from the patched shared sources with `build_ios_page.py`. For 1.71 to 1.76 the patched APK page is also byte-identical to the page `build_android_page.py` assembles from that release's sources (and that script rebuilds the 1.70 APK page byte for byte from the 1.70 sources). `tools/make_handoff.py` builds the handoff document from them. `apksig-2.3.0.jar` is `com.android.tools.build:apksig:2.3.0` from Maven Central.
 
 ## Tests
 
 ```sh
 cd RhythmDesk-Win11/source/tests
-node interaction175.cjs
-node playback175.cjs ../../../android/index.html ../../RhythmDesk.html
-node tempo175.cjs ../../RhythmDesk.html ../../../android/index.html          # tempo ratios, locked ratios, 8/8 and 12/8 (file version 12)
-node offline175.cjs WEB_DIST/offline                                         # after build_web.py
+node interaction176.cjs
+node playback176.cjs ../../../android/index.html ../../RhythmDesk.html
+node tempo176.cjs ../../RhythmDesk.html ../../../android/index.html          # tempo ratios, locked ratios, 8/8 and 12/8 (file version 12)
+node offline176.cjs WEB_DIST/offline                                         # after build_web.py
 node editor160.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.60 features; needs Playwright + Chromium
 node editor161.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.61/1.62 features
 node editor163.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.63 features
@@ -157,6 +167,8 @@ node editor173.e2e.cjs --inbox ../../../android/shell/src/org/rhythmdesk/app/Inb
 node editor174.e2e.cjs ../../RhythmDesk.html ../../../android/index.html   # 1.74: Share Rhythm… through the Android share bridge, save fallback
 node editor175.e2e.cjs ../../../ios/index.html ../../RhythmDesk.html ../../../android/index.html
                                                                            # 1.75: iOS share/download/open bridge (mock native side); the other pages must not contain it
+node editor176.e2e.cjs ../../RhythmDesk.html ../../../android/index.html ../../../ios/index.html
+                                                                           # 1.76: sound library export/import on each platform's save and open route
 ```
 
 Every editor test from `editor160` to `editor174` also takes `../../../ios/index.html` as a further page and passes on it.
