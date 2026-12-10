@@ -254,6 +254,38 @@ function readSamples(input, type) {
   return samples;
 }
 
+// 1.76: the sound library file (Export / Import Sound Library) holds every numbered preset recording of a
+// device, so the presets survive removing RhythmDesk and move to another device without recording again:
+// {format: 'rhythm-desk-sounds', version: 1, exported, presets: [{instrument, slot, strokes: {stroke: sample}}]}.
+const SOUND_FORMAT = 'rhythm-desk-sounds';
+const SOUND_VERSION = 1;
+
+function readSoundLibrary(input) {
+  if (!isRecord(input) || input.format !== SOUND_FORMAT || !Number.isInteger(input.version) || input.version < 1) {
+    throw new Error(t('sound.invalid'));
+  }
+  if (input.version > SOUND_VERSION) throw new Error(t('sound.newer'));
+  if (!Array.isArray(input.presets) || input.presets.length > Object.keys(TYPES).length * PRESET_COUNT) {
+    throw new Error(t('sound.invalid'));
+  }
+  const seen = new Set();
+  const presets = input.presets.map(entry => {
+    const key = isRecord(entry) ? entry.instrument + ':' + entry.slot : '';
+    if (!key || typeof entry.instrument !== 'string' || !Object.hasOwn(TYPES, entry.instrument) ||
+        !Number.isInteger(entry.slot) || !inRange(entry.slot, 1, PRESET_COUNT) || seen.has(key)) {
+      throw new Error(t('sound.invalid'));
+    }
+    seen.add(key);
+    let samples;
+    try { samples = readSamples(entry.strokes, entry.instrument); }
+    catch { throw new Error(t('sound.invalid')); }
+    if (!Object.keys(samples).length) throw new Error(t('sound.invalid'));
+    return {type: entry.instrument, slot: entry.slot, samples};
+  });
+  if (!presets.length) throw new Error(t('sound.emptyFile'));
+  return presets;
+}
+
 function makeTrack(doc, type, name = TYPES[type].name, detail = '', singleMeasure = false) {
   let number = 1;
   while (doc.tracks.some(track => track.id === `t${number}`)) number++;

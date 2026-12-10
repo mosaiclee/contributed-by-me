@@ -1173,8 +1173,8 @@ function renderAndroidSegment(force = false) {
 async function exportFollowDiagnostics() {
   if (ANDROID_HOST && engine.running && !engine.paused) await togglePlayback();
   logAndroidFollow('export');
-  const data={version:'1.75',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
-  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.75.json');
+  const data={version:'1.76',userAgent:navigator.userAgent,viewport:{width:el.paper.clientWidth,height:el.paper.clientHeight},events:androidFollowLog.slice()};
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'RhythmDesk-follow-diagnostics-1.76.json');
   notify(t('msg.followDiagnosticsExport'));
 }
 
@@ -2494,6 +2494,7 @@ function paintSamplePanel() {
   el.samplePreview.disabled = sampleBusy;
   el.sampleApply.disabled = sampleBusy || type !== sampleTrack.type ||
     (slot !== 'track' && !hasPreset(type, slot));
+  paintSoundLibrary();
 }
 
 function openSamplePanel(track) {
@@ -3383,6 +3384,8 @@ el.guideLanguage.addEventListener('click', () =>
 
 el.browserMore.addEventListener('click', () => popup(el.browserMore, [
   [t('browse.import'), () => el.file.click()],
+  [t('sound.importMenu'), () => el.soundFile.click(), !presetStorageAvailable],
+  [t('sound.exportMenu'), exportSoundLibrary, !presetStorageAvailable],
   [t('browse.demo'), () => openNewScore(demoProject(), t('browse.demoLoaded'))],
   [(!sortByName ? '✓ ' : '') + t('browse.sortRecent'), () => { sortByName = false; renderBrowser(); }],
   [(sortByName ? '✓ ' : '') + t('browse.sortName'), () => { sortByName = true; renderBrowser(); }],
@@ -3441,6 +3444,11 @@ function openScoreText(text) {
   let data;
   try { data = JSON.parse(text); }
   catch { throw new Error(t('msg.fileNotJson')); }
+  // 1.76: a sound library file restores the numbered presets instead of opening a score.
+  if (isRecord(data) && data.format === SOUND_FORMAT) {
+    importSoundLibrary(data).catch(error => soundLibraryMessage(error?.message || t('sound.importFailed')));
+    return;
+  }
   const project = readProject(data);
   openNewScore(project, t('msg.opened', {title: project.title}));
 }
@@ -3741,6 +3749,113 @@ el.sampleApply.addEventListener('click', () => {
   const {slot} = sampleDestination();
   applyTrackPreset(sampleTrack, slot === 'track' ? 0 : slot);
   el.samplePanel.close();
+});
+
+// 1.76: the sound library. Export saves every numbered preset recording in one file, the same way as Download
+// (Windows: a folder you pick; iPhone and iOS: the share sheet; Android: the system save sheet). Import (the
+// sample panel, the Home ⋯ menu, or a library file opened like a score) writes the file's slots; a slot that
+// already holds different recordings is replaced or kept as you choose, and identical slots are skipped.
+let soundLibraryBusy = false;
+
+function paintSoundLibrary() {
+  el.soundExport.disabled = el.soundImport.disabled = soundLibraryBusy || sampleBusy || !presetStorageAvailable;
+}
+
+function soundLibraryMessage(text) {
+  if (el.samplePanel.open) el.sampleMessage.textContent = text;
+  else notify(text);
+}
+
+function samePresetSlot({type, slot, samples}) {
+  return TYPES[type].strokes.every(stroke => {
+    const here = presetSample(type, slot, stroke);
+    const there = samples[stroke];
+    if (!here || !there) return !here && !there;
+    return here.pcm === there.pcm && here.rate === there.rate && here.name === there.name;
+  });
+}
+
+async function exportSoundLibrary() {
+  if (soundLibraryBusy) return;
+  if (!presetStorageAvailable) { soundLibraryMessage(t('sample.storage')); return; }
+  const presets = recordedPresetSlots();
+  if (!presets.length) { soundLibraryMessage(t('sound.nothing')); return; }
+  const now = new Date();
+  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+  const data = {format: SOUND_FORMAT, version: SOUND_VERSION, exported: now.toISOString(),
+    presets: presets.map(({type, slot, samples}) => ({instrument: type, slot, strokes: samples}))};
+  const blob = new Blob([JSON.stringify(data, null, 1) + '\n'], {type: 'application/json'});
+  soundLibraryBusy = true;
+  paintSoundLibrary();
+  try {
+    const name = await saveScoreExport(blob, t('sound.fileName', {date}));
+    if (name) soundLibraryMessage(t('sound.exported', {name, slots: presets.length}));
+  } catch (error) {
+    if (error?.name !== 'AbortError') soundLibraryMessage(t('sound.exportFailed'));
+  } finally {
+    soundLibraryBusy = false;
+    paintSoundLibrary();
+  }
+}
+
+function soundImportChoice(slots, conflicts) {
+  el.soundImportMessage.textContent = t('sound.conflict', {slots, conflicts});
+  return new Promise(resolve => {
+    let choice = null;
+    el.soundImportReplace.onclick = () => { choice = 'replace'; el.soundImportPanel.close(); };
+    el.soundImportKeep.onclick = () => { choice = 'keep'; el.soundImportPanel.close(); };
+    el.soundImportPanel.addEventListener('close', () => resolve(choice), {once: true});
+    el.soundImportPanel.showModal();
+  });
+}
+
+async function importSoundLibrary(data) {
+  if (soundLibraryBusy) return;
+  if (!presetStorageAvailable) throw new Error(t('sample.storage'));
+  const presets = readSoundLibrary(data);
+  soundLibraryBusy = true;
+  paintSoundLibrary();
+  try {
+    const fresh = presets.filter(entry => !hasPreset(entry.type, entry.slot));
+    const different = presets.filter(entry => hasPreset(entry.type, entry.slot) && !samePresetSlot(entry));
+    let write = fresh;
+    if (different.length) {
+      const choice = await soundImportChoice(presets.length, different.length);
+      if (!choice) return;
+      if (choice === 'replace') write = fresh.concat(different);
+    }
+    const kept = different.length - (write.length - fresh.length);
+    if (!write.length && !kept) { soundLibraryMessage(t('sound.upToDate', {slots: presets.length})); return; }
+    if (write.length) {
+      try { await writePresetSlots(write); }
+      catch { throw new Error(t('sound.importFailed')); }
+      refreshPresetLabels();
+      if (sampleTrack && el.samplePanel.open) {
+        fillSampleOptions(el.sampleInstrument.value, el.sampleSlot.value, el.sampleStroke.value);
+        paintSamplePanel();
+      }
+    }
+    soundLibraryMessage(kept ? t('sound.importedKept', {n: write.length, kept}) : t('sound.imported', {n: write.length}));
+  } finally {
+    soundLibraryBusy = false;
+    paintSoundLibrary();
+  }
+}
+
+el.soundExport.addEventListener('click', exportSoundLibrary);
+el.soundImport.addEventListener('click', () => { if (!soundLibraryBusy) el.soundFile.click(); });
+el.soundFile.addEventListener('change', async () => {
+  const file = el.soundFile.files[0];
+  el.soundFile.value = '';
+  if (!file) return;
+  try {
+    let data;
+    try { data = JSON.parse(await file.text()); }
+    catch { throw new Error(t('sound.invalid')); }
+    await importSoundLibrary(data);
+  } catch (error) {
+    soundLibraryMessage(error?.message || t('sound.importFailed'));
+  }
 });
 el.confirmRemoveTrack.addEventListener('click', () => {
   const track = trackToRemove;

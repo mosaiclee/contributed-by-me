@@ -3,13 +3,13 @@
 </nav>
 <section id="guide-home-en">
   <h3>Home and rhythm files</h3>
-      <p><small>For version 1.75 · Updated 2026-12-09</small></p>
+      <p><small>For version 1.76 · Updated 2026-12-10</small></p>
   <p>Illustrations identify functional areas. Follow the steps below and the current on-screen labels.</p>
   <figure><img src="{{home}}" alt="Home screen showing New, More and Search"><figcaption>① New rhythm　② More menu　③ Search</figcaption></figure>
   <dl>
     <dt>＋ / New rhythm</dt><dd>Enter a name and choose Create. The name must contain 1–64 characters. Cancel returns to the rhythm library.</dd>
     <dt>Search and rhythm cards</dt><dd>Search filters by name. Tap a card to open it. Long-press (0.3 seconds) or right-click for Rename, Share, Duplicate and Delete. Rename keeps the score content; Duplicate creates an independent copy. Check the name before deleting.</dd>
-    <dt>Top-right ⋯ and language button</dt><dd>Import a .rhythm.json file, load the ensemble example, sort by last edit or name, or open the User Guide and About Rhythm Desk. Use the separate EN / 中文 button on Home to switch the interface language.</dd>
+    <dt>Top-right ⋯ and language button</dt><dd>Import a .rhythm.json file, import or export the sound library (numbered preset recordings; see Mixing and samples), load the ensemble example, sort by last edit or name, or open the User Guide and About Rhythm Desk. Use the separate EN / 中文 button on Home to switch the interface language.</dd>
     <dt>Offline use</dt><dd>On Windows 11, extract the full ZIP and open RhythmDesk.exe to edit and play offline. On iPhone, first open this version’s offline web app in Safari while online. After the offline check succeeds, reopen it from the same address or Home Screen. The standalone HTML includes the editor and sounds and requires a browser that runs JavaScript. Devices, browsers and Home Screen apps can keep separate libraries. Export .rhythm.json files to move your scores.</dd>
   </dl>
   {{footer}}
@@ -86,6 +86,7 @@
     <dt>Mixer</dt><dd>Volume adjusts level; pan places the sound left or right. The master slider affects all tracks. Track sliders adjust individual tracks. The headphone button solos a track; the mute button silences it. Reset restores default mixer settings. Done closes the mixer.</dd>
     <dt>Presets and sample panel</dt><dd>Tap the gray preset name to switch sounds. Open sample management from the track ⋯ menu, then choose the instrument, slot and stroke. Import WAV replaces the selected stroke; Preview plays it; Restore Built-in removes the replacement. Apply to Current Track selects the chosen slot; Done closes the panel.</dd>
     <dt>Sample limits</dt><dd>Use 16-bit PCM WAV at 44.1 or 48 kHz, mono or stereo. Stereo is converted to mono. Use one hit per file, 0.05–1.50 seconds long; 0.15–0.80 seconds is recommended. Each instrument has 10 numbered slots stored locally. Track-only samples travel with the score, up to 640 KiB of embedded samples per score.</dd>
+    <dt>Sound library (export and import)</dt><dd>Numbered presets are stored only in this device’s browser environment; they are not kept when the app is removed, browsing data is cleared or you change devices. Choose Export Library at the bottom of the Upload or manage presets… panel, or Export Sound Library… in the Home ⋯ menu, to save every numbered preset recording as one .sounds.json file; it is saved the same way as Download. To restore, choose Import Library, or Import Sound Library… in the Home ⋯ menu, and pick that file; opening it with Import Rhythm…, or with Open with / Open in in the Android or iOS app, imports the library too. Slots that already hold different recordings ask first: Overwrite replaces them with the file’s recordings, Keep existing imports only into empty slots; identical slots are skipped. Track-only samples are saved with the score and are not part of the library.</dd>
   </dl>
   {{footer}}
 </section>
@@ -96,7 +97,7 @@
     <dt>Save / Download backup / Share</dt><dd>Save writes to the local library. Download creates a re-importable .rhythm.json file. In Windows Edge or Chrome with a folder picker, choose a folder, then overwrite, keep both or cancel when a name already exists. Keep Both chooses the next unused number. On iPhone, use Save to Files in the Safari share sheet or the browser download option. The system handles destination conflicts and cancellation. Sharing tries to include numbered-preset recordings and asks before exceeding the sample budget.</dd>
     <dt>Export a score</dt><dd>Choose JPG or PDF, then Generate and save or share the result. Export preserves the current note spacing and includes meters, tempos and sticking. It crops to the longest track with left and right margins. Long scores are divided into continuous pages, left to right and then top to bottom; JPG filenames identify row and column. For tiled printing, use 100% actual size and disable Fit to Page. Use JPG for image viewing and PDF for printing. Keep a .rhythm.json copy for further editing.</dd>
     <dt>Export audio</dt><dd>Name the file and choose WAV, AIFF or M4A where supported. Enter minutes and seconds or use ＋ and −. Exports can run from 1 second to 30 minutes and use the current mixer settings. Submit to render or choose Cancel to leave the panel.</dd>
-    <dt>Backup and move to another device</dt><dd>Local scores, numbered presets and caches are specific to the device and browser environment. Export the score file first, then import it from the Home ⋯ menu on the destination device.</dd>
+    <dt>Backup and move to another device</dt><dd>Local scores, numbered presets and caches are specific to the device and browser environment. Export the score file first, then import it from the Home ⋯ menu on the destination device. Take numbered presets along with Export Sound Library… and Import Sound Library… in the same menu.</dd>
   </dl>
   {{footer}}
 </section>

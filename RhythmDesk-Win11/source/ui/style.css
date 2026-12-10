@@ -207,6 +207,7 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: var(--blue); curs
 .sample-actions button { color: var(--blue); background: #f2f5fa; border-radius: 6px; padding: 6px 12px; }
 .sample-message { min-height: 1.4em; color: #48556d; }
 .sample-standard { padding: 10px 12px; margin: 0; border-radius: 7px; background: var(--pale); font-size: 14px; line-height: 1.6; }
+.sound-library { display: grid; gap: 8px; margin-top: 12px; }
 .name-dialog { width: min(330px, calc(100% - 32px)); padding: 0; border: 0; border-radius: 16px; background: #f1f1f2; color: #101112; overflow: hidden; }
 .name-dialog::backdrop { background: #0003; }
 .name-dialog-body { padding: 22px 18px 14px; text-align: center; }
