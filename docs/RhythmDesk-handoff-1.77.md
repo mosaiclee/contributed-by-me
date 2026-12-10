@@ -1,12 +1,221 @@
-# Rhythm Desk 鼓谱工作台 1.76 开发接续记录
+# Rhythm Desk 鼓谱工作台 1.77 开发接续记录
+
+2026 年 12 月 10 日。1.77 在 1.76 上修改。
+
+内容：新增「同步换行」。相邻的两条轨道（例如 Dununba 与它的 Bell）可以锁定在一起换行：两轨的行上下交替排列，换行位置始终一致，每行标注轨道名；导出的 JPG／PDF 谱面同样成对排列，便于对照两件乐器的配合。Windows 11、Android、iPhone 网页版和 iOS 应用都有这个功能（共用代码）。
+
+1.76 的接续记录附在本文末尾，其后是 1.75、1.74、1.73、1.72、1.71 和 1.70 的记录。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.77.txt》：1.77 在第二十节。
+
+## 本轮提示词（原文）
+
+第 17 段（产出 1.77）：
+
+> 我现在还要再添加一个功能，这个功能是，呃，在换行的时候可以做一个设置，就是可以让两个不同的轨道锁定同时换行、同步换行的这么一个功能。这个功能描述是这样的啊，就是首先它，比如说墩墩墩墩这个乐器，它有一个铃 bell，这个 bell 和这个墩墩，他们在换行的时候可以选择锁定他们两个。两个乐器，两个轨道，让它两个轨道在换行的时候变成两行两行两行的换，啊，来保证他们的这个画面能在同一个同一个轨道的这个距距离最近，然后能分得清楚他们之间的合作的合拍的这个效果是什么样，可以看得很清楚。这个是在这个古谱导出的时候非常有用，所以呢，在这个编辑的时候呢，要有要能做这样的编辑，让它能在古谱这个导出的时候形成这样的展示的这个效果。
+
+拆成三项需求：
+
+1. 换行时可以设置把两条不同的轨道锁定、同步换行，例如 Dununba（「墩墩」）和它的铃 Bell。
+2. 锁定后两轨「两行两行」地换行：两轨的行交替排列，同一段的两行挨在一起，看得清两件乐器怎样配合、合拍。
+3. 这在导出鼓谱时最有用（提示词中的「古谱」是语音识别的「鼓谱」）：编辑时就能这样设置，导出的谱面呈现同样的效果。
+
+## 怎样使用
+
+- **锁定**：点轨道标题的「⋯」，选「与上方『轨道名』同步换行」或「与下方『轨道名』同步换行」。
+  - 只列出存在的相邻轨道。相邻轨道已和别的轨道锁定时，这一项不可用；一条轨道一次只和一条轨道锁定。
+  - 锁定时，所用菜单的那条轨道有换行，就把换行交给另一轨；没有换行，就采用另一轨的。
+  - 锁定后两轨的标题在上，下面的行交替排列：上轨第 1 行、下轨第 1 行、上轨第 2 行、下轨第 2 行……每一对行左边有一道竖线，每行左边写着轨道名（太长时以「…」结尾，鼠标悬停显示全名）。
+- **换行**：在任一轨的小节竖线上选「在此换行（与『轨道名』同步，只改显示）」或「取消换行（与『轨道名』同步）」，两轨一起改。
+  - 在其中一轨插入或删除小节，另一轨的换行也跟着移到同样的位置。
+  - 两轨长度不同时，较长一轨在较短一轨最后一个小节之后的换行只属于自己。
+- **清除与取消**：锁定的轨道「⋯」中有「清除两轨换行」和「取消与『轨道名』同步换行」。取消后两轨各自保留现在的换行。
+- **顺序**：锁定的两轨上移／下移时一起移动（与 Bell／Drum 配对的轨道同样成组）。「复制本轨道」的副本放在这两轨下方，副本不锁定。删除其中一轨，另一轨自动解除锁定。
+- **导出谱面**：「导出谱面」生成的 JPG／PDF 与屏幕相同，成对的行、竖线和轨道名都在。
+- **只改显示**：播放、循环和音频导出不受影响。锁定、取消和换行都可以撤销、重做。
+- **文件**：锁定随鼓谱保存（谱库、下载和分享的文件都带着）。1.76 及更早的版本打开这样的文件时，两轨各自显示；用旧版本保存后锁定消失，换行保留。
+
+## 文件格式与实现
+
+- **格式**：两条轨道各自记录对方的 id。
+
+  ```json
+  {"id": "t10", "type": "bell", "name": "Dununba Bell", "bellFor": "t9", …, "lineBreaks": [2, 5], "lineLink": "t9"}
+  {"id": "t9", "type": "dundunba", "name": "Dununba", …, "lineBreaks": [2, 5], "lineLink": "t10"}
+  ```
+
+  - `lineBreaks` 是原有的换行字段（换行前的小节序号，从 0 起；例子中是第 3、6 小节前）。文件格式的版本号不变，`lineLink` 可有可无。
+  - 读文件时 `lineLink` 只接受 1–40 个字母、数字或连字符。只有一边指向、对方不存在或两轨不相邻的锁定会被删掉。有效的一对换行不同时，下轨采用上轨的换行。
+- **保持一致**（`syncLineLinks`）：每次修改后检查锁定的两轨。
+  - 两轨在共同的小节范围内换行不同时：如果这次只改了下轨的换行，上轨跟下轨；其他情况下轨跟上轨。
+  - 复制换行时，目标轨在对方最后一个小节之后的换行保留。
+- **代码**：
+  - `model.js`：`lineLinkPartner()`、`restoreLineLinks()`、`copyLineBreaks()`、`sameLineBreaks()`、`syncLineLinks()`、`linkTrackLines()`、`unlinkTrackLines()`。`trackBlocks()` 把锁定的两轨合为一组；`duplicateTrack()` 的副本不带锁定；`readProject()` 读取 `lineLink`。
+  - `app.js`：
+    - `change()` 每次修改后调用 `syncLineLinks`，改动了另一轨时整个谱面重画。
+    - `renderScore()` 把锁定的两轨放进 `div.staff-link`，每行加竖线 `span.line-brace` 和轨道名 `span.line-tag`。
+    - `lineLinkLayoutFits()` 决定只重画一轨还是整个谱面。
+    - 轨道菜单和小节竖线菜单的新项；`linkLines()`、`unlinkLines()`；`toggleTrackBreakAt()` 的提示。
+  - `style.css`：`.staff-link` 纵向排列；两轨的 `section.staff` 设为 `display: contents`，行用 CSS `order` 交替。每行左边留 136 px（手机 98 px）放竖线和轨道名（16 px，手机 14 px）。
+  - `score-export.js`：行的位置取自所在的 `.staff-link`。导出竖线和轨道名；`scoreFitText()` 按屏幕上的宽度截断轨道名。
+  - `i18n.js`：中英文各 10 条新文字（`bar.breakLinked`、`bar.unbreakLinked`、`bar.breakOnLinked`、`bar.breakOffLinked`、`track.clearLinkedBreaks`、`track.linkUp`、`track.linkDown`、`track.unlinkLines`、`track.linesLinked`、`track.linesUnlinked`）。
+- **说明书**（中英文相同；安卓、iOS 专用条目没有改）：
+  - 「轨道标题「⋯」」一条加入成组移动。
+  - 「小节边界竖线」后新增「同步换行（两轨交替排列）」。
+  - 「导出谱面」一条加入成对排列和轨道名。
+- **关于页**：「本版更新」改为 1.77 的内容，并保留 1.76 的摘要。
+
+## 涉及的源码
+
+- **补丁** `tools/patch177.py`（35 处，全部是共用代码）：Win11 源码与安卓页面同样写入，`app.js` 的修改也写入 `android/source/app.js`。涉及 `model.js`、`app.js`、`style.css`、`score-export.js`、`i18n.js`、`help/guide.html`、`help/guide.en.html`。
+- **iOS**：`ios/index.html` 用 `build_ios_page.py` 重新生成；`ios/app/project.yml` 的版本改为 1.77（177）。`ios/source`、Swift 源码、`Info.plist`、编译流程没有改。
+- **版本号**：各版本字符串、Readme、iPhone 离线包文件改为 1.77；发布日期仍为 2026-12-10。
+- **工具**：`tools/android_manifest.py` 增加 1.76 清单的逐字节核对；清单内容只改版本号。
+- **测试**：
+  - 新增 `editor177.e2e.cjs`。
+  - `interaction176`、`offline176` 改名为 `…177`，只改了其中的版本号；`playback176`、`tempo176` 改名为 `…177`，内容未变。
+  - `editor176.e2e.cjs` 的关于页检查放宽为「提到音色库」：1.77 起音色库写在「上一版」中，不再是「本版」的开头。
+- **未改**：安卓外壳、`android/source/bridge.js`、`android/source/guide-entries.json`、`ios/source`、`tools/build_android_page.py`、`tools/build_ios_page.py`、`tools/repack_apk.py`。
+- 安卓页面的两条生成路径逐字节相同：用 `patch177.py` 直接修改 1.76 APK 页面；用 `build_android_page.py` 从 1.77 源码重建。
+
+## 交付与签名
+
+| 平台 | 交付文件 |
+| --- | --- |
+| iOS（测试版） | `RhythmDesk-iOS-1.77.ipa`，包标识 `org.rhythmdesk.app`，版本 1.77（177），iOS 15.4 起，iPhone 与 iPad，未签名 |
+| Android | `RhythmDesk-Android-1.77.apk`，包名 `org.rhythmdesk.app`，versionCode 177，versionName 1.77 |
+| Windows 11 | `RhythmDesk-Win11-1.77.zip`，保留目录结构解压，从 RhythmDesk.exe 启动 |
+| iPhone／电脑在线版 | `RhythmDesk-iPhone-Web-1.77.zip`，需上传到原托管站点（地址见 1.70 记录） |
+| iPhone／电脑离线单文件 | `RhythmDesk-iPhone-Offline-1.77.html`，已内嵌编辑器和音色 |
+| iPhone 主屏幕离线版 | `RhythmDesk-iPhone-Offline-PWA-1.77.zip`，从站点的「离线使用」进入，联网看到 1.77 离线校验完成后即可离线重开 |
+
+**托管站点**：这次没有部署。
+
+**仓库位置**：`.ipa` 在 `ios/`，APK 在 `android/`，其余四个文件在 `releases/`（`SHA256SUMS.txt` 列出全部六个文件）。
+
+**升级**：安卓直接覆盖安装 1.76（同一签名）；iOS 用同一侧载工具、同一 Apple ID 覆盖安装。覆盖安装会保留谱库和编号预设。
+
+### iOS 包的生成
+
+- GitHub Actions 运行 48456733071（提交 `2d446e5`）：macOS 15，Xcode 16.4，iOS 18.5 SDK，Release 配置，不签名。编译没有 Swift 警告。
+- `.ipa` 中 `Payload/RhythmDesk.app` 共 7 个文件：可执行文件 `RhythmDesk`（arm64）、`index.html`、`Assets.car`、两个图标 PNG、`Info.plist`、`PkgInfo`。
+- 下载后核对：`Info.plist` 为 1.77（177）、`org.rhythmdesk.app`、最低 iOS 15.4；App 里的 `index.html` 与 `ios/index.html` 逐字节相同；没有签名。
+
+### 安卓包的生成与签名
+
+- **生成**：以 1.76 APK 为基础，只替换 `assets/index.html` 和 `AndroidManifest.xml`（只改版本号），共 21 个条目。其余 19 个条目（包括 `classes.dex`、`classes2.dex`）与 1.76 APK 逐字节相同。
+- **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
+- **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与之前各版相同，可直接覆盖安装。
+- **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
+
+### SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| RhythmDesk-iOS-1.77.ipa | `6427bcbc534fea57388261ae1cf42b245a42c119cddf65678131a4634877a92c` |
+| RhythmDesk-Android-1.77.apk | `903c63f8e71a5fd270dad3ac371fa077050c0151f6633d4385216b466b08ff74` |
+| RhythmDesk-Win11-1.77.zip | `a3130e26e6dd3aa5370083aae8fcc5e41369f6541d558396f422af6febcb2868` |
+| RhythmDesk-iPhone-Web-1.77.zip | `9556bb1bf12ea2d4044b7301c8cb0afbc51b240e74368997fc01fcaacb200bcc` |
+| RhythmDesk-iPhone-Offline-1.77.html | `3f0a8871fee07b7af1178daaf4f4c38fa8ff2427f864ba52b6de88a8dfea4fae` |
+| RhythmDesk-iPhone-Offline-PWA-1.77.zip | `3076d8ebe609c487ee39a98d050fd80203e345012bc022912707290c7f374ca7` |
+
+## 复测记录
+
+`editor177.e2e.cjs` 在 Chromium 中以 `https://rhythmdesk.invalid/` 载入页面，用演示谱（10 条轨道，每条 8 个小节）操作；菜单、小节竖线和播放都用真实的点击。
+
+| 实际操作或检查（Win11 页面、APK 页面、iOS 页面、iPhone 离线单文件） | 结果 |
+| --- | --- |
+| 轨道「⋯」菜单 | 首轨只有「与下方…」，末轨只有「与上方…」，中间的轨道两项都有；未锁定时是「清除本音轨换行」 |
+| 锁定 Dununba Bell（没有换行）与 Dununba（第 3、6 小节前换行） | Bell 采用 Dununba 的换行；提示「「Dununba Bell」与「Dununba」已同步换行…」 |
+| 锁定后的显示（按元素位置检查） | 两轨在同一个盒子里，标题在上；行按 上 1、下 1、上 2、下 2、上 3、下 3 排列，每对的首小节相同（1、3、6）；同一对的两行紧挨着，对与对之间有间隔；每行有轨道名和竖线 |
+| 撤销、重做 | 各一步：撤销后不再锁定、Bell 没有换行；重做后恢复 |
+| 锁定后的菜单 | 「清除两轨换行」「取消与「Dununba」同步换行」，不再列出其他锁定项；已锁定的邻轨不能再被锁定 |
+| 在上轨第 5 小节前换行；在下轨取消第 3 小节前的换行 | 两轨一起改；竖线菜单和提示写出两个轨道名 |
+| 只在下轨插入一个小节 | 两轨的换行一起后移 |
+| 较长一轨在第 9 小节前换行（另一轨只有 8 小节） | 只属于这一轨，提示为单轨的写法 |
+| 只在上轨删除一个小节 | 下轨跟着移动，保留自己第 9 小节前的换行；行的首小节为 1、1、5、5、6、6、9 |
+| 全谱加小节；在一轨上点「＋」 | 两轨换行一起移动；「＋」之后两轨仍在同一个盒子里，顺序不变 |
+| 「清除两轨换行」，再撤销 | 两轨都清空、仍然锁定；撤销后恢复 |
+| 锁定 Shekere 与 Djembe 1、Djembe 2 与 Kenkeni Bell（跨越原来的分组） | 有换行的菜单轨把换行交给另一轨，没有换行的采用另一轨的；共 3 个同步盒 |
+| 上移／下移锁定的轨道 | 两轨（及相连的 Bell／Drum 配对）作为一组移动，锁定保持 |
+| 「复制本轨道」 | 副本「Shekere 副本」放在这一对下方，不锁定，保留换行 |
+| 删除 Djembe 1 | Shekere 自动解除锁定 |
+| 重新载入页面后打开同一鼓谱 | 锁定和换行都在 |
+| 鼓谱文件：保存后读回；去掉锁定的文件；手工改坏的文件（只有一边指向且不相邻、互相指向但不相邻、一对的换行不同、id 格式不对） | 锁定原样读回；没有锁定的文件照常打开；失效的锁定被删掉；有效的一对中下轨采用上轨的换行，并保留自己多出的换行；格式不对的 id 被忽略 |
+| 导出谱面的几何（JPG 与 PDF 用的同一份数据） | 每行一道竖线；轨道名按 B D B D B D D 交替；「Dununba Bell with long name」截断为以「…」结尾；锁定轨道的标题与其他轨道左对齐，紧靠第一条小节线 |
+| 取消同步换行 | 两轨各自保留换行；提示「…已取消同步换行，两轨各自保留现在的换行。」；竖线菜单回到「在此换行（仅本音轨，只改显示）」 |
+| 英文界面 | 菜单和提示为英文（Sync Line Breaks with “…” Above、Clear Line Breaks (Both Linked Tracks)、Line Break Here (With “…”, Display Only) 等） |
+| 播放 | 播放位置的蓝框出现在锁定的行中 |
+| 说明书、关于页 | 新增条目和 1.77 摘要都在 |
+| 网络请求、页面错误 | 没有（Win11 页面只读取同目录的 `sounds/recorded-samples.js`） |
+| 屏幕截图：电脑、手机宽度和导出的 JPG | 两轨的行交替排列，轨道名与竖线清楚；导出与屏幕一致 |
+| `editor160`–`editor176` 全部回归（Win11 页面、APK 页面、iOS 页面；`editor172`–`editor176` 另在 iPhone 离线单文件上） | 全部通过（`editor176` 的关于页检查放宽后） |
+| `interaction177`、`playback177`、`tempo177`（三个页面）、`offline177`（iPhone 离线包目录） | 全部通过 |
+| `patch177.py` 修改的 APK 页面与 `build_android_page.py` 重建的页面；仓库中的 Win11、iOS 页面和 iPhone 三件重建 | 逐字节相同 |
+| `android_manifest.py` 重新编码 1.76 清单 | 与 1.76 原文件逐字节相同；1.77 只有 versionCode、versionName 不同 |
+| 与 1.76 APK 逐条目对比；签名校验（apksig、`verify_v2.py`） | 只有清单和页面改变；签名有效，证书与之前各版相同 |
+| GitHub macOS 机器编译 iOS 应用；下载 `.ipa` 检查 | 编译成功，没有 Swift 警告；1.77（177）、arm64；App 内页面与 `ios/index.html` 相同 |
+
+**未实测**：没有在安卓手机、iPhone、iPad 或 Windows 11 Edge 上操作。
+
+**已知限制**：
+
+- 只能两条相邻轨道成对锁定，不能三条或更多轨道一起交替。
+- 导出长谱时按固定高度（720 px）分页，没有按行对齐，一对行可能被分在两页。
+- 较长一轨在较短一轨最后一个小节之后的竖线菜单，仍写作「与『轨道名』同步」。
+
+**请在设备上验收**：
+
+1. 把 Dununba 与 Bell 锁定，在两轨的小节竖线上各换几次行，确认两轨的行交替排列。
+2. 在手机竖屏上确认轨道名（只有 80 px 宽）和竖线看得清，长按与双击菜单照常。
+3. 导出 JPG 和 PDF 谱面，确认成对排列与屏幕一致；长谱留意分页的位置。
+4. 把文件发到另一台设备，用 RhythmDesk 打开，锁定仍在。
+
+## 从备份接续
+
+用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在收到的文件里，本轮没有改动它们。
+
+**同步到备份**：
+
+1. 把 `RhythmDesk-Win11/source`（含 `ui`、`tests`、`iphone-offline`、`build_web.py`）覆盖到备份中的对应位置。
+2. 把安卓 `android/source/app.js` 覆盖到备份的对应文件。
+3. 把 `tools/android_manifest.py` 覆盖到备份。
+4. 把 `ios/index.html`、`ios/app/project.yml` 覆盖到备份。
+5. 把六个 1.77 成品放入 `releases`。
+6. 运行 `python -B verify.py --rebuild` 和 `python -B backup.py`。
+
+**在代码仓库中重建**：
+
+```sh
+python3 RhythmDesk-Win11/source/build_ui.py                                          # Win11 页面
+python3 tools/build_android_page.py RhythmDesk-Win11 android/source android/index.html # 安卓页面
+python3 tools/build_ios_page.py RhythmDesk-Win11 ios/source ios/index.html             # iOS 页面
+python3 RhythmDesk-Win11/source/build_web.py --assets RhythmDesk-Win11 --dist web --downloads downloads   # iPhone 三件
+python3 tools/android_manifest.py 1.77 AndroidManifest.xml                             # 清单
+python3 tools/repack_apk.py RhythmDesk-Android-1.76.apk android/index.html unsigned.apk 1.77 \
+     --manifest AndroidManifest.xml
+java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED \
+     --add-exports java.base/sun.security.util=ALL-UNNAMED -cp apksig-2.3.0.jar tools/SignApk.java \
+     RhythmDesk-Android-signing.pem unsigned.apk RhythmDesk-Android-1.77.apk
+python3 tools/verify_v2.py RhythmDesk-Android-1.77.apk
+
+# iOS 应用：推送 ios/app 或 ios/index.html 后 GitHub Actions 自动编译（产物 RhythmDesk-iOS-1.77）；在 Mac 上：
+xcodegen generate --spec ios/app/project.yml
+xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configuration Release -sdk iphoneos \
+     SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build
+```
+
+测试命令见 README 的 Tests 一节。
+
+---
+
+## 附：1.76 接续记录
 
 2026 年 12 月 10 日。1.76 在 1.75 上修改。
 
 内容：新增「音色库」导出与导入。本机全部编号预设录音可以存成一个文件（`.sounds.json`）；删除软件、换设备或换浏览器后导入这个文件，预设就全部回来，不用重新录音。Windows 11、Android、iPhone 网页版和 iOS 应用都有这个功能（共用代码）。
 
-1.75 的接续记录附在本文末尾，其后是 1.74、1.73、1.72、1.71 和 1.70 的记录。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.76.txt》：1.76 在第十九节。
+1.75、1.74、1.73、1.72、1.71 和 1.70 的接续记录附在其后。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.77.txt》：1.76 在第十九节。
 
-## 本轮提示词（原文）
+### 本轮提示词（原文）
 
 第 16 段（产出 1.76）：
 
@@ -17,7 +226,7 @@
 1. 用户自己上传保存的编号预设录音（音色库）可以下载、保存成文件，也可以上传（导入）。
 2. 删除软件后仍能留住这些录音，下次直接把文件导入、填充音色库，不用每次重新录。
 
-## 怎样使用
+### 怎样使用
 
 编号预设是在轨道菜单「上传或管理预设…」里，按乐器、槽位 1–10 上传的 WAV 录音。它们只存在当前设备的浏览环境里，删除软件、清除浏览数据或换设备后就没有了。
 
@@ -34,7 +243,7 @@
 - **不在音色库中**：「本轨专用」采样，它本来就随鼓谱文件保存。
 - **出错时**：不是音色库的文件、内容损坏的文件只提示「这不是有效的音色库文件。」，不改动本机预设；来自更新版本的文件提示先更新软件。
 
-## 文件格式与实现
+### 文件格式与实现
 
 - **格式**：JSON。
 
@@ -54,7 +263,7 @@
 - **说明书**：首页「⋯」一条、「混音与自定义采样」新增「音色库（导出／导入）」、「备份与跨设备」一条；安卓和 iOS 的「保存鼓谱／下载备份／分享」条目加一句「音色库文件（.sounds.json）会导入音色库」。
 - **关于页**：「本版更新」改为 1.76 的内容，并保留 1.75 的摘要。
 
-## 涉及的源码
+### 涉及的源码
 
 - **补丁** `tools/patch176.py`（22 处，Win11 源码与安卓页面同样写入，其中 2 处是安卓说明书条目）：`model.js`、`presets.js`、`app.js`、`index.html`、`style.css`、`i18n.js`、`help/guide.html`、`help/guide.en.html`、`android/source/guide-entries.json`。
 - **iOS**：`ios/source/guide-entries.json` 同样加一句（直接修改，iOS 页面不打补丁）；`ios/index.html` 用 `build_ios_page.py` 重新生成；`ios/app/project.yml` 的版本改为 1.76（176）。Swift 源码、`Info.plist`、编译流程没有改。
@@ -64,7 +273,7 @@
 - **未改**：安卓外壳（`Inbox`、`App`、`Share`、`SharedFiles`、`classes2.dex`）、`android/source/bridge.js`、`ios/source/bridge.js`、`tools/build_android_page.py`、`tools/build_ios_page.py`。
 - 安卓页面仍有两条生成路径，两者逐字节相同：用 `patch176.py` 直接修改 1.75 APK 页面；用 `build_android_page.py` 从 1.76 源码重建。
 
-## 交付与签名
+### 交付与签名
 
 | 平台 | 交付文件 |
 | --- | --- |
@@ -81,20 +290,20 @@
 
 **升级**：安卓直接覆盖安装 1.75（同一签名）；iOS 用同一侧载工具、同一 Apple ID 覆盖安装。覆盖安装会保留谱库和编号预设。**删除软件前先导出音色库和鼓谱。**
 
-### iOS 包的生成
+#### iOS 包的生成
 
 - GitHub Actions 运行 48443765777（提交 `c8872ac`）：macOS 15，Xcode 16.4，iOS 18.5 SDK，Release 配置，不签名。编译没有 Swift 警告。
 - `.ipa` 中 `Payload/RhythmDesk.app` 共 7 个文件：可执行文件 `RhythmDesk`（arm64）、`index.html`、`Assets.car`、两个图标 PNG、`Info.plist`、`PkgInfo`。
 - 下载后核对：`Info.plist` 为 1.76（176）、`org.rhythmdesk.app`、最低 iOS 15.4；App 里的 `index.html` 与 `ios/index.html` 逐字节相同；没有签名。
 
-### 安卓包的生成与签名
+#### 安卓包的生成与签名
 
 - **生成**：以 1.75 APK 为基础，只替换 `assets/index.html` 和 `AndroidManifest.xml`（只改版本号），共 21 个条目。其余 19 个条目（包括 `classes.dex`、`classes2.dex`）与 1.75 APK 逐字节相同。
 - **签名**：使用原安卓签名私钥，APK Signature Scheme v2。
 - **证书**：CN=RhythmDesk Android Releases，SHA-256 `7ecbf586d6ad73d42da06c773c586fe1384e4ab346d9cc6cadce347769a4b74f`，与之前各版相同，可直接覆盖安装。
 - **校验**：apksig 2.3.0 和独立脚本 `tools/verify_v2.py` 都确认签名有效、内容摘要一致、对齐正确。
 
-### SHA-256
+#### SHA-256
 
 | 文件 | SHA-256 |
 | --- | --- |
@@ -105,7 +314,7 @@
 | RhythmDesk-iPhone-Offline-1.76.html | `b371eadddf7a09ca5407d3cae3e0467631c78d842c06e202824679ca2f2370f0` |
 | RhythmDesk-iPhone-Offline-PWA-1.76.zip | `3eb0572422d984f144821c6960bbd052150ea6138af01241f6fb5742fea693a6` |
 
-## 复测记录
+### 复测记录
 
 `editor176.e2e.cjs` 在 Chromium 中以 `https://rhythmdesk.invalid/` 载入页面，每个页面按自己平台的方式保存：Win11 页面和 iPhone 离线单文件用模拟的文件夹（走真实的选文件夹、写文件代码）；安卓页面回答外壳的保存提示（`rhythmdesk-save`、`rhythmdesk-chunk`、`rhythmdesk-end`）；iOS 页面模拟 App 的消息通道。
 
@@ -144,7 +353,7 @@
 3. 在另一台设备上导入同一个文件。
 4. 安卓在微信或文件管理中、iOS 在「文件」中对 `.sounds.json`「用其他应用打开」→ RhythmDesk。
 
-## 从备份接续
+### 从备份接续
 
 用户的全平台备份（`rebuild.py`、`verify.py`、`backup.py`、`releases`、`verification` 等）不在收到的文件里，本轮没有改动它们。
 
@@ -190,7 +399,7 @@ xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configurati
 
 1.75 之前还有一轮只要下载链接的对话，没有修改程序，见「下载链接」一节。
 
-1.74、1.73、1.72、1.71 和 1.70 的接续记录附在其后。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.76.txt》：1.75 在第十八节，下载链接在第十七节。
+1.74、1.73、1.72、1.71 和 1.70 的接续记录附在其后。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.77.txt》：1.75 在第十八节，下载链接在第十七节。
 
 ### 本轮提示词（原文）
 
@@ -414,7 +623,7 @@ xcodebuild -project ios/app/RhythmDesk.xcodeproj -target RhythmDesk -configurati
 
 内容：Android 版的「分享鼓谱…」直接打开系统分享面板，可以把鼓谱发到微信、QQ、邮件、网盘等应用。Win11 和 iPhone 版功能不变。
 
-逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.76.txt》第十六节。
+逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.77.txt》第十六节。
 
 ### 怎样使用
 
@@ -576,7 +785,7 @@ python3 tools/verify_v2.py RhythmDesk-Android-1.74.apk
 
 内容：安卓版可以从其他应用直接打开鼓谱。在微信、QQ、文件管理等应用里，对鼓谱文件点「用其他应用打开」或「分享」，选择 RhythmDesk，鼓谱就作为新鼓谱加入本地谱库并打开。Win11 和 iPhone 版功能不变，它们的「导入」改用与安卓接收相同的函数。
 
-逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.76.txt》第十五节。
+逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.77.txt》第十五节。
 
 ### 怎样使用
 
@@ -744,7 +953,7 @@ python3 tools/verify_v2.py RhythmDesk-Android-1.73.apk
 
 内容：在手机或平板上点速度弹窗的 BPM 数字输入时，弹窗移到屏幕上方，不再被输入键盘遮住。
 
-逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.76.txt》第十四节。
+逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.77.txt》第十四节。
 
 ### 问题和原因
 
@@ -880,7 +1089,7 @@ python3 tools/verify_v2.py RhythmDesk-Android-1.72.apk
 
 内容：速度比例只在手动调整时锁定；新增「小数点后三位」精调；新增 8/8、12/8 拍号；拍号按钮缩小后排成一行。
 
-1.70 的原始接续记录附在本文末尾（下一个附录）。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.76.txt》第十三节。
+1.70 的原始接续记录附在本文末尾（下一个附录）。逐段的修改前／修改后代码见《RhythmDesk-交接文档-1.59至1.77.txt》第十三节。
 
 ### 这一版怎样调速
 
